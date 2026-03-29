@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -579,14 +580,7 @@ func (e *Engine) CheckNodeTimeout(execution *WorkflowExecution) error {
 
 // GetWorkflowForBead determines which workflow to use for a bead
 func (e *Engine) GetWorkflowForBead(beadType, beadTitle, projectID string) (*Workflow, error) {
-	// Determine workflow type from bead type/title
-	workflowType := "bug" // Default
-
-	// TODO: Add heuristics to detect workflow type from bead
-	// For now, use simple mapping:
-	// - Beads with "UI" or "design" → "ui"
-	// - Beads with "feature" or "enhancement" → "feature"
-	// - Everything else → "bug"
+	workflowType := detectWorkflowType(beadType, beadTitle)
 
 	workflows, err := e.db.ListWorkflows(workflowType, projectID)
 	if err != nil {
@@ -599,4 +593,39 @@ func (e *Engine) GetWorkflowForBead(beadType, beadTitle, projectID string) (*Wor
 
 	// Return first matching workflow (prioritizes project-specific, then defaults)
 	return workflows[0], nil
+}
+
+// detectWorkflowType infers the workflow type from a bead's type and title.
+func detectWorkflowType(beadType, beadTitle string) string {
+	combined := strings.ToLower(beadType + " " + beadTitle)
+
+	// QA / testing workflow
+	for _, kw := range []string{"test", "spec", "qa", "quality"} {
+		if strings.Contains(combined, kw) {
+			return "qa"
+		}
+	}
+
+	// Design / frontend workflow
+	for _, kw := range []string{"design", "ui", "ux", "frontend", "front-end"} {
+		if strings.Contains(combined, kw) {
+			return "design"
+		}
+	}
+
+	// Ops / deployment workflow
+	for _, kw := range []string{"deploy", "release", "infrastructure", "infra"} {
+		if strings.Contains(combined, kw) {
+			return "ops"
+		}
+	}
+
+	// Review workflow
+	for _, kw := range []string{"review", "pr", "pull-request", "pull_request", "code review"} {
+		if strings.Contains(combined, kw) {
+			return "review"
+		}
+	}
+
+	return "development"
 }

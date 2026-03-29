@@ -6,6 +6,6 @@ import (
 )
 
 func main() {
-	// Start the GitHub webhook server
-	github.StartWebhookServer()
+	// Start the GitHub webhook server (no bead creator in standalone mode)
+	github.StartWebhookServer(nil)
 }
