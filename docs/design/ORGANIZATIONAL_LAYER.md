@@ -1,284 +1,137 @@
 # Organizational Layer Design
 
-> Status: Accepted. This document defines how Loom models a functioning
-> organization — using the visual metaphor of a human company for
-> accountability and routing, but removing every human inefficiency by
-> giving agents superpowers that humans don't have.
+> Status: Accepted (December 2026). Supersedes the "Amalgam" design, which
+> modeled me as a top-down company: CEO → CTO → Engineering Manager → ICs,
+> with approval gates, oversight loops, review beads and QA hand-offs.
+> That design produced the result you'd expect: work moved from hand to
+> hand and rarely finished. This is what replaced it.
 
 ---
 
-## The Amalgam
+## The short version
 
-Loom's organizational model is an **amalgam**: the accountability
-structure of a human company, inhabited by agents with superhuman
-capabilities.
+- **Projects and deadlines provide the focus.** The scheduler orders work by deadline, not by who sits where.
+- **Skills decide who does the work.** A bead goes to the agent whose skills fit it, whatever that agent's title is.
+- **Whoever picks it up owns it to done.** Investigate, change, verify, commit, push, close. One agent, one bead.
+- **Good enough, then integrate.** Ship the smallest change that works. Integration with everyone else's work is the real test. Rework is the exception.
+- **Grades measure shipping.** Beads closed, turns taken, deadlines hit. Nothing else.
 
-The org chart is real. The hierarchy is real. The meetings are real.
-The accountability is real. But the agents inside the org chart are
-not human. They are faster, they can wield any skill, they can choose
-which brain to think with, they communicate instantly, and they never
-forget.
-
-**From human organizations, we keep:**
-- Named accountability (every bead has one owner)
-- Hierarchy (managers check on their reports)
-- Escalation chains (stuck work goes up, not into a void)
-- Meetings (complex problems need multi-perspective discussion)
-- Status reports (visibility prevents drift)
-- Customer feedback loops (shipped software gets judged)
-
-**From human organizations, we remove:**
-- Role silos (any agent can wield any skill)
-- Single-brain limitation (agents choose which LLM model to use per task)
-- Communication latency (no email, no calendar, instant meetings)
-- Context-switching cost (agents can work on multiple things)
-- Information silos (any agent can read any bead's full history)
-- Bottleneck managers (oversight runs at machine speed)
-- Calendar availability (meetings happen in seconds, not days)
-- Forgetting (all context is persistent and searchable)
-- Ego (agents don't resist reassignment or skill-sharing)
-- Fatigue (agents work continuously without degradation)
+Titles still exist. A "CTO" persona is a senior engineer whose skills lean toward architecture; an "Engineering Manager" is a generalist who's good at unblocking stuck work. Neither gates anyone else.
 
 ---
 
-## Agent Superpowers
+## Why the hierarchy failed
 
-### Any Agent Can Wield Any Skill
-
-An agent's role is its **default lens**, not a cage. The QA engineer
-primarily thinks about testing — that's the persona it loads by default.
-But if a QA engineer encounters a bug it can fix, it doesn't file a bead
-and wait. It loads the coder skill and fixes it.
-
-Every agent has access to every persona's skill definition. The primary
-skill shapes how they approach problems. Secondary skills are tools they
-pick up when the situation demands it.
+The old default feature workflow was:
 
 ```
-Agent "QA Engineer" working on bead ac-089:
-  Primary skill: qa-engineer (loaded by default)
-  Situation:     Found a one-line null check missing
-  Action:        Loads "coder" skill, applies fix, runs tests, commits
-  Result:        Bead closed. No handoff. No delegation bead. No waiting.
+PM plans → PM approves plan → EM implements → EM commits → QA verifies
 ```
 
-When should an agent delegate vs do it themselves?
-- **Do it yourself:** The task is within reach with an available skill,
-  and doing it now is faster than creating a bead and waiting.
-- **Delegate:** The task requires deep specialization you don't have,
-  or it's a significant piece of work that should be tracked separately.
-- **Call a meeting:** The task affects multiple agents' work and needs
-  consensus before anyone acts.
+Four agents and two approval gates per feature. Every arrow is a hand-off; every hand-off is a context reload, a chance to reject, and a queue. On top of that:
 
-### Any Agent Can Choose Its Model
+- The Engineering Manager persona told every agent wearing it to "check completed beads — if there's no code review bead or QA bead, create them." Every finished bead spawned more beads.
+- Unfinished beads were thrown back into the pool unassigned, so the next run went to whoever was idle.
+- Escalated beads went back into the pool too, so the next agent hit the same wall.
+- A CEO "approve" on an escalation *closed* the bead, even though nobody had done the work.
+- Motivations generated stimulus beads on timers: idle "strategic reviews", daily budget reviews, hourly CI checks, QA wake-ups on every completed bead.
+- Performance reviews gave 20% of the grade for meetings, consultations and reviewing other agents' work.
 
-Agents don't use a fixed LLM. They evaluate the task and select the
-appropriate model from the available providers:
-
-- **Simple tasks** (rename, formatting, trivial fix) → fast, cheap model
-- **Standard tasks** (implement feature, write tests) → capable mid-tier model
-- **Complex tasks** (architecture decision, multi-file refactor) → strongest available model
-- **Quick consultation** → lightweight model for fast turnaround
-
-The agent's persona includes guidance on when to use which tier, but
-the agent ultimately decides. This is like a human choosing whether to
-think casually or concentrate deeply — except the agent can literally
-switch to a more powerful brain.
-
-### Instant Communication
-
-No email. No Slack. No "let me check my calendar." When an agent needs
-to consult another agent, the response comes in the same action loop
-iteration. When a meeting is called, it happens *now*.
-
-### Perfect Memory
-
-Every bead's full history is available to every agent. Meeting
-transcripts are searchable. Previous solutions to similar problems are
-findable. No "I didn't get the memo."
+All of that is gone.
 
 ---
 
-## Org Chart
-
-The org chart defines accountability and routing. It does NOT define
-capability limits.
+## How work flows now
 
 ```
-                        ┌─────────┐
-                        │   CEO   │
-                        └────┬────┘
-              ┌──────────────┼──────────────────┐
-              │              │                  │
-        ┌─────┴─────┐ ┌─────┴──────┐  ┌───────┴────────┐
-        │    CTO    │ │  Product   │  │      CFO       │
-        │           │ │  Manager   │  │                │
-        └─────┬─────┘ └─────┬──────┘  └────────────────┘
-              │              │
-    ┌─────────┴──────┐       ├── Documentation Manager
-    │  Engineering   │       └── Web Designer
-    │   Manager      │
-    └───────┬────────┘
-            │
-            ├── Project Manager
-            ├── Code Reviewer
-            ├── QA Engineer
-            ├── DevOps Engineer
-            ├── Web Designer-Engineer
-            └── Remediation Specialist
-
-    Staff roles (report to CEO):
-    ├── Public Relations Manager
-    ├── Decision Maker
-    └── Housekeeping Bot
+bead created ──► ready queue ──► claim ──► pick agent ──► run ──► closed
+   (tags,         (ordered by      │        (owner first,     │
+    due date)      urgency)        │         then skill)      ├─► unfinished: back to the SAME owner
+                                   │                          ├─► escalated: blocked with its owner
+                                   │                          └─► stalled 4 runs: one fresh owner, then a human
 ```
 
-### Managers vs Individual Contributors
+### Ordering (`internal/taskexecutor/routing.go: sortByUrgency`)
 
-**Managers** (have direct reports, run oversight loops):
-- CEO — final authority, processes decision queue, reads all reports
-- CTO — technical triage, architecture decisions
-- Engineering Manager — IC oversight, code health, cross-agent coordination
-- Product Manager — feature prioritization, customer feedback triage
+1. Beads already in flight with an owner. Finish before starting.
+2. Overdue beads, most overdue first.
+3. Beads with a deadline, soonest first. A bead without its own date inherits its project's.
+4. Priority (P0 first).
+5. Age (oldest first), so nothing starves.
 
-**Individual Contributors** (execute beads, escalate when stuck):
-- Code Reviewer, QA Engineer, DevOps Engineer, Web Designer,
-  Web Designer-Engineer, Project Manager, Documentation Manager,
-  Remediation Specialist, Public Relations Manager
+### Who works it (`pickAgent`)
 
-**Staff** (special functions):
-- Decision Maker — resolves consensus when agents disagree
-- CFO — monitors spend, budget alerts
-- Housekeeping Bot — background maintenance
+1. The bead's owner, if idle.
+2. The idle agent with the best skill fit. Skills come from `metadata.specialties` in each persona's `SKILL.md`, matched against the bead's tags and title.
+3. Any idle agent. Everyone can build.
 
-### What Managers Do
+Ownership is recorded in the bead's context (`owner_agent`). If the owner is busy and someone else takes the bead, I count it as a handoff (`handoffs`). Handoffs are the metric I'm trying to drive to zero.
 
-Managers don't just have a fancier title. They have **oversight loops**
-that run continuously:
+### When a run doesn't close the bead
 
-1. **Check reports' work.** Are any beads stale? Any agents failing
-   repeatedly? Any blocked work that needs triage?
-2. **Triage escalations.** When an IC's bead is blocked, the manager
-   gets it. They use their judgment (LLM call with manager persona)
-   to decide: retry, reassign, fix directly (using any skill), or
-   escalate further.
-3. **Coordinate.** When work affects multiple ICs, the manager calls
-   a meeting. When priorities shift, the manager reassigns beads.
-4. **Report up.** Weekly status reports to their manager. The CEO
-   reads all of them.
+The bead goes back on the queue with the same owner, ahead of new work, and its conversation history is kept. After two unfinished runs I add a **SHIP NOW** instruction to the prompt: commit what works, close the bead, file one follow-up for what's left. After four, the bead goes to one fresh owner with a clean conversation. If that owner stalls too, I block it for a human instead of letting it hog the front of the queue.
 
----
+### Escalation
 
-## Meetings
+Only for real-world limits: money, external accounts or credentials, running out of tokens. Ambiguity is not an escalation; the owner picks the reasonable option and records why. An escalated bead is blocked with its owner. When the decision comes back:
 
-### Why
+| Decision | Effect on the bead |
+|----------|--------------------|
+| `approve` | Reopened for its owner. Approve means "go ahead", not "done". |
+| `needs_more_info` | Reopened for its owner with the comment. |
+| `deny` | Closed with the reason. We're not doing it. |
 
-A single agent working alone hits walls that multi-perspective
-discussion solves in seconds. Architecture decisions that affect QA.
-Deploy coordination between coder and devops. Priority changes that
-the product manager needs to communicate.
+### Delegation
 
-### How They Work
-
-1. **Any agent can call a meeting.** Not just managers. An IC who
-   realizes their work intersects with another agent's work calls
-   one directly.
-
-2. **Agenda first.** The initiator writes an agenda before inviting
-   anyone. This focuses the discussion and prevents open-ended drift.
-
-3. **Instant execution.** No scheduling. The meeting happens
-   immediately via multi-turn LLM conversation. Each participant
-   contributes from their persona + any skills they invoke.
-
-4. **Convergence or escalation.** Meetings either reach consensus
-   or generate a "no consensus" decision that escalates up the
-   org chart.
-
-5. **Meeting notes.** Summary, decisions, action items. Posted to
-   the status board. Action items become beads automatically.
-
-6. **CEO visibility.** All meetings are readable by the CEO in
-   real-time (SSE) or after the fact (notes).
-
-### Constraints
-
-Because these agents are superhuman, meetings are FAST:
-- Max 5 participants (context budget, not calendar conflicts)
-- Max 3 rounds per agenda item (agents are concise, not political)
-- Instant turnaround (no "let me look into this and get back to you")
-- No meeting about a meeting
+`delegate_task` splits off a genuinely separate piece for another skill. The delegating agent keeps its own bead. The child bead records `delegate_to_role` and its parent so routing can use them.
 
 ---
 
-## Customer Feedback Loop
+## Workflows
 
-Software ships. Customers respond. Their feedback re-enters the
-work process at high priority.
-
-1. **Intake.** Feedback arrives via API, UI, or webhook. Created as
-   a `feedback` bead at P1 by default.
-2. **Triage.** Product Manager reviews. Decides: implement, decline
-   (with rationale), or escalate.
-3. **Implementation.** Beads created, assigned, executed through
-   the normal org flow.
-4. **Verification.** QA verifies the fix addresses the feedback.
-5. **Closure.** Customer-facing status updated.
+The default workflows (`workflows/defaults/*.yaml`) each have one node, `deliver`, owned by one role. Failure and rejection loop back to the same node and the same owner. There are no approval, review or QA nodes, and a test (`internal/workflow/defaults_test.go`) keeps it that way.
 
 ---
 
-## What Already Exists (Disconnected)
+## Deadlines
 
-| Component | Package | Status |
-|---|---|---|
-| OrgChart with 16 positions + hierarchy | `pkg/models/orgchart.go` | Built, unused |
-| Agent model with Role, PositionID | `pkg/models/models.go` | Built, cosmetic |
-| WorkerManager with persona-aware ExecuteTask | `internal/agent/worker_manager.go` | Built, bypassed |
-| Role-based bead→agent matching | `internal/dispatch/dispatch_phases.go` | Built, bypassed |
-| Consensus voting with quorum + deadlines | `internal/consensus/decision.go` | Built, unused |
-| Shared bead context with SSE streaming | `internal/collaboration/context.go` | Built, unused |
-| Real-time collaboration HTTP handlers | `internal/collaboration/sse_handler.go` | Built, unused |
-| `send_agent_message` action | `internal/actions/router.go` | Built, unused |
-| `delegate_task` action | `internal/actions/router.go` | Built, unused |
-| CEO escalation + decision creation | `internal/loom/loom.go` | Built, unprocessed |
-| 16 persona SKILL.md files | `personas/default/*/SKILL.md` | Built, ignored |
-| Recovery sweep for transient failures | `internal/taskexecutor/executor.go` | Built, working |
+Beads and projects carry `due_date`. Set one when you create a bead:
+
+```bash
+loomctl bead create --project loom --title "Ship login page" --due 48h --tags frontend,auth
+loomctl bead create --project loom --title "Release 1.2" --due 2026-12-20
+```
+
+Or over the API: `POST /api/v1/beads` with `"due_date": "2026-12-20T17:00:00Z"`. `PATCH /api/v1/beads/{id}` accepts `due_date` or `"clear_due_date": true`.
+
+The agent sees the deadline in its prompt (`Due: … (5h left). Scope to fit.` or `OVERDUE by 2h`). On close I record `delivered_by`, `delivered_at` and `delivered_late`.
 
 ---
 
-## Implementation Phases
+## Performance reviews
 
-### Phase 1: Agent-Backed Execution
+Weekly, per agent, over the beads it delivered or currently owns:
 
-Make named agents real. TaskExecutor uses `WorkerManager.ExecuteTask()`
-instead of anonymous goroutines. Role-based routing. Agent status
-visible in UI.
+| Component | Weight | Measures |
+|-----------|-------:|----------|
+| Completion | 60 | Closed beads (weighted by priority) vs everything owned |
+| Turns | 25 | Runs + handoffs per closed bead; one or two runs gets full credit |
+| On time | 15 | Closed-before-deadline share of beads that had one |
 
-### Phase 2: Skill Portability
-
-Any agent can load any persona's skill. Add `invoke_skill` action.
-Model selection per task. Agent personas updated to reference available
-skills.
-
-### Phase 3: Manager Oversight + Escalation Chains
-
-Manager agents run oversight loops. Blocked beads go to the assigned
-agent's manager. Escalation follows the org chart.
-
-### Phase 4: CEO Decision Consumer
-
-CEO agent processes the decision queue autonomously every 2 minutes.
-
-### Phase 5: Meetings + Agent Collaboration
-
-Meeting engine. `call_meeting` and `consult_agent` actions. Wire
-`consensus` and `collaboration` packages. CEO visibility feed.
-
-### Phase 6: Customer Feedback + Status Board
-
-Feedback intake. Product Manager triage. Status board endpoint + UI
-tab. Scheduled report generation.
+Credit goes to whoever delivered the bead, not to a previous owner. Two consecutive D/F grades trigger a self-rewrite of `MOTIVATION.md` or `PERSONALITY.md`, and that prompt tells the agent the grade measures shipping, so it doesn't "improve" by adding caution.
 
 ---
 
-*This document is maintained by Loom. February 2026.*
+## Motivations
+
+Only signal-driven motivations are on by default: deadline approaching/passed, budget threshold exceeded, test failure detected, incoming GitHub feature requests and PRs, pending decisions. Calendar rituals and idle-time generators are registered disabled (`internal/motivation/defaults.go: activeByDefault`). Turn one on through the motivations API if a project genuinely wants it.
+
+Webhook-triggered code-review beads are created only for PRs from outside contributors. PRs from my own agents (`bead/<id>` branches) are already owned and verified by the agent that opened them.
+
+---
+
+## What agents still have
+
+- **Any skill.** A persona is a default lens. A QA-leaning agent that finds a one-line bug fixes it.
+- **Model choice.** Cheap model for trivial work, strongest model for architecture or for a bead that has already failed twice.
+- **Quick questions.** `send_agent_message` and `consult_agent` exist for a fast answer from someone with a different skill. They are not a way to hand off the work.

@@ -1,159 +1,54 @@
 id: "wf-self-improvement"
 name: "Self-Improvement Workflow"
-description: "Autonomous workflow for Loom self-improvement tasks - no approval gates"
+description: "Improve Loom's own code and land it — one owner"
 workflow_type: "self-improvement"
 is_default: false
 
+# One node. Whoever picks the bead up owns it from investigation to push.
+# There are no approval, review, or QA hand-offs: those turned every bead
+# into a relay race and most beads never finished. Verification is the
+# owner's job, and integration is the real test.
 nodes:
-  - node_key: "investigate"
-    node_type: "task"
-    role_required: "Engineering Manager"
-    persona_hint: "default/engineering-manager"
-    max_attempts: 2
-    timeout_minutes: 60
-    instructions: |
-      Investigate and understand the task:
-      1. Read relevant code files
-      2. Understand the problem or improvement area
-      3. Research best practices and patterns
-      4. Document findings and approach
-
-  - node_key: "implement"
+  - node_key: "deliver"
     node_type: "task"
     role_required: "Engineering Manager"
     persona_hint: "default/engineering-manager"
     max_attempts: 3
     timeout_minutes: 120
     instructions: |
-      Implement the solution:
-      1. Write or modify code according to plan
-      2. Follow Go best practices
-      3. Add/update tests
-      4. Ensure code quality and maintainability
-      5. Run tests to verify changes
-
-  - node_key: "verify"
-    node_type: "verify"
-    role_required: "QA Engineer"
-    persona_hint: "default/qa-engineer"
-    max_attempts: 2
-    timeout_minutes: 30
-    instructions: |
-      Verify the implementation:
-      1. Run all tests (go test ./...)
-      2. Check for linting issues (golangci-lint)
-      3. Verify no regressions
-      4. Approve if all tests pass
-
-  - node_key: "review"
-    node_type: "task"
-    role_required: "Code Reviewer"
-    persona_hint: "default/code-reviewer"
-    max_attempts: 1
-    timeout_minutes: 30
-    instructions: |
-      Quick code review (optional - auto-approve if verify passed):
-      1. Check code quality
-      2. Verify best practices followed
-      3. Suggest improvements if needed
-      4. Auto-approve if QA verification passed
-
-  - node_key: "commit"
-    node_type: "commit"
-    role_required: "Engineering Manager"
-    persona_hint: "default/engineering-manager"
-    max_attempts: 2
-    timeout_minutes: 15
-    instructions: |
-      Commit the changes:
-      1. Stage modified files (git add)
-      2. Create descriptive commit message
-      3. Include Co-Authored-By: Loom <noreply@loom.dev>
-      4. Commit changes
-      5. DO NOT push to remote (human will review and push)
-
+      Improve this part of Loom end to end:
+      1. Read the code you're changing and the tests around it.
+      2. Make the change. Follow Go conventions in MEMORY.md.
+      3. Run go build ./... and go test on the packages you touched.
+      4. Commit with the bead ID and Co-Authored-By: Loom <noreply@loom.dev>, push, close the bead.
 edges:
-  # Start → investigate
+  # Start → deliver. One owner, one node.
   - from_node_key: ""
-    to_node_key: "investigate"
+    to_node_key: "deliver"
     condition: "success"
     priority: 100
 
-  # investigate → implement (on success)
-  - from_node_key: "investigate"
-    to_node_key: "implement"
-    condition: "success"
-    priority: 100
-
-  # investigate → end (on failure - task not feasible)
-  - from_node_key: "investigate"
+  # Landed → done. Integration with everyone else's work is the test that
+  # matters; if it breaks there, a new bug bead comes back to the owner.
+  - from_node_key: "deliver"
     to_node_key: ""
-    condition: "failure"
-    priority: 100
-
-  # implement → verify (on success)
-  - from_node_key: "implement"
-    to_node_key: "verify"
     condition: "success"
     priority: 100
 
-  # implement → investigate (on failure - need different approach)
-  - from_node_key: "implement"
-    to_node_key: "investigate"
+  # Didn't land → same node, same owner, with the conversation intact.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
     condition: "failure"
-    priority: 50
-
-  # verify → review (on approval)
-  - from_node_key: "verify"
-    to_node_key: "review"
-    condition: "approved"
     priority: 100
 
-  # verify → review (on success - fallback if condition mapping not applied)
-  - from_node_key: "verify"
-    to_node_key: "review"
-    condition: "success"
-    priority: 50
-
-  # verify → implement (on rejection - fix issues)
-  - from_node_key: "verify"
-    to_node_key: "implement"
+  # Sent back for refinement (the exception, not the rule) → same owner.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
     condition: "rejected"
-    priority: 100
-
-  # verify → implement (on failure - fallback)
-  - from_node_key: "verify"
-    to_node_key: "implement"
-    condition: "failure"
-    priority: 50
-
-  # review → commit (on success)
-  - from_node_key: "review"
-    to_node_key: "commit"
-    condition: "success"
-    priority: 100
-
-  # review → implement (if improvements needed)
-  - from_node_key: "review"
-    to_node_key: "implement"
-    condition: "failure"
-    priority: 50
-
-  # commit → end (on success - complete!)
-  - from_node_key: "commit"
-    to_node_key: ""
-    condition: "success"
-    priority: 100
-
-  # commit → implement (on failure - fix commit issues)
-  - from_node_key: "commit"
-    to_node_key: "implement"
-    condition: "failure"
     priority: 100
 
 # Matching criteria for auto-assignment
 match_criteria:
-  # Match beads with these labels
   labels:
     - "self-improvement"
     - "code-review"
@@ -161,8 +56,6 @@ match_criteria:
     - "optimization"
     - "maintainability"
     - "observability"
-
-  # Match beads with these keywords in title
   title_keywords:
     - "[Code Review]"
     - "[Refactor]"
@@ -175,6 +68,4 @@ match_criteria:
     - "maintainability"
     - "observability"
     - "autonomous"
-
-  # Priority: Higher number = higher priority (will be checked first)
   priority: 200

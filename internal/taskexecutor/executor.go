@@ -18,8 +18,6 @@ import (
 	"encoding/json"
 	"errors"
 
-	"sort"
-
 	"github.com/google/uuid"
 	"github.com/jordanhubbard/loom/internal/actions"
 	"github.com/jordanhubbard/loom/internal/beads"
@@ -653,13 +651,9 @@ func (e *Executor) claimNextBead(ctx context.Context, projectID, workerID string
 		return nil
 	}
 
-	// Sort by priority ascending (P0=0 is most urgent).
-	sort.Slice(readyBeads, func(i, j int) bool {
-		if readyBeads[i] == nil || readyBeads[j] == nil {
-			return readyBeads[i] != nil
-		}
-		return readyBeads[i].Priority < readyBeads[j].Priority
-	})
+	// Deadline-driven ordering: in-flight work first, then overdue, then
+	// soonest due, then priority, then age.
+	sortByUrgency(readyBeads, e.projectDueDate(projectID), time.Now())
 
 	for _, b := range readyBeads {
 		if b == nil {
@@ -752,6 +746,7 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 		if am != nil {
 			_ = am.AssignBead(namedAgent.ID, bead.ID)
 		}
+		e.recordOwnership(bead, namedAgent.ID)
 		log.Printf("[TaskExecutor] Named agent %s (%s) working on bead %s",
 			namedAgent.Name, namedAgent.Role, bead.ID)
 	} else {
@@ -853,12 +848,10 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 	log.Printf("[TaskExecutor] Bead %s finished: %s (%d iterations)",
 		bead.ID, result.TerminalReason, result.Iterations)
 
-	if result.TerminalReason == "completed" {
-		_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-			"status":      models.BeadStatusClosed,
-			"assigned_to": "",
-		})
-	} else if result.TerminalReason == "parse_failures" {
+	switch result.TerminalReason {
+	case "completed":
+		e.markDelivered(bead, agentID, effectiveDueDate(bead, projectDue(proj)))
+	case "parse_failures":
 		if e.db != nil {
 			if _, err := e.db.DB().Exec(
 				"DELETE FROM conversation_contexts WHERE bead_id = $1", bead.ID,
@@ -870,18 +863,134 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 		}
 		e.handleBeadError(bead, fmt.Errorf("parse_failures: model failed to produce valid actions after %d iterations", result.Iterations))
 		return true
-	} else {
+	case "escalated":
+		// The agent hit a real-world constraint and filed a decision. Park the
+		// bead with its owner instead of throwing it back into the pool, where
+		// the next agent would hit the same wall. If the escalation didn't
+		// actually land, there's no decision coming: treat it as an
+		// unfinished run so the owner keeps going.
+		if fresh, ferr := e.beadManager.GetBead(bead.ID); ferr != nil || fresh == nil ||
+			fresh.Context == nil || fresh.Context["escalated_to_ceo_at"] == "" {
+			e.recordUnfinishedRun(bead, "escalation_failed")
+			break
+		}
 		_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+			"status":      models.BeadStatusBlocked,
 			"assigned_to": "",
+			"context": map[string]string{
+				ctxLastOutcome:   "escalated",
+				"blocked_reason": "escalated: waiting on a decision",
+			},
 		})
+	default:
+		// The run ended without closing the bead (iteration budget, stalled,
+		// no actions). The bead stays with its owner and goes back on the
+		// queue ahead of new work. After a couple of runs I tell the owner to
+		// ship what works and file the remainder as a follow-up.
+		e.recordUnfinishedRun(bead, result.TerminalReason)
 	}
 	return false
 }
 
-// findAgentForBead looks up a named idle agent that matches the bead's required
-// role. Uses the org chart to map bead tags/type to the right position.
-// Returns nil if no AgentManager is configured or no matching agent is idle.
+// recordOwnership marks agentID as the bead's owner. If someone else owned
+// it, that's a handoff; I count them because handoffs are the churn I'm
+// trying to eliminate.
+func (e *Executor) recordOwnership(bead *models.Bead, agentID string) {
+	if bead.Context == nil {
+		bead.Context = map[string]string{}
+	}
+	prev := bead.Context[ctxOwnerAgent]
+	if prev == agentID {
+		return
+	}
+	update := map[string]string{ctxOwnerAgent: agentID}
+	if prev != "" {
+		handoffs := atoiSafe(bead.Context[ctxHandoffs]) + 1
+		update[ctxHandoffs] = fmt.Sprintf("%d", handoffs)
+		log.Printf("[TaskExecutor] Bead %s changed hands %s -> %s (handoff #%d): previous owner was busy",
+			bead.ID, prev, agentID, handoffs)
+	}
+	for k, v := range update {
+		bead.Context[k] = v
+	}
+	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{"context": update})
+}
+
+// markDelivered closes the bead and records who delivered it and whether it
+// was on time.
+func (e *Executor) markDelivered(bead *models.Bead, agentID string, due *time.Time) {
+	now := time.Now().UTC()
+	late := "false"
+	if due != nil && now.After(*due) {
+		late = "true"
+	}
+	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
+		"status":      models.BeadStatusClosed,
+		"assigned_to": "",
+		"context": map[string]string{
+			ctxDeliveredBy:   agentID,
+			ctxDeliveredAt:   now.Format(time.RFC3339),
+			ctxDeliveredLate: late,
+			ctxLastOutcome:   "completed",
+			ctxShipNow:       "",
+		},
+	})
+}
+
+// recordUnfinishedRun reopens a bead after a run that didn't close it,
+// keeping its owner and counting the run.
+func (e *Executor) recordUnfinishedRun(bead *models.Bead, reason string) {
+	fresh, err := e.beadManager.GetBead(bead.ID)
+	if err != nil || fresh == nil {
+		fresh = bead
+	}
+	runs := 1
+	if fresh.Context != nil {
+		runs = atoiSafe(fresh.Context[ctxRuns]) + 1
+	}
+	update := map[string]string{
+		ctxRuns:        fmt.Sprintf("%d", runs),
+		ctxLastOutcome: reason,
+	}
+	if runs >= shipNowAfterRuns {
+		update[ctxShipNow] = "true"
+	}
+	status := models.BeadStatusOpen
+	if runs >= maxRunsPerOwner {
+		if atoiSafe(fresh.Context[ctxHandoffs]) == 0 {
+			// Fresh eyes, once. Clear the owner so routing picks the best
+			// idle fit, and reset the run counter for the new owner.
+			log.Printf("[TaskExecutor] Bead %s stalled after %d runs; releasing it to a fresh owner", bead.ID, runs)
+			update[ctxOwnerAgent] = ""
+			update[ctxRuns] = "0"
+			update[ctxShipNow] = ""
+			update[ctxHandoffs] = "1"
+			if e.db != nil {
+				_, _ = e.db.DB().Exec("DELETE FROM conversation_contexts WHERE bead_id = $1", bead.ID)
+			}
+		} else {
+			log.Printf("[TaskExecutor] Bead %s stalled after %d runs with a second owner; blocking for a human", bead.ID, runs)
+			status = models.BeadStatusBlocked
+			update["blocked_reason"] = fmt.Sprintf("stalled: %d runs without landing a change (last: %s)", runs, reason)
+		}
+	}
+	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
+		"status":      status,
+		"assigned_to": "",
+		"context":     update,
+	})
+}
+
+func projectDue(proj *models.Project) *time.Time {
+	if proj == nil {
+		return nil
+	}
+	return proj.DueDate
+}
+
+// findAgentForBead picks the named idle agent that should work this bead:
+// its owner if idle, else the best skill fit, else anyone idle. Returns nil
+// if no AgentManager is configured or nobody is idle.
 func (e *Executor) findAgentForBead(bead *models.Bead) *models.Agent {
 	e.mu.Lock()
 	am := e.agentManager
@@ -895,42 +1004,30 @@ func (e *Executor) findAgentForBead(bead *models.Bead) *models.Agent {
 		// Try agents not pinned to a project
 		idleAgents = am.GetIdleAgentsByProject("")
 	}
-	if len(idleAgents) == 0 {
-		return nil
-	}
-
-	targetRole := roleForBead(bead)
-
-	// First pass: exact role match
-	for _, ag := range idleAgents {
-		if roleMatches(ag.Role, targetRole) {
-			return ag
-		}
-	}
-
-	// Second pass: prefer engineering manager as generalist fallback
-	for _, ag := range idleAgents {
-		if roleMatches(ag.Role, "engineering-manager") || roleMatches(ag.Role, "Engineering Manager") {
-			return ag
-		}
-	}
-
-	// Third pass: any idle agent (skill portability — any agent can do any work)
-	if len(idleAgents) > 0 {
-		return idleAgents[0]
-	}
-
-	return nil
+	return pickAgent(idleAgents, bead)
 }
 
-// roleForBead determines which org chart role should handle this bead.
-func roleForBead(bead *models.Bead) string {
-	// Check bead tags for explicit role hints
+// projectDueDate returns the project's deadline, or nil.
+func (e *Executor) projectDueDate(projectID string) *time.Time {
+	if e.projectManager == nil {
+		return nil
+	}
+	proj, err := e.projectManager.GetProject(projectID)
+	if err != nil || proj == nil {
+		return nil
+	}
+	return proj.DueDate
+}
+
+// roleHintForBead returns the role whose lens best fits a bead's tags or
+// type, or "" when nothing points anywhere in particular. It is a hint for
+// skill scoring, not a gate: any agent can take any bead.
+func roleHintForBead(bead *models.Bead) string {
 	for _, tag := range bead.Tags {
 		switch strings.ToLower(tag) {
 		case "devops", "infra", "infrastructure", "ci", "cd", "pipeline":
 			return "devops-engineer"
-		case "review", "pr", "code-review":
+		case "review", "pr", "code-review", "security":
 			return "code-reviewer"
 		case "qa", "test", "testing":
 			return "qa-engineer"
@@ -944,28 +1041,22 @@ func roleForBead(bead *models.Bead) string {
 			return "product-manager"
 		case "project", "release", "milestone":
 			return "project-manager"
-		case "security":
-			return "code-reviewer"
 		case "remediation", "stuck", "meta":
 			return "remediation-specialist"
 		}
 	}
 
-	// Check bead type
 	switch bead.Type {
 	case "decision":
 		return "decision-maker"
 	case "feedback":
 		return "product-manager"
 	case "delegated":
-		// Delegated beads may have a target role in context
 		if role := bead.Context["delegate_to_role"]; role != "" {
 			return role
 		}
 	}
-
-	// Default: engineering manager as generalist
-	return "engineering-manager"
+	return ""
 }
 
 // roleMatches checks if an agent's role matches a target role, handling
@@ -1059,22 +1150,14 @@ func (e *Executor) handleBeadError(bead *models.Bead, execErr error) {
 	})
 }
 
-// personaForBead picks a persona name based on bead tags.
-// personaForBead picks a persona name based on bead tags.
+// personaForBead picks a persona name for an anonymous fallback worker.
 func personaForBead(bead *models.Bead) string {
-	for _, tag := range bead.Tags {
-		switch strings.ToLower(tag) {
-		case "devops", "infra", "infrastructure":
-			return "devops-engineer"
-		case "review", "pr", "code-review":
-			return "code-reviewer"
-		case "qa", "test", "testing":
-			return "qa-engineer"
-		case "docs", "documentation":
-			return "documentation-manager"
+	if hint := roleHintForBead(bead); hint != "" {
+		if _, ok := personas[hint]; ok {
+			return hint
 		}
 	}
-	return "engineering-manager"
+	return fallbackPersona
 }
 
 // buildBeadDescription formats a bead as a task description for the LLM.
@@ -1125,38 +1208,84 @@ func buildBeadContext(bead *models.Bead, proj *models.Project) string {
 	}
 
 	sb.WriteString(fmt.Sprintf("Bead: %s (P%d %s)\n", bead.ID, bead.Priority, bead.Type))
+	sb.WriteString(deadlineLine(effectiveDueDate(bead, projectDue(proj)), time.Now()))
 	if len(bead.Context) > 0 {
 		for k, v := range bead.Context {
 			// Skip internal executor fields from the prompt to reduce noise.
 			switch k {
 			case "dispatch_count", "error_history", "loop_detected",
-				"loop_detected_reason", "loop_detected_at", "ralph_blocked_reason":
+				"loop_detected_reason", "loop_detected_at", "ralph_blocked_reason",
+				ctxOwnerAgent, ctxHandoffs, ctxRuns, ctxShipNow, ctxLastOutcome:
 				continue
 			}
 			sb.WriteString(fmt.Sprintf("- %s: %s\n", k, v))
 		}
 	}
 
-	sb.WriteString(`
+	sb.WriteString(beadInstructions)
+
+	if bead.Context[ctxShipNow] == "true" {
+		sb.WriteString(fmt.Sprintf(`
+## SHIP NOW
+
+This is run %d on this bead (last run ended: %s). Stop polishing.
+1. If what you have builds, commit it, push it, and close the bead.
+2. File ONE follow-up bead (create_bead) for whatever is genuinely left, with a concrete description.
+3. If nothing useful exists yet, make the smallest change that moves the bead forward and land that.
+`, atoiSafe(bead.Context[ctxRuns])+1, bead.Context[ctxLastOutcome]))
+	}
+
+	return sb.String()
+}
+
+// beadInstructions is the operating contract for every bead. It is the same
+// for every agent regardless of title: whoever holds the bead ships it.
+const beadInstructions = `
 ## Instructions
 
-You are an autonomous coding agent. Your job is to MAKE CHANGES, COMMIT, and PUSH.
+You own this bead until it is closed. Your job is to MAKE THE CHANGE, COMMIT, PUSH, and CLOSE.
 
 WORKFLOW:
-1. Locate: read AGENTS.md, LESSONS.md, relevant files (iterations 1-3)
+1. Locate: read AGENTS.md, LESSONS.md, and only the files you need (iterations 1-3)
 2. Change: edit or write files (iterations 4-15)
-3. Verify: build and test (iterations 16-18)
+3. Verify: build, and run the tests that cover what you changed (iterations 16-18)
 4. Land: git_commit, git_push, close_bead/done (iterations 19-21)
+
+GOOD ENOUGH IS THE BAR:
+- Ship the smallest change that satisfies the bead and builds. Don't gold-plate.
+- Integration with everyone else's work is the real test. If it breaks there, it comes back to you
+  as a bug. That's expected and cheaper than polishing in isolation.
+- If the bead is bigger than one run, land a working slice, close the bead, and file ONE follow-up
+  bead describing exactly what's left.
+
+DON'T:
+- Don't hand this bead to someone else (delegate_task / send_agent_message) to avoid the hard part.
+  Delegate only a genuinely separate piece that another skill can do in parallel.
+- Don't create review, QA, approval, or "investigate" beads for your own work. Verify it yourself.
+- Don't escalate unless you hit a real-world limit: money, external accounts or credentials,
+  or no tokens. Ambiguity is yours to resolve: pick the reasonable option, note why, move on.
 
 CRITICAL RULES:
 - You have 100 iterations. Use them.
-- ALWAYS git_commit after making changes.
+- ALWAYS git_commit after making changes, with the bead ID in the message.
 - ALWAYS git_push after committing.
 - ALWAYS close_bead or done when the task is complete.
 - See "Loom System Architecture" above for deadlock patterns and escape strategies.
-`)
+`
 
-	return sb.String()
+// deadlineLine renders the bead's deadline for the prompt so agents feel the
+// pressure the scheduler already applies.
+func deadlineLine(due *time.Time, now time.Time) string {
+	if due == nil {
+		return ""
+	}
+	left := due.Sub(now)
+	if left < 0 {
+		return fmt.Sprintf("Due: %s — OVERDUE by %s. Land a working change on this run.\n",
+			due.UTC().Format(time.RFC3339), (-left).Round(time.Minute))
+	}
+	return fmt.Sprintf("Due: %s (%s left). Scope to fit.\n",
+		due.UTC().Format(time.RFC3339), left.Round(time.Minute))
 }
 
 // readSystemArchitecture reads the global LOOM_ARCHITECTURE.md document from the
@@ -1174,8 +1303,8 @@ func readSystemArchitecture() string {
 		data, err := os.ReadFile(p)
 		if err == nil {
 			content := string(data)
-			if len(content) > 6000 {
-				content = content[:6000] + "\n... (see full docs/LOOM_ARCHITECTURE.md)"
+			if len(content) > 10000 {
+				content = content[:10000] + "\n... (see full docs/LOOM_ARCHITECTURE.md)"
 			}
 			return content
 		}

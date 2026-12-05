@@ -171,8 +171,12 @@ func (s *Server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Create code review bead if needed
-	if triggerReview, ok := webhookEvent.Data["trigger_code_review"].(bool); ok && triggerReview {
+	// Create a code review bead for PRs from outside contributors. PRs my
+	// own agents opened (bead/<id> branches) are already owned and verified
+	// by the agent that opened them; a review bead on top is a hand-off that
+	// stalls the work.
+	headRef, _ := webhookEvent.Data["head_ref"].(string)
+	if triggerReview, ok := webhookEvent.Data["trigger_code_review"].(bool); ok && triggerReview && !isAgentBranch(headRef) {
 		if err := s.createCodeReviewBead(webhookEvent); err != nil {
 			// Log error but don't fail the webhook
 			log.Printf("[Webhook] createCodeReviewBead failed (non-fatal): %v", err)
@@ -448,6 +452,12 @@ func truncateString(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen-3] + "..."
+}
+
+// isAgentBranch reports whether a branch was created by one of my agents.
+// gitops names agent worktree branches bead/<bead-id>.
+func isAgentBranch(ref string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(ref, "refs/heads/"), "bead/")
 }
 
 // createCodeReviewBead creates a review bead for a PR event

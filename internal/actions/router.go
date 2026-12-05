@@ -18,6 +18,13 @@ type BeadCreator interface {
 	CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error)
 }
 
+// BeadUpdater is optionally implemented by the BeadCreator. When present I
+// use it to record a delegated bead's target role and parent so routing can
+// see them.
+type BeadUpdater interface {
+	UpdateBead(id string, updates map[string]interface{}) (*models.Bead, error)
+}
+
 type BeadCloser interface {
 	CloseBead(beadID, reason string) error
 }
@@ -1646,6 +1653,25 @@ func (r *Router) handleDelegateTask(ctx context.Context, action Action, actx Act
 	parentBeadID := action.ParentBeadID
 	if parentBeadID == "" {
 		parentBeadID = actx.BeadID // Use current bead as parent if not specified
+	}
+
+	// Record who it's for and where it came from. Without this the target
+	// role never reached the router and delegated beads landed on whoever
+	// was idle. The parent bead stays with its owner: delegation splits off
+	// a separate piece, it doesn't hand over the original.
+	if upd, ok := r.Beads.(BeadUpdater); ok {
+		updates := map[string]interface{}{
+			"context": map[string]string{
+				"delegate_to_role": action.DelegateToRole,
+				"delegated_by":     actx.AgentID,
+			},
+		}
+		if parentBeadID != "" {
+			updates["parent"] = parentBeadID
+		}
+		if _, err := upd.UpdateBead(childBead.ID, updates); err != nil {
+			log.Printf("[Actions] delegate_task: failed to tag child bead %s: %v", childBead.ID, err)
+		}
 	}
 
 	// Build result message

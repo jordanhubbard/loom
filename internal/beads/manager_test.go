@@ -998,3 +998,29 @@ func TestManager_SyncFederation(t *testing.T) {
 		t.Errorf("SyncFederation() with nil config error = %v, want nil", err)
 	}
 }
+
+func TestManager_UpdateBeadDueDate(t *testing.T) {
+	manager := NewManager("")
+	manager.SetBeadsPath(t.TempDir())
+	bead, err := manager.CreateBead("Due", "", models.BeadPriorityP2, "task", "project1")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	due := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	if err := manager.UpdateBead(bead.ID, map[string]interface{}{"due_date": &due}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := manager.GetBead(bead.ID)
+	if got.DueDate == nil || !got.DueDate.Equal(due) {
+		t.Fatalf("due date = %v, want %v", got.DueDate, due)
+	}
+
+	if err := manager.UpdateBead(bead.ID, map[string]interface{}{"due_date": nil}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = manager.GetBead(bead.ID)
+	if got.DueDate != nil {
+		t.Fatalf("due date should clear, got %v", got.DueDate)
+	}
+}

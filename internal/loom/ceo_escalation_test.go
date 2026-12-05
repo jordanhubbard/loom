@@ -52,7 +52,8 @@ func newTestLoom(t *testing.T) (*Loom, string) {
 	return a, tmp
 }
 
-func TestCEODecisionApproveClosesParentBead(t *testing.T) {
+// Approve means "go ahead", not "done": the bead reopens with its owner.
+func TestCEODecisionApproveReopensParentBeadForOwner(t *testing.T) {
 	a, tmp := newTestLoom(t)
 	defer os.RemoveAll(tmp)
 
@@ -71,12 +72,17 @@ func TestCEODecisionApproveClosesParentBead(t *testing.T) {
 	}
 
 	updated, _ := a.GetBeadsManager().GetBead(bead.ID)
-	if updated.Status != models.BeadStatusClosed {
-		t.Fatalf("expected bead closed, got %s", updated.Status)
+	if updated.Status != models.BeadStatusOpen {
+		t.Fatalf("expected bead open, got %s", updated.Status)
+	}
+	if updated.Context["owner_agent"] != "agent-1" {
+		t.Fatalf("expected owner agent-1, got %q", updated.Context["owner_agent"])
 	}
 }
 
-func TestCEODecisionDenyReopensAndUnassignsParentBead(t *testing.T) {
+// Deny means we're not doing it: close with the reason instead of bouncing
+// the bead to another agent.
+func TestCEODecisionDenyClosesParentBead(t *testing.T) {
 	a, tmp := newTestLoom(t)
 	defer os.RemoveAll(tmp)
 
@@ -99,11 +105,11 @@ func TestCEODecisionDenyReopensAndUnassignsParentBead(t *testing.T) {
 	}
 
 	updated, _ := a.GetBeadsManager().GetBead(bead.ID)
-	if updated.Status != models.BeadStatusOpen {
-		t.Fatalf("expected bead open, got %s", updated.Status)
+	if updated.Status != models.BeadStatusClosed {
+		t.Fatalf("expected bead closed, got %s", updated.Status)
 	}
-	if updated.AssignedTo != "" {
-		t.Fatalf("expected bead unassigned, got %q", updated.AssignedTo)
+	if updated.Context["close_reason"] != "denied: no" {
+		t.Fatalf("expected close_reason to carry the denial, got %q", updated.Context["close_reason"])
 	}
 }
 
@@ -129,11 +135,8 @@ func TestCEODecisionNeedsMoreInfoReturnsToPriorOwner(t *testing.T) {
 	if updated.Status != models.BeadStatusOpen {
 		t.Fatalf("expected bead open, got %s", updated.Status)
 	}
-	if updated.AssignedTo != "agent-42" {
-		t.Fatalf("expected bead assigned to agent-42, got %q", updated.AssignedTo)
-	}
-	if updated.Context == nil || updated.Context["redispatch_requested"] != "true" {
-		t.Fatalf("expected redispatch_requested true")
+	if updated.Context == nil || updated.Context["owner_agent"] != "agent-42" {
+		t.Fatalf("expected bead owned by agent-42, got %v", updated.Context)
 	}
 }
 

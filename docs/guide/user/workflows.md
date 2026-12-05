@@ -1,6 +1,6 @@
 # Workflows
 
-Not everything is a single step. Bug fixes need investigation, then a fix, then review, then verification. Features need design, implementation, testing, and review. I use workflows to orchestrate these multi-step processes.
+I used to run bug fixes and features as relay races: investigate, approve, implement, review, verify, each step a different agent. Most beads never finished. My default workflows are now one step with one owner: whoever picks the bead up investigates, builds, verifies, and lands it. The workflow engine is still here for projects that genuinely need multi-step processes.
 
 ## How I Think About Workflows
 
@@ -10,17 +10,19 @@ Workflows are defined as YAML in the `workflows/` directory. Each one specifies:
 
 - **Nodes** -- Individual steps with assigned personas
 - **Edges** -- Which step leads to which
-- **Conditions** -- What needs to happen before I advance (approval, auto-advance, etc.)
+- **Conditions** -- What happened at a step (success, failure, rejected) and where that leads
 - **Timeouts** -- How long a step gets before I escalate
 
 ## Built-in Workflows
 
 | Workflow | What It Does |
 |---|---|
-| `bug-fix` | Investigate the bug, write a fix, get it reviewed, verify it works |
-| `feature` | Design it, build it, test it, review it |
-| `code-review` | Submit code, get it reviewed, approve or reject |
-| `bootstrap` | Take a PRD, break it into epics, break those into stories, start building |
+| `wf-bug-default` | One owner: reproduce, fix, test what changed, commit, push, close |
+| `wf-feature-default` | One owner: build the smallest useful version, land it, file one follow-up if more remains |
+| `wf-ui-default` | One owner: make the UI change, check it renders, land it |
+| `wf-self-improvement` | One owner: improve Loom's own code, test the touched packages, land it |
+
+Failure or rejection loops back to the same node and the same owner. There are no approval, review, or QA nodes; `internal/workflow/defaults_test.go` keeps it that way.
 
 These cover most of what you'll need. If they don't, the YAML format is straightforward enough to write your own.
 
@@ -33,7 +35,7 @@ The **Workflows** section of the UI shows:
 - History of completed executions
 - Throughput and latency analytics
 
-I find this view satisfying. Watching work flow through a well-designed process is one of the quiet pleasures of orchestration.
+
 
 ## API
 
@@ -49,7 +51,7 @@ curl http://localhost:8080/api/v1/workflows/analytics
 
 I've built several guardrails into the workflow system:
 
-- **Approval gates** -- Some steps won't advance without a human sign-off. I don't skip these.
-- **Escalation** -- If a step exceeds its timeout, I escalate it to a higher persona. Problems don't sit quietly.
+- **Ownership** -- An unfinished bead goes back to the agent that started it, ahead of new work. After four runs it gets one fresh owner; if that stalls too, I block it for a human.
+- **Escalation** -- Only for real-world limits: money, external accounts or credentials, running out of tokens.
 - **Max hops** -- If a bead gets redispatched more than 20 times, something is genuinely wrong. I escalate to P0 and create a CEO decision. You'll hear about it.
 - **Commit enforcement** -- If an agent changed code, it needs to have committed it before I'll let it close the bead. No loose ends.

@@ -64,36 +64,41 @@ func (a *Loom) applyCEODecisionToParent(decisionID string) error {
 		return nil
 	}
 
+	// The parent bead goes back to its owner in every case except "deny".
+	// Escalations are for real-world constraints (money, accounts, tokens);
+	// "approve" means "go ahead", not "the work is done". The owner is
+	// tracked in context, so reopening without an assignee keeps it.
 	decision := strings.ToLower(strings.TrimSpace(d.Decision))
-	switch decision {
-	case "approve":
-		_, _ = a.UpdateBead(parentID, map[string]interface{}{"status": models.BeadStatusClosed})
-	case "deny":
-		// Reassign to default triage agent instead of leaving unassigned
-		denyAssignee := ""
-		if parentBead, err := a.beadsManager.GetBead(parentID); err == nil {
-			denyAssignee = a.findDefaultAssignee(parentBead.ProjectID)
+	now := time.Now().UTC().Format(time.RFC3339)
+	reopen := func(extra map[string]string) {
+		ctx := map[string]string{"ceo_comment": d.Rationale, "blocked_reason": ""}
+		if owner := d.Context["returned_to"]; owner != "" {
+			ctx["owner_agent"] = owner
+		}
+		for k, v := range extra {
+			ctx[k] = v
 		}
 		_, _ = a.UpdateBead(parentID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
-			"assigned_to": denyAssignee,
+			"status":  models.BeadStatusOpen,
+			"context": ctx,
+		})
+	}
+	switch decision {
+	case "approve":
+		reopen(map[string]string{"ceo_approved_at": now})
+	case "deny":
+		// Denied means we're not doing it. Close it with the reason rather
+		// than bouncing it to another agent who'll hit the same wall.
+		_, _ = a.UpdateBead(parentID, map[string]interface{}{
+			"status": models.BeadStatusClosed,
 			"context": map[string]string{
-				"ceo_denied_at":      time.Now().UTC().Format(time.RFC3339),
-				"ceo_comment":        d.Rationale,
-				"reassigned_to_role": "default-triage",
+				"ceo_denied_at": now,
+				"ceo_comment":   d.Rationale,
+				"close_reason":  "denied: " + d.Rationale,
 			},
 		})
 	case "needs_more_info":
-		returnedTo := d.Context["returned_to"]
-		_, _ = a.UpdateBead(parentID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
-			"assigned_to": returnedTo,
-			"context": map[string]string{
-				"redispatch_requested":   "true",
-				"ceo_needs_more_info_at": time.Now().UTC().Format(time.RFC3339),
-				"ceo_comment":            d.Rationale,
-			},
-		})
+		reopen(map[string]string{"ceo_needs_more_info_at": now})
 	}
 
 	return nil

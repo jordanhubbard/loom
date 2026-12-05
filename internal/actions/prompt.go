@@ -49,9 +49,9 @@ The response must be a single JSON object with this shape:
 - git_bead_commits: Get commits for the current bead
 
 ### Bead Management
-- create_bead: Create a work item. Required: bead object with title, project_id
+- create_bead: File a separate follow-up (not review/QA/approval of your own work). Required: bead object with title, project_id
 - close_bead: Close/complete a bead. Required: bead_id. Optional: reason
-- escalate_ceo: Escalate to CEO for decision. Required: bead_id, reason
+- escalate_ceo: Only for real-world limits (money, external accounts/credentials, out of tokens). Required: bead_id, reason
 - done: Signal that work is complete — no more actions needed. Optional: reason
 
 ### Code Navigation (when LSP is available)
@@ -60,8 +60,8 @@ The response must be a single JSON object with this shape:
 - find_implementations: Find implementations. Required: path + (symbol or line+column)
 
 ### Agent Communication
-- send_agent_message: Send message to another agent. Required: to_agent_id or to_agent_role, message_type
-- delegate_task: Delegate work to another agent. Required: delegate_to_role, task_title
+- send_agent_message: Ask another agent a quick question. Required: to_agent_id or to_agent_role, message_type
+- delegate_task: Split off a genuinely separate piece for another skill; you keep your bead. Required: delegate_to_role, task_title
 
 ## Code Change Workflow
 

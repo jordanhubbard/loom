@@ -1,123 +1,49 @@
 id: "wf-bug-default"
 name: "Bug Fix Workflow"
-description: "Default workflow for auto-filed bugs and error reports"
+description: "Find it, fix it, prove it, land it — one owner"
 workflow_type: "bug"
 is_default: true
 
+# One node. Whoever picks the bead up owns it from investigation to push.
+# There are no approval, review, or QA hand-offs: those turned every bead
+# into a relay race and most beads never finished. Verification is the
+# owner's job, and integration is the real test.
 nodes:
-  - node_key: "investigate"
+  - node_key: "deliver"
     node_type: "task"
-    role_required: "QA Engineer"
-    persona_hint: "default/qa-engineer"
+    role_required: "Engineering Manager"
+    persona_hint: "default/engineering-manager"
     max_attempts: 3
-    timeout_minutes: 60
+    timeout_minutes: 90
     instructions: |
-      Investigate this bug by:
-      1. Searching codebase for related code
-      2. Reading relevant files
-      3. Analyzing root cause
-      4. Proposing a fix
-      5. Creating an approval bead with your findings
-
-  - node_key: "pm_review"
-    node_type: "approval"
-    role_required: "Product Manager"
-    persona_hint: "default/product-manager"
-    max_attempts: 1
-    timeout_minutes: 120
-    instructions: |
-      Review the investigation findings and proposed fix:
-      1. Assess impact and risk
-      2. Verify proposed fix addresses root cause
-      3. Approve or reject with feedback
-
-  - node_key: "apply_fix"
-    node_type: "task"
-    role_required: "Engineering Manager"
-    persona_hint: "default/engineering-manager"
-    max_attempts: 2
-    timeout_minutes: 30
-    instructions: |
-      Apply the approved fix:
-      1. Apply the patch to the codebase
-      2. Verify the fix works
-      3. Create a commit with descriptive message
-
-  - node_key: "commit_and_push"
-    node_type: "commit"
-    role_required: "Engineering Manager"
-    persona_hint: "default/engineering-manager"
-    max_attempts: 2
-    timeout_minutes: 15
-    instructions: |
-      Commit and push the fix:
-      1. Ensure all changes are staged
-      2. Create commit with proper message
-      3. Push to remote repository
-
+      Fix this bug end to end:
+      1. Reproduce or locate it from the error, stack trace, or description.
+      2. Make the smallest fix that addresses the cause.
+      3. Build, and run the tests that cover the code you touched. Add a test if it's cheap.
+      4. Commit with the bead ID, push, close the bead.
+      Don't file an approval bead. If the fix is risky, say why in the commit message and ship it.
 edges:
-  # Start → investigate
+  # Start → deliver. One owner, one node.
   - from_node_key: ""
-    to_node_key: "investigate"
+    to_node_key: "deliver"
     condition: "success"
     priority: 100
 
-  # investigate → pm_review (on success)
-  - from_node_key: "investigate"
-    to_node_key: "pm_review"
-    condition: "success"
-    priority: 100
-
-  # investigate → escalate (on failure after max attempts)
-  - from_node_key: "investigate"
+  # Landed → done. Integration with everyone else's work is the test that
+  # matters; if it breaks there, a new bug bead comes back to the owner.
+  - from_node_key: "deliver"
     to_node_key: ""
-    condition: "escalated"
-    priority: 90
-
-  # pm_review → apply_fix (on approval)
-  - from_node_key: "pm_review"
-    to_node_key: "apply_fix"
-    condition: "approved"
+    condition: "success"
     priority: 100
 
-  # pm_review → apply_fix (on success - fallback if condition mapping not applied)
-  - from_node_key: "pm_review"
-    to_node_key: "apply_fix"
-    condition: "success"
-    priority: 50
+  # Didn't land → same node, same owner, with the conversation intact.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
+    condition: "failure"
+    priority: 100
 
-  # pm_review → investigate (on rejection - retry with feedback)
-  - from_node_key: "pm_review"
-    to_node_key: "investigate"
+  # Sent back for refinement (the exception, not the rule) → same owner.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
     condition: "rejected"
-    priority: 100
-
-  # pm_review → investigate (on failure - fallback)
-  - from_node_key: "pm_review"
-    to_node_key: "investigate"
-    condition: "failure"
-    priority: 50
-
-  # apply_fix → commit_and_push (on success)
-  - from_node_key: "apply_fix"
-    to_node_key: "commit_and_push"
-    condition: "success"
-    priority: 100
-
-  # apply_fix → investigate (on failure - need new approach)
-  - from_node_key: "apply_fix"
-    to_node_key: "investigate"
-    condition: "failure"
-    priority: 100
-
-  # commit_and_push → end (on success)
-  - from_node_key: "commit_and_push"
-    to_node_key: ""
-    condition: "success"
-    priority: 100
-
-  # commit_and_push → apply_fix (on failure - retry)
-  - from_node_key: "commit_and_push"
-    to_node_key: "apply_fix"
-    condition: "failure"
     priority: 100

@@ -116,6 +116,12 @@ func (o *Optimizer) buildOptimizationDescription(trigger *OptimizationTrigger, o
 		sb.WriteString("Consider: Is your communication style creating friction? Are you expressing your values in a way that resonates with the team?\n\n")
 	}
 
+	sb.WriteString("### What the grade measures\n\n")
+	sb.WriteString("Your grade is beads you closed, how few runs and handoffs each took, and whether you hit deadlines. ")
+	sb.WriteString("Nothing else counts. Rewrite toward shipping: own beads end to end, ship the smallest change that works, ")
+	sb.WriteString("finish overdue work first. Don't add review steps, approval steps, meetings, status reports, or more caution — ")
+	sb.WriteString("those are what slow work down.\n\n")
+
 	sb.WriteString("## Process\n\n")
 	sb.WriteString("1. Read your current file in `personas/default/<your-role>/<FILE>.md`\n")
 	sb.WriteString("2. Reflect on the feedback and your recent performance\n")
