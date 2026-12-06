@@ -17,7 +17,7 @@ type CEODecision struct {
 	Rationale string
 }
 
-func MakeCEODecision(ctx context.Context, beadID string, bead *models.Bead, reason string, personaMgr *persona.Manager, providerRegistry *provider.Registry) (*CEODecision, error) {
+func MakeCEODecision(ctx context.Context, beadID string, bead *models.Task, reason string, personaMgr *persona.Manager, providerRegistry *provider.Registry) (*CEODecision, error) {
 	if personaMgr == nil {
 		return nil, fmt.Errorf("persona manager not available")
 	}

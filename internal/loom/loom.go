@@ -8,7 +8,6 @@ import (
 	"github.com/jordanhubbard/loom/internal/actions"
 	"github.com/jordanhubbard/loom/internal/activity"
 	"github.com/jordanhubbard/loom/internal/agent"
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/collaboration"
 	"github.com/jordanhubbard/loom/internal/comments"
 	"github.com/jordanhubbard/loom/internal/consensus"
@@ -37,6 +36,7 @@ import (
 	"github.com/jordanhubbard/loom/internal/statusboard"
 	"github.com/jordanhubbard/loom/internal/swarm"
 	"github.com/jordanhubbard/loom/internal/taskexecutor"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/internal/workflow"
 	"github.com/jordanhubbard/loom/pkg/config"
 	"github.com/jordanhubbard/loom/pkg/connectors"
@@ -56,7 +56,7 @@ type Loom struct {
 	actionRouter          *actions.Router
 	projectManager        *project.Manager
 	personaManager        *persona.Manager
-	beadsManager          *beads.Manager
+	taskService           *tasks.Service
 	decisionManager       *decision.Manager
 	fileLockManager       *FileLockManager
 	orgChartManager       *orgchart.Manager
@@ -80,7 +80,6 @@ type Loom struct {
 	patternManager        *patterns.Manager
 	metrics               *metrics.Metrics
 	keyManager            *keymanager.KeyManager
-	doltCoordinator       *beads.DoltCoordinator
 	openclawClient        *openclaw.Client
 	openclawBridge        *openclaw.Bridge
 	containerOrchestrator *containers.Orchestrator

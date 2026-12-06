@@ -352,8 +352,9 @@ func formatValue(v interface{}) string {
 
 func newBeadCommand() *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "bead",
-		Short: "Manage beads (work items)",
+		Use:     "task",
+		Aliases: []string{"bead"},
+		Short:   "Manage tasks in the project's tracker",
 	}
 	cmd.AddCommand(newBeadListCommand())
 	cmd.AddCommand(newBeadCreateCommand())
@@ -365,6 +366,7 @@ func newBeadCommand() *cobra.Command {
 	cmd.AddCommand(newBeadDeleteCommand())
 	cmd.AddCommand(newBeadErrorsCommand())
 	cmd.AddCommand(newBeadUnblockCommand())
+	cmd.AddCommand(newTaskImportBeadsCommand())
 	return cmd
 }
 
@@ -407,7 +409,7 @@ func newBeadListCommand() *cobra.Command {
 			if hasPriority && priority >= 0 {
 				params.Set("priority", fmt.Sprintf("%d", priority))
 			}
-			data, err := client.get("/api/v1/beads", params)
+			data, err := client.get("/api/v1/tasks", params)
 			if err != nil {
 				return err
 			}
@@ -468,7 +470,7 @@ func newBeadCreateCommand() *cobra.Command {
 				}
 				body["due_date"] = dueAt.UTC().Format(time.RFC3339)
 			}
-			data, err := client.post("/api/v1/beads", body)
+			data, err := client.post("/api/v1/tasks", body)
 			if err != nil {
 				return err
 			}
@@ -517,7 +519,7 @@ func newBeadShowCommand() *cobra.Command {
 		Example: `  loomctl bead show loom-001`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
-			data, err := client.get(fmt.Sprintf("/api/v1/beads/%s", args[0]), nil)
+			data, err := client.get(fmt.Sprintf("/api/v1/tasks/%s", args[0]), nil)
 			if err != nil {
 				return err
 			}
@@ -535,7 +537,7 @@ func newBeadClaimCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
-			data, err := client.post(fmt.Sprintf("/api/v1/beads/%s/claim", args[0]), map[string]interface{}{"agent_id": agentID})
+			data, err := client.post(fmt.Sprintf("/api/v1/tasks/%s/claim", args[0]), map[string]interface{}{"agent_id": agentID})
 			if err != nil {
 				return err
 			}
@@ -561,7 +563,7 @@ func newBeadPokeCommand() *cobra.Command {
 			if reason != "" {
 				body["reason"] = reason
 			}
-			data, err := client.post(fmt.Sprintf("/api/v1/beads/%s/redispatch", args[0]), body)
+			data, err := client.post(fmt.Sprintf("/api/v1/tasks/%s/redispatch", args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -595,7 +597,7 @@ func newBeadUpdateCommand() *cobra.Command {
 			if cmd.Flags().Changed("title") {
 				body["title"] = title
 			}
-			data, err := client.put(fmt.Sprintf("/api/v1/beads/%s", args[0]), body)
+			data, err := client.put(fmt.Sprintf("/api/v1/tasks/%s", args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -616,7 +618,7 @@ func newBeadDeleteCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
-			data, err := client.delete(fmt.Sprintf("/api/v1/beads/%s", args[0]))
+			data, err := client.delete(fmt.Sprintf("/api/v1/tasks/%s", args[0]))
 			if err != nil {
 				return err
 			}
@@ -634,7 +636,7 @@ func newBeadErrorsCommand() *cobra.Command {
 		Example: `  loomctl bead errors loom-001`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
-			data, err := client.get(fmt.Sprintf("/api/v1/beads/%s", args[0]), nil)
+			data, err := client.get(fmt.Sprintf("/api/v1/tasks/%s", args[0]), nil)
 			if err != nil {
 				return err
 			}
@@ -709,7 +711,7 @@ re-opens the bead so the task executor will pick it up again.`,
 			if reason == "" {
 				body["reason"] = "manually unblocked via loomctl"
 			}
-			data, err := client.post(fmt.Sprintf("/api/v1/beads/%s/redispatch", args[0]), body)
+			data, err := client.post(fmt.Sprintf("/api/v1/tasks/%s/redispatch", args[0]), body)
 			if err != nil {
 				return err
 			}
@@ -744,7 +746,7 @@ func newBeadBulkUpdateCommand() *cobra.Command {
 				body["title"] = title
 			}
 			for _, beadID := range args {
-				data, err := client.put(fmt.Sprintf("/api/v1/beads/%s", beadID), body)
+				data, err := client.put(fmt.Sprintf("/api/v1/tasks/%s", beadID), body)
 				if err != nil {
 					return err
 				}
@@ -919,7 +921,7 @@ func newStatusCommand() *cobra.Command {
 			}
 
 			// Beads
-			if data, err := client.get("/api/v1/beads", nil); err == nil {
+			if data, err := client.get("/api/v1/tasks", nil); err == nil {
 				var beads []interface{}
 				if json.Unmarshal(data, &beads) == nil {
 					counts := map[string]int{}
@@ -1529,18 +1531,16 @@ func newProjectCommand() *cobra.Command {
 	}
 	cmd.AddCommand(newProjectListCommand())
 	cmd.AddCommand(newProjectShowCommand())
-	cmd.AddCommand(newProjectResetBeadsCommand())
+	cmd.AddCommand(newProjectReloadTasksCommand())
 	return cmd
 }
 
-func newProjectResetBeadsCommand() *cobra.Command {
+func newProjectReloadTasksCommand() *cobra.Command {
 	return &cobra.Command{
-		Use:   "reset-beads <project-id>",
-		Short: "Reload a project's beads from its beads-sync branch",
-		Long: `Clears the server's in-memory bead state for a project and reloads it
-from the beads-sync branch on disk. Use this after a force-push, dolt
-recovery, or any out-of-band change to the project's beads worktree.`,
-		Args: cobra.ExactArgs(1),
+		Use:     "reload-tasks <project-id>",
+		Aliases: []string{"reset-beads"},
+		Short:   "Drop the server's cached tasks for a project and re-read them from the tracker",
+		Args:    cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
 			data, err := client.post(fmt.Sprintf("/api/v1/projects/%s/beads/reset", args[0]), nil)

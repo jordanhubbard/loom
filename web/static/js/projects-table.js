@@ -26,7 +26,7 @@ async function renderProjectsTable() {
                             <th>Branch</th>
                             <th>Status</th>
                             <th>Type</th>
-                            <th>Beads</th>
+                            <th>Task tracker</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -47,7 +47,7 @@ function renderProjectRow(project) {
     const statusClass = project.status === 'open' ? 'status-success' :
                        project.status === 'closed' ? 'status-muted' : 'status-warning';
 
-    const beadsPath = project.beads_path || '.beads';
+    const tracker = project.task_backend || (project.github_repo ? `github: ${project.github_repo}` : 'github (no repo set)');
     const typeLabel = project.is_perpetual ? '♾️ Perpetual' :
                      project.is_sticky ? '📌 Sticky' : '📁 Regular';
 
@@ -64,7 +64,7 @@ function renderProjectRow(project) {
             <td><span class="status-badge ${statusClass}">${project.status}</span></td>
             <td>${typeLabel}</td>
             <td>
-                <span class="badge">${beadsPath}</span>
+                <span class="badge">${escapeHtml(tracker)}</span>
             </td>
             <td>
                 <div class="action-buttons">
@@ -96,7 +96,7 @@ async function showEditProjectModal(projectId) {
                 { id: 'name', label: 'Name', type: 'text', required: true, value: project.name },
                 { id: 'git_repo', label: 'Git Repository', type: 'text', required: true, value: project.git_repo },
                 { id: 'branch', label: 'Branch', type: 'text', required: true, value: project.branch },
-                { id: 'beads_path', label: 'Beads Path', type: 'text', value: project.beads_path || '.beads' },
+                { id: 'github_repo', label: 'GitHub repo (owner/name) — task tracker', type: 'text', value: project.github_repo || '' },
                 {
                     id: 'is_perpetual',
                     label: 'Perpetual (never closes)',
@@ -139,7 +139,7 @@ async function showEditProjectModal(projectId) {
                 name: res.name,
                 git_repo: res.git_repo,
                 branch: res.branch,
-                beads_path: res.beads_path,
+                github_repo: res.github_repo,
                 is_perpetual: res.is_perpetual === 'true',
                 is_sticky: res.is_sticky === 'true',
                 git_strategy: res.git_strategy || 'direct'

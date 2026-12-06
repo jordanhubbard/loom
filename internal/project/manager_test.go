@@ -17,9 +17,9 @@ func createTestProject(t *testing.T, name string) (*Manager, *models.Project) {
 		name,
 		"https://github.com/test/repo",
 		"main",
-		".beads",
-		map[string]string{"env": "test"},
-	)
+
+		map[string]string{"env": "test"})
+
 	if err != nil {
 		t.Fatalf("Failed to create project %q: %v", name, err)
 	}
@@ -34,9 +34,9 @@ func TestProjectStateManagement(t *testing.T) {
 		"Test Project",
 		"https://github.com/test/repo",
 		"main",
-		".beads",
-		map[string]string{"test": "context"},
-	)
+
+		map[string]string{"test": "context"})
+
 	if err != nil {
 		t.Fatalf("Failed to create project: %v", err)
 	}
@@ -114,9 +114,9 @@ func TestPerpetualProject(t *testing.T) {
 		"Perpetual Project",
 		"https://github.com/test/perpetual",
 		"main",
-		".beads",
-		map[string]string{},
-	)
+
+		map[string]string{})
+
 	if err != nil {
 		t.Fatalf("Failed to create project: %v", err)
 	}
@@ -153,9 +153,8 @@ func TestCanClose(t *testing.T) {
 		"Test Project",
 		"https://github.com/test/repo",
 		"main",
-		".beads",
-		map[string]string{},
-	)
+
+		map[string]string{})
 
 	// Can close when no open work
 	if !manager.CanClose(project.ID, false) {
@@ -210,9 +209,8 @@ func TestCloseAlreadyClosed(t *testing.T) {
 		"Test Project",
 		"https://github.com/test/repo",
 		"main",
-		".beads",
-		map[string]string{},
-	)
+
+		map[string]string{})
 
 	// Close the project
 	if err := manager.CloseProject(project.ID, "agent-1", "First close"); err != nil {
@@ -233,9 +231,8 @@ func TestReopenNotClosed(t *testing.T) {
 		"Test Project",
 		"https://github.com/test/repo",
 		"main",
-		".beads",
-		map[string]string{},
-	)
+
+		map[string]string{})
 
 	// Try to reopen without closing first (should fail)
 	err := manager.ReopenProject(project.ID, "agent-1", "Reopen")
@@ -278,13 +275,14 @@ func TestUpdateProject_BasicFields(t *testing.T) {
 	}
 }
 
-func TestUpdateProject_BeadsPathAndContext(t *testing.T) {
-	manager, project := createTestProject(t, "Update BeadsPath")
+func TestUpdateProject_TaskBackendAndContext(t *testing.T) {
+	manager, project := createTestProject(t, "Update TaskBackend")
 
 	newContext := map[string]string{"language": "go", "framework": "gin"}
 	updates := map[string]interface{}{
-		"beads_path": ".custom-beads",
-		"context":    newContext,
+		"task_backend": "memory",
+		"task_prefix":  "upd",
+		"context":      newContext,
 	}
 
 	err := manager.UpdateProject(project.ID, updates)
@@ -293,8 +291,11 @@ func TestUpdateProject_BeadsPathAndContext(t *testing.T) {
 	}
 
 	updated, _ := manager.GetProject(project.ID)
-	if updated.BeadsPath != ".custom-beads" {
-		t.Errorf("Expected beads_path '.custom-beads', got %q", updated.BeadsPath)
+	if updated.TaskBackend != "memory" {
+		t.Errorf("Expected task_backend 'memory', got %q", updated.TaskBackend)
+	}
+	if updated.TaskPrefix != "upd" {
+		t.Errorf("Expected task_prefix 'upd', got %q", updated.TaskPrefix)
 	}
 	if updated.Context["language"] != "go" {
 		t.Errorf("Expected context language 'go', got %q", updated.Context["language"])
@@ -704,8 +705,8 @@ func TestDeleteProject_NonExistent(t *testing.T) {
 func TestDeleteProject_DoesNotAffectOthers(t *testing.T) {
 	manager := NewManager()
 
-	p1, _ := manager.CreateProject("Project 1", "repo1", "main", ".beads", nil)
-	p2, _ := manager.CreateProject("Project 2", "repo2", "main", ".beads", nil)
+	p1, _ := manager.CreateProject("Project 1", "repo1", "main", nil)
+	p2, _ := manager.CreateProject("Project 2", "repo2", "main", nil)
 
 	err := manager.DeleteProject(p1.ID)
 	if err != nil {
@@ -740,8 +741,8 @@ func TestDeleteProject_DoubleDeletion(t *testing.T) {
 func TestDeleteProject_RemovedFromList(t *testing.T) {
 	manager := NewManager()
 
-	p1, _ := manager.CreateProject("Project 1", "repo1", "main", ".beads", nil)
-	manager.CreateProject("Project 2", "repo2", "main", ".beads", nil)
+	p1, _ := manager.CreateProject("Project 1", "repo1", "main", nil)
+	manager.CreateProject("Project 2", "repo2", "main", nil)
 
 	// Before delete: 2 projects
 	before := manager.ListProjects()
@@ -915,7 +916,7 @@ func TestLoadProjects_MergesWithExisting(t *testing.T) {
 	manager := NewManager()
 
 	// Create one project via CreateProject
-	existing, _ := manager.CreateProject("Existing", "repo", "main", ".beads", nil)
+	existing, _ := manager.CreateProject("Existing", "repo", "main", nil)
 
 	// Load additional projects
 	err := manager.LoadProjects([]models.Project{
@@ -1071,9 +1072,9 @@ func TestListProjects_Empty(t *testing.T) {
 func TestListProjects_ReturnsAll(t *testing.T) {
 	manager := NewManager()
 
-	manager.CreateProject("Project A", "repoA", "main", ".beads", nil)
-	manager.CreateProject("Project B", "repoB", "develop", ".beads", nil)
-	manager.CreateProject("Project C", "repoC", "feature", ".beads", nil)
+	manager.CreateProject("Project A", "repoA", "main", nil)
+	manager.CreateProject("Project B", "repoB", "develop", nil)
+	manager.CreateProject("Project C", "repoC", "feature", nil)
 
 	projects := manager.ListProjects()
 	if len(projects) != 3 {
@@ -1095,7 +1096,7 @@ func TestListProjects_ReturnsAll(t *testing.T) {
 func TestListProjects_IncludesLoadedProjects(t *testing.T) {
 	manager := NewManager()
 
-	manager.CreateProject("Created", "repo", "main", ".beads", nil)
+	manager.CreateProject("Created", "repo", "main", nil)
 	manager.LoadProjects([]models.Project{
 		{ID: "loaded-1", Name: "Loaded"},
 	})
@@ -1109,8 +1110,8 @@ func TestListProjects_IncludesLoadedProjects(t *testing.T) {
 func TestListProjects_AfterDeletion(t *testing.T) {
 	manager := NewManager()
 
-	p1, _ := manager.CreateProject("P1", "r1", "main", ".beads", nil)
-	manager.CreateProject("P2", "r2", "main", ".beads", nil)
+	p1, _ := manager.CreateProject("P1", "r1", "main", nil)
+	manager.CreateProject("P2", "r2", "main", nil)
 
 	manager.DeleteProject(p1.ID)
 
@@ -1130,9 +1131,9 @@ func TestListProjects_AfterDeletion(t *testing.T) {
 func TestClear_RemovesAllProjects(t *testing.T) {
 	manager := NewManager()
 
-	manager.CreateProject("Project 1", "repo1", "main", ".beads", nil)
-	manager.CreateProject("Project 2", "repo2", "main", ".beads", nil)
-	manager.CreateProject("Project 3", "repo3", "main", ".beads", nil)
+	manager.CreateProject("Project 1", "repo1", "main", nil)
+	manager.CreateProject("Project 2", "repo2", "main", nil)
+	manager.CreateProject("Project 3", "repo3", "main", nil)
 
 	before := manager.ListProjects()
 	if len(before) != 3 {
@@ -1162,11 +1163,11 @@ func TestClear_EmptyManager(t *testing.T) {
 func TestClear_AllowsNewProjectsAfter(t *testing.T) {
 	manager := NewManager()
 
-	manager.CreateProject("Before Clear", "repo", "main", ".beads", nil)
+	manager.CreateProject("Before Clear", "repo", "main", nil)
 	manager.Clear()
 
 	// Should be able to create new projects after clear
-	p, err := manager.CreateProject("After Clear", "repo2", "main", ".beads", nil)
+	p, err := manager.CreateProject("After Clear", "repo2", "main", nil)
 	if err != nil {
 		t.Fatalf("CreateProject after Clear failed: %v", err)
 	}
@@ -1183,7 +1184,7 @@ func TestClear_AllowsNewProjectsAfter(t *testing.T) {
 func TestClear_OldProjectsNotAccessible(t *testing.T) {
 	manager := NewManager()
 
-	p, _ := manager.CreateProject("Old Project", "repo", "main", ".beads", nil)
+	p, _ := manager.CreateProject("Old Project", "repo", "main", nil)
 	oldID := p.ID
 
 	manager.Clear()
@@ -1197,7 +1198,7 @@ func TestClear_OldProjectsNotAccessible(t *testing.T) {
 func TestClear_DoubleClear(t *testing.T) {
 	manager := NewManager()
 
-	manager.CreateProject("Project", "repo", "main", ".beads", nil)
+	manager.CreateProject("Project", "repo", "main", nil)
 
 	manager.Clear()
 	manager.Clear() // Should not panic
@@ -1212,24 +1213,10 @@ func TestClear_DoubleClear(t *testing.T) {
 // CreateProject additional tests (defaults, edge cases)
 // ---------------------------------------------------------------------------
 
-func TestCreateProject_DefaultBeadsPath(t *testing.T) {
-	manager := NewManager()
-
-	// Empty beadsPath should default to ".beads"
-	project, err := manager.CreateProject("Default Path", "repo", "main", "", nil)
-	if err != nil {
-		t.Fatalf("CreateProject failed: %v", err)
-	}
-
-	if project.BeadsPath != ".beads" {
-		t.Errorf("Expected default beads_path '.beads', got %q", project.BeadsPath)
-	}
-}
-
 func TestCreateProject_NilContext(t *testing.T) {
 	manager := NewManager()
 
-	project, err := manager.CreateProject("Nil Context", "repo", "main", ".beads", nil)
+	project, err := manager.CreateProject("Nil Context", "repo", "main", nil)
 	if err != nil {
 		t.Fatalf("CreateProject failed: %v", err)
 	}
@@ -1247,7 +1234,7 @@ func TestCreateProject_FieldsAreSet(t *testing.T) {
 	manager := NewManager()
 
 	ctx := map[string]string{"key": "value"}
-	project, err := manager.CreateProject("Full Test", "https://github.com/org/repo", "develop", ".custom", ctx)
+	project, err := manager.CreateProject("Full Test", "https://github.com/org/repo", "develop", ctx)
 	if err != nil {
 		t.Fatalf("CreateProject failed: %v", err)
 	}
@@ -1266,9 +1253,6 @@ func TestCreateProject_FieldsAreSet(t *testing.T) {
 	}
 	if project.Branch != "develop" {
 		t.Errorf("Expected branch 'develop', got %q", project.Branch)
-	}
-	if project.BeadsPath != ".custom" {
-		t.Errorf("Expected beads_path '.custom', got %q", project.BeadsPath)
 	}
 	if project.Context["key"] != "value" {
 		t.Errorf("Expected context key=value, got %q", project.Context["key"])
@@ -1391,7 +1375,7 @@ func TestReopenProject_EmptyComment(t *testing.T) {
 func TestConcurrentAccess(t *testing.T) {
 	manager := NewManager()
 
-	project, _ := manager.CreateProject("Concurrent", "repo", "main", ".beads", nil)
+	project, _ := manager.CreateProject("Concurrent", "repo", "main", nil)
 
 	var wg sync.WaitGroup
 	errCh := make(chan error, 100)

@@ -18,7 +18,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jordanhubbard/loom/internal/agent"
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/containers"
 	"github.com/jordanhubbard/loom/internal/database"
 	"github.com/jordanhubbard/loom/internal/eventbus"
@@ -27,6 +26,7 @@ import (
 	"github.com/jordanhubbard/loom/internal/project"
 	"github.com/jordanhubbard/loom/internal/provider"
 	"github.com/jordanhubbard/loom/internal/swarm"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/internal/telemetry"
 	"github.com/jordanhubbard/loom/internal/worker"
 	"github.com/jordanhubbard/loom/internal/workflow"
@@ -68,7 +68,7 @@ type DispatchResult struct {
 // Dispatcher is responsible for selecting ready work and executing it using agents/providers.
 // For now it focuses on turning beads into LLM tasks and storing the output back into bead context.
 type Dispatcher struct {
-	beads           *beads.Manager
+	beads           *tasks.Service
 	projects        *project.Manager
 	agents          *agent.WorkerManager
 	providers       *provider.Registry
@@ -141,7 +141,7 @@ type Escalator interface {
 	EscalateBeadToCEO(beadID, reason, returnedTo string) (*models.DecisionBead, error)
 }
 
-func NewDispatcher(beadsMgr *beads.Manager, projMgr *project.Manager, agentMgr *agent.WorkerManager, registry *provider.Registry, eb *eventbus.EventBus) *Dispatcher {
+func NewDispatcher(beadsMgr *tasks.Service, projMgr *project.Manager, agentMgr *agent.WorkerManager, registry *provider.Registry, eb *eventbus.EventBus) *Dispatcher {
 	d := &Dispatcher{
 		beads:             beadsMgr,
 		projects:          projMgr,
@@ -254,7 +254,7 @@ func (d *Dispatcher) handleTaskResult(result *messages.ResultMessage) {
 				"redispatch_requested": "true",
 			}
 		} else {
-			updates["status"] = models.BeadStatusClosed
+			updates["status"] = models.TaskStatusClosed
 			updates["context"] = map[string]string{
 				"last_output":    result.Result.Output,
 				"completed_at":   time.Now().UTC().Format(time.RFC3339),
@@ -263,7 +263,7 @@ func (d *Dispatcher) handleTaskResult(result *messages.ResultMessage) {
 		}
 		log.Printf("[Dispatcher] Task completed for bead %s (workflow=%v)", result.BeadID, hasWorkflow)
 	case "failure":
-		updates["status"] = models.BeadStatusOpen
+		updates["status"] = models.TaskStatusOpen
 		updates["context"] = map[string]string{
 			"last_error":           result.Result.Error,
 			"failed_at":            time.Now().UTC().Format(time.RFC3339),
@@ -274,7 +274,7 @@ func (d *Dispatcher) handleTaskResult(result *messages.ResultMessage) {
 	}
 
 	if len(updates) > 0 {
-		if err := d.beads.UpdateBead(result.BeadID, updates); err != nil {
+		if err := d.beads.UpdateTask(result.BeadID, updates); err != nil {
 			log.Printf("[Dispatcher] Failed to update bead %s after result: %v", result.BeadID, err)
 		}
 	}
@@ -491,7 +491,7 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context, projectID string) (*Dispa
 		return &DispatchResult{Dispatched: false, ProjectID: projectID}, nil
 	}
 
-	ready, err := d.beads.GetReadyBeads(projectID)
+	ready, err := d.beads.GetReadyTasks(projectID)
 	if err != nil {
 		d.setStatus(StatusParked, "failed to list ready beads")
 		return nil, err
@@ -679,7 +679,7 @@ func (d *Dispatcher) DispatchOnce(ctx context.Context, projectID string) (*Dispa
 	return dispatchResult, nil
 }
 
-func buildDispatchHistory(bead *models.Bead, agentID string) (historyJSON string, loopDetected bool, loopReason string) {
+func buildDispatchHistory(bead *models.Task, agentID string) (historyJSON string, loopDetected bool, loopReason string) {
 	history := make([]string, 0)
 	if bead != nil && bead.Context != nil {
 		if raw := bead.Context["dispatch_history"]; raw != "" {
@@ -725,7 +725,7 @@ func (d *Dispatcher) setStatus(state StatusState, reason string) {
 
 // getOrCreateConversationSession retrieves an existing conversation session for a bead,
 // or creates a new one if none exists or the existing one is expired
-func (d *Dispatcher) getOrCreateConversationSession(bead *models.Bead, projectID string) (*models.ConversationContext, error) {
+func (d *Dispatcher) getOrCreateConversationSession(bead *models.Task, projectID string) (*models.ConversationContext, error) {
 	if d.db == nil {
 		return nil, nil
 	}
@@ -789,7 +789,7 @@ func (d *Dispatcher) getOrCreateConversationSession(bead *models.Bead, projectID
 		updates := map[string]interface{}{
 			"context": bead.Context,
 		}
-		if err := d.beads.UpdateBead(bead.ID, updates); err != nil {
+		if err := d.beads.UpdateTask(bead.ID, updates); err != nil {
 			log.Printf("[Dispatcher] Warning: Failed to update bead %s with session ID: %v", bead.ID, err)
 			// Don't fail - session is created, just not stored in bead yet
 		}
@@ -807,11 +807,11 @@ func (d *Dispatcher) providersModel(providerID string) string {
 	return p.Config.Model
 }
 
-func buildBeadDescription(b *models.Bead) string {
+func buildBeadDescription(b *models.Task) string {
 	return fmt.Sprintf("Work on bead %s: %s\n\n%s", b.ID, b.Title, b.Description)
 }
 
-func buildBeadContext(b *models.Bead, p *models.Project) string {
+func buildBeadContext(b *models.Task, p *models.Project) string {
 	var sb strings.Builder
 
 	// Project identity and context
@@ -889,7 +889,7 @@ func readProjectFile(workDir, filename string, maxLen int) string {
 }
 
 // ensureBeadHasWorkflow checks if a bead has a workflow execution, and if not, starts one
-func (d *Dispatcher) ensureBeadHasWorkflow(ctx context.Context, bead *models.Bead) (*workflow.WorkflowExecution, error) {
+func (d *Dispatcher) ensureBeadHasWorkflow(ctx context.Context, bead *models.Task) (*workflow.WorkflowExecution, error) {
 	if d.workflowEngine == nil {
 		return nil, nil // Workflow engine not available
 	}
@@ -1048,7 +1048,7 @@ func rolesMatch(a, b string) bool {
 }
 
 // inferAgentRole determines the NATS role subject based on the agent and bead.
-func (d *Dispatcher) inferAgentRole(ag *models.Agent, bead *models.Bead) string {
+func (d *Dispatcher) inferAgentRole(ag *models.Agent, bead *models.Task) string {
 	role := normalizeRoleName(ag.Role)
 	switch {
 	case strings.Contains(role, "coder"), strings.Contains(role, "engineer"),
@@ -1077,7 +1077,7 @@ func (d *Dispatcher) inferAgentRole(ag *models.Agent, bead *models.Bead) string 
 }
 
 // hasTag checks if a bead has a specific tag
-func (d *Dispatcher) hasTag(bead *models.Bead, tag string) bool {
+func (d *Dispatcher) hasTag(bead *models.Task, tag string) bool {
 	if bead == nil || len(bead.Tags) == 0 {
 		return false
 	}
@@ -1122,7 +1122,7 @@ func (d *Dispatcher) findDefaultTriageAgent(projectID string) string {
 }
 
 // createRemediationBead creates a P0 remediation bead when an agent gets stuck.
-func (d *Dispatcher) createRemediationBead(stuckBead *models.Bead, stuckAgent *models.Agent, result *worker.TaskResult) {
+func (d *Dispatcher) createRemediationBead(stuckBead *models.Task, stuckAgent *models.Agent, result *worker.TaskResult) {
 	// Skip remediation for provider/infrastructure errors that will resolve on their own.
 	// These errors indicate transient issues (rate limits, auth problems, network issues)
 	// rather than agent logic problems that remediation could fix.
@@ -1143,7 +1143,7 @@ func (d *Dispatcher) createRemediationBead(stuckBead *models.Bead, stuckAgent *m
 	}
 
 	// Skip remediation for already-closed beads
-	if stuckBead.Status == models.BeadStatusClosed {
+	if stuckBead.Status == models.TaskStatusClosed {
 		log.Printf("[Remediation] Skipping remediation for %s — bead is already closed", stuckBead.ID)
 		return
 	}
@@ -1169,7 +1169,7 @@ func (d *Dispatcher) createRemediationBead(stuckBead *models.Bead, stuckAgent *m
 		if parentID == "" || depth > maxRemediationDepth {
 			break
 		}
-		parentBead, err := d.beads.GetBead(parentID)
+		parentBead, err := d.beads.GetTask(parentID)
 		if err != nil || parentBead == nil {
 			break
 		}
@@ -1321,10 +1321,10 @@ Work singlemindedly until the blocker is resolved. You have full access to:
 
 	// Create remediation bead using the manager's CreateBead method
 	title := fmt.Sprintf("Remediation: Fix agent stuck on %s", stuckBead.ID)
-	remediationBead, err := d.beads.CreateBead(
+	remediationBead, err := d.beads.CreateTask(
 		title,
 		description,
-		models.BeadPriorityP0, // Highest priority
+		models.TaskPriorityP0, // Highest priority
 		"task",                // Remediation is a task
 		stuckBead.ProjectID,
 	)
@@ -1344,7 +1344,7 @@ Work singlemindedly until the blocker is resolved. You have full access to:
 			"requires_persona":      "remediation-expert",
 		},
 	}
-	if err := d.beads.UpdateBead(remediationBead.ID, contextUpdates); err != nil {
+	if err := d.beads.UpdateTask(remediationBead.ID, contextUpdates); err != nil {
 		log.Printf("[Remediation] Warning: Failed to update remediation bead context: %v", err)
 	}
 
@@ -1356,7 +1356,7 @@ Work singlemindedly until the blocker is resolved. You have full access to:
 			"last_remediation_bead": remediationBead.ID,
 		},
 	}
-	if err := d.beads.UpdateBead(stuckBead.ID, sourceCtx); err != nil {
+	if err := d.beads.UpdateTask(stuckBead.ID, sourceCtx); err != nil {
 		log.Printf("[Remediation] Warning: Failed to update source bead %s with remediation metadata: %v", stuckBead.ID, err)
 	}
 

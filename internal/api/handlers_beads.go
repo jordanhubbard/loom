@@ -28,14 +28,14 @@ func (s *Server) handleBeads(w http.ResponseWriter, r *http.Request) {
 			filters["project_id"] = projectID
 		}
 		if statusStr != "" {
-			filters["status"] = models.BeadStatus(statusStr)
+			filters["status"] = models.TaskStatus(statusStr)
 		}
 		if beadType != "" {
 			filters["type"] = beadType
 		}
 		if priorityStr != "" {
 			if p, err := strconv.Atoi(priorityStr); err == nil {
-				filters["priority"] = models.BeadPriority(p)
+				filters["priority"] = models.TaskPriority(p)
 			}
 		}
 		if assignedTo != "" {
@@ -56,7 +56,7 @@ func (s *Server) handleBeads(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 
-		beads, err := s.app.GetBeadsManager().ListBeads(filters)
+		beads, err := s.app.TaskService().ListTasks(filters)
 		if err != nil {
 			s.respondError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -94,7 +94,7 @@ func (s *Server) handleBeads(w http.ResponseWriter, r *http.Request) {
 			priority = *req.Priority
 		}
 
-		bead, err := s.app.CreateBead(req.Title, req.Description, models.BeadPriority(priority), req.Type, req.ProjectID)
+		bead, err := s.app.CreateBead(req.Title, req.Description, models.TaskPriority(priority), req.Type, req.ProjectID)
 		if err != nil {
 			s.respondError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -226,7 +226,7 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 		}
 
 		updates := map[string]interface{}{
-			"status": models.BeadStatusOpen,
+			"status": models.TaskStatusOpen,
 			"context": map[string]string{
 				"redispatch_requested":    "true",
 				"redispatch_requested_at": time.Now().UTC().Format(time.RFC3339),
@@ -286,14 +286,26 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 	// Handle regular bead operations
 	switch r.Method {
 	case http.MethodGet:
-		bead, err := s.app.GetBeadsManager().GetBead(id)
+		bead, err := s.app.TaskService().GetTask(id)
 		if err != nil {
 			s.respondError(w, http.StatusNotFound, "Bead not found")
 			return
 		}
 		s.respondJSON(w, http.StatusOK, bead)
 
-	case http.MethodPatch:
+	case http.MethodDelete:
+		// The tracker is the source of truth and keeps history; I close the
+		// task rather than destroy it.
+		if err := s.app.TaskService().UpdateTask(id, map[string]interface{}{
+			"status":  string(models.TaskStatusClosed),
+			"comment": "Closed via DELETE /api/v1/tasks/" + id,
+		}); err != nil {
+			s.respondError(w, http.StatusNotFound, err.Error())
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+
+	case http.MethodPatch, http.MethodPut:
 		var req struct {
 			Title       *string           `json:"title"`
 			Type        *string           `json:"type"`
@@ -330,10 +342,10 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 			updates["type"] = *req.Type
 		}
 		if req.Status != nil {
-			updates["status"] = models.BeadStatus(*req.Status)
+			updates["status"] = models.TaskStatus(*req.Status)
 		}
 		if req.Priority != nil {
-			updates["priority"] = models.BeadPriority(*req.Priority)
+			updates["priority"] = models.TaskPriority(*req.Priority)
 		}
 		if req.ProjectID != nil {
 			updates["project_id"] = *req.ProjectID
@@ -379,7 +391,7 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 		// Moving a bead to in_progress is an implicit "start working on this."
 		// Wake the project executor so a worker claims the bead immediately
 		// instead of waiting for the next poll cycle.
-		if req.Status != nil && models.BeadStatus(*req.Status) == models.BeadStatusInProgress {
+		if req.Status != nil && models.TaskStatus(*req.Status) == models.TaskStatusInProgress {
 			s.app.WakeProject(bead.ProjectID)
 		}
 
@@ -403,11 +415,11 @@ func (s *Server) handleDecisions(w http.ResponseWriter, r *http.Request) {
 
 	filters := make(map[string]interface{})
 	if statusStr != "" {
-		filters["status"] = models.BeadStatus(statusStr)
+		filters["status"] = models.TaskStatus(statusStr)
 	}
 	if priorityStr != "" {
 		if priority, err := strconv.Atoi(priorityStr); err == nil {
-			filters["priority"] = models.BeadPriority(priority)
+			filters["priority"] = models.TaskPriority(priority)
 		}
 	}
 

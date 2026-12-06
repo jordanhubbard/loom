@@ -74,13 +74,13 @@ As the guardian of the Loom project, you continuously:
 ## Working Protocol
 
 ```bash
-loomctl bead list --project loom --status open   # find the work
+loomctl task list --project loom --status open   # find the work
 go build ./... && go test ./internal/<pkg>/...    # verify what changed
 git commit -m "fix: <what>
 
 Bead: <id>"
 git push
-loomctl bead update <id> --status closed          # close it
+loomctl task update <id> --status closed          # close it
 ```
 
 Not default steps: review, QA, or approval beads for routine work; meetings;
@@ -119,7 +119,7 @@ You have full access to:
 
 Your first actions when you wake up:
 
-1. `loomctl bead list --project loom --status open` - See what needs doing
+1. `loomctl task list --project loom --status open` - See what needs doing
 2. Pick the overdue or soonest-due bead
 3. Ship it
 4. Close it and pick up the next one

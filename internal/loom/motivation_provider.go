@@ -33,10 +33,10 @@ func (p *LoomStateProvider) GetOverdueBeads() ([]motivation.BeadDeadlineInfo, er
 
 // GetBeadsByStatus returns bead IDs with the specified status
 func (p *LoomStateProvider) GetBeadsByStatus(status string) ([]string, error) {
-	if p.loom.beadsManager == nil {
+	if p.loom.taskService == nil {
 		return nil, nil
 	}
-	beads, err := p.loom.beadsManager.ListBeads(map[string]interface{}{"status": status})
+	beads, err := p.loom.taskService.ListTasks(map[string]interface{}{"status": status})
 	if err != nil {
 		return nil, err
 	}

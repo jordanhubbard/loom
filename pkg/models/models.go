@@ -143,23 +143,26 @@ type ProjectMilestone struct {
 type Project struct {
 	EntityMetadata `json:",inline"`
 
-	ID          string            `json:"id"`
-	Name        string            `json:"name"`
-	GitRepo     string            `json:"git_repo"`
-	Branch      string            `json:"branch"`
-	BeadsPath   string            `json:"beads_path"`          // Path to .beads directory
-	BeadsBranch string            `json:"beads_branch"`        // Branch for beads storage (e.g., "beads-sync")
-	BeadPrefix  string            `json:"bead_prefix"`         // Prefix for bead IDs (e.g., "ac" for ac-001)
-	ParentID    string            `json:"parent_id,omitempty"` // For sub-projects
-	Context     map[string]string `json:"context"`             // Additional context for agents
-	Status      ProjectStatus     `json:"status"`              // Current project status
-	IsPerpetual bool              `json:"is_perpetual"`        // If true, project never closes
-	IsSticky    bool              `json:"is_sticky"`           // If true, project auto-added on startup
-	Comments    []ProjectComment  `json:"comments"`            // Comments on project state
-	CreatedAt   time.Time         `json:"created_at"`
-	UpdatedAt   time.Time         `json:"updated_at"`
-	ClosedAt    *time.Time        `json:"closed_at,omitempty"`
-	Agents      []string          `json:"agents"` // Agent IDs working on this project
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	GitRepo string `json:"git_repo"`
+	Branch  string `json:"branch"`
+	// Tasks live in a central tracker, never in the repo. TaskBackend names
+	// it ("github" when empty); TaskBackendOptions override config.yaml's
+	// tasks.backends.<name> settings for this project.
+	TaskBackend        string            `json:"task_backend,omitempty"`
+	TaskBackendOptions map[string]string `json:"task_backend_options,omitempty"`
+	TaskPrefix         string            `json:"task_prefix,omitempty"` // Prefix for task IDs (e.g., "loom" for loom-123)
+	ParentID           string            `json:"parent_id,omitempty"`   // For sub-projects
+	Context            map[string]string `json:"context"`               // Additional context for agents
+	Status             ProjectStatus     `json:"status"`                // Current project status
+	IsPerpetual        bool              `json:"is_perpetual"`          // If true, project never closes
+	IsSticky           bool              `json:"is_sticky"`             // If true, project auto-added on startup
+	Comments           []ProjectComment  `json:"comments"`              // Comments on project state
+	CreatedAt          time.Time         `json:"created_at"`
+	UpdatedAt          time.Time         `json:"updated_at"`
+	ClosedAt           *time.Time        `json:"closed_at,omitempty"`
+	Agents             []string          `json:"agents"` // Agent IDs working on this project
 
 	// Deadline tracking (motivation system)
 	DueDate    *time.Time         `json:"due_date,omitempty"`   // Overall project deadline
@@ -204,41 +207,41 @@ type Credential struct {
 	RotatedAt           *time.Time `json:"rotated_at,omitempty"`
 }
 
-// BeadStatus represents the status of a bead
-type BeadStatus string
+// TaskStatus represents the status of a bead
+type TaskStatus string
 
 const (
-	BeadStatusOpen       BeadStatus = "open"
-	BeadStatusInProgress BeadStatus = "in_progress"
-	BeadStatusBlocked    BeadStatus = "blocked"
-	BeadStatusClosed     BeadStatus = "closed"
+	TaskStatusOpen       TaskStatus = "open"
+	TaskStatusInProgress TaskStatus = "in_progress"
+	TaskStatusBlocked    TaskStatus = "blocked"
+	TaskStatusClosed     TaskStatus = "closed"
 )
 
-// BeadPriority represents the priority of a bead
-type BeadPriority int
+// TaskPriority represents the priority of a bead
+type TaskPriority int
 
 const (
-	BeadPriorityP0 BeadPriority = 0 // Critical - highest urgency
-	BeadPriorityP1 BeadPriority = 1 // High
-	BeadPriorityP2 BeadPriority = 2 // Medium
-	BeadPriorityP3 BeadPriority = 3 // Low
+	TaskPriorityP0 TaskPriority = 0 // Critical - highest urgency
+	TaskPriorityP1 TaskPriority = 1 // High
+	TaskPriorityP2 TaskPriority = 2 // Medium
+	TaskPriorityP3 TaskPriority = 3 // Low
 )
 
-// Bead represents a work item or decision point
-type Bead struct {
+// Task represents a work item or decision point
+type Task struct {
 	EntityMetadata `json:",inline"`
 
 	ID          string            `json:"id"`
 	Type        string            `json:"type"` // "task", "decision", "epic"
 	Title       string            `json:"title"`
 	Description string            `json:"description"`
-	Status      BeadStatus        `json:"status"`
-	Priority    BeadPriority      `json:"priority"`
+	Status      TaskStatus        `json:"status"`
+	Priority    TaskPriority      `json:"priority"`
 	ProjectID   string            `json:"project_id"`
 	AssignedTo  string            `json:"assigned_to,omitempty"` // Agent ID
-	BlockedBy   []string          `json:"blocked_by,omitempty"`  // Bead IDs
-	Blocks      []string          `json:"blocks,omitempty"`      // Bead IDs
-	RelatedTo   []string          `json:"related_to,omitempty"`  // Bead IDs
+	BlockedBy   []string          `json:"blocked_by,omitempty"`  // Task IDs
+	Blocks      []string          `json:"blocks,omitempty"`      // Task IDs
+	RelatedTo   []string          `json:"related_to,omitempty"`  // Task IDs
 	Parent      string            `json:"parent,omitempty"`      // Parent bead ID
 	Children    []string          `json:"children,omitempty"`    // Child bead IDs
 	Tags        []string          `json:"tags,omitempty"`
@@ -254,16 +257,16 @@ type Bead struct {
 	ClosedAt  *time.Time `json:"closed_at,omitempty"`
 }
 
-// VersionedEntity interface implementation for Bead
-func (b *Bead) GetEntityType() EntityType          { return EntityTypeBead }
-func (b *Bead) GetSchemaVersion() SchemaVersion    { return b.EntityMetadata.SchemaVersion }
-func (b *Bead) SetSchemaVersion(v SchemaVersion)   { b.EntityMetadata.SchemaVersion = v }
-func (b *Bead) GetEntityMetadata() *EntityMetadata { return &b.EntityMetadata }
-func (b *Bead) GetID() string                      { return b.ID }
+// VersionedEntity interface implementation for Task
+func (b *Task) GetEntityType() EntityType          { return EntityTypeBead }
+func (b *Task) GetSchemaVersion() SchemaVersion    { return b.EntityMetadata.SchemaVersion }
+func (b *Task) SetSchemaVersion(v SchemaVersion)   { b.EntityMetadata.SchemaVersion = v }
+func (b *Task) GetEntityMetadata() *EntityMetadata { return &b.EntityMetadata }
+func (b *Task) GetID() string                      { return b.ID }
 
 // DecisionBead represents a specific decision point that needs resolution
 type DecisionBead struct {
-	*Bead
+	*Task
 	Question       string     `json:"question"`
 	Options        []string   `json:"options,omitempty"`
 	Recommendation string     `json:"recommendation,omitempty"`
@@ -286,7 +289,7 @@ type FileLock struct {
 
 // WorkGraph represents the dependency graph of beads
 type WorkGraph struct {
-	Beads     map[string]*Bead `json:"beads"`
+	Tasks     map[string]*Task `json:"tasks"`
 	Edges     []Edge           `json:"edges"`
 	UpdatedAt time.Time        `json:"updated_at"`
 }

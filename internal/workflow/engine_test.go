@@ -382,7 +382,7 @@ func newMockBeadManager() *mockBeadManager {
 	}
 }
 
-func (m *mockBeadManager) UpdateBead(beadID string, updates map[string]interface{}) error {
+func (m *mockBeadManager) UpdateTask(beadID string, updates map[string]interface{}) error {
 	if m.beads[beadID] == nil {
 		m.beads[beadID] = make(map[string]interface{})
 	}

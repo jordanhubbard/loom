@@ -44,7 +44,7 @@ func (a *Loom) RunReplQuery(ctx context.Context, message string) (*ReplResult, e
 		beadTitle = fmt.Sprintf("CEO: %s", cleanMessage)
 	}
 
-	bead, err := a.beadsManager.CreateBead(beadTitle, cleanMessage, models.BeadPriorityP0, "task", a.config.GetSelfProjectID())
+	bead, err := a.taskService.CreateTask(beadTitle, cleanMessage, models.TaskPriorityP0, "task", a.config.GetSelfProjectID())
 	if err != nil {
 		log.Printf("Warning: Failed to create CEO query bead: %v", err)
 	}
@@ -53,7 +53,7 @@ func (a *Loom) RunReplQuery(ctx context.Context, message string) (*ReplResult, e
 	if bead != nil {
 		beadID = bead.ID
 		if personaHint != "" {
-			_ = a.beadsManager.UpdateBead(beadID, map[string]interface{}{
+			_ = a.taskService.UpdateTask(beadID, map[string]interface{}{
 				"description": fmt.Sprintf("Persona: %s\n\n%s", personaHint, cleanMessage),
 			})
 		}
@@ -123,7 +123,7 @@ func (a *Loom) RunReplQuery(ctx context.Context, message string) (*ReplResult, e
 
 	if beadID != "" {
 		actionsJSON, _ := json.Marshal(actionResults)
-		_ = a.beadsManager.UpdateBead(beadID, map[string]interface{}{
+		_ = a.taskService.UpdateTask(beadID, map[string]interface{}{
 			"context": map[string]string{
 				"source":      "ceo-repl",
 				"created_by":  "ceo",
@@ -133,7 +133,7 @@ func (a *Loom) RunReplQuery(ctx context.Context, message string) (*ReplResult, e
 				"model":       responseModel,
 				"tokens_used": fmt.Sprintf("%d", tokensUsed),
 			},
-			"status": models.BeadStatusClosed,
+			"status": models.TaskStatusClosed,
 		})
 	}
 

@@ -9,17 +9,17 @@ import (
 )
 
 type mockBeadCreator struct {
-	existingBeads []*models.Bead
-	created       []*models.Bead
+	existingBeads []*models.Task
+	created       []*models.Task
 	createErr     error
 	listErr       error
 }
 
-func (m *mockBeadCreator) CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error) {
+func (m *mockBeadCreator) CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error) {
 	if m.createErr != nil {
 		return nil, m.createErr
 	}
-	b := &models.Bead{
+	b := &models.Task{
 		ID:        "bd-new-" + title[:min(len(title), 10)],
 		Title:     title,
 		Status:    "open",
@@ -30,7 +30,7 @@ func (m *mockBeadCreator) CreateBead(title, description string, priority models.
 	return b, nil
 }
 
-func (m *mockBeadCreator) GetBeadsByProject(projectID string) ([]*models.Bead, error) {
+func (m *mockBeadCreator) GetBeadsByProject(projectID string) ([]*models.Task, error) {
 	if m.listErr != nil {
 		return nil, m.listErr
 	}
@@ -67,7 +67,7 @@ func TestFileBeadsForFindings_Deduplication(t *testing.T) {
 	title := activity.findingToTitle(finding)
 
 	mock := &mockBeadCreator{
-		existingBeads: []*models.Bead{
+		existingBeads: []*models.Task{
 			{ID: "bd-existing", Title: title, Status: "open"},
 		},
 	}
@@ -93,7 +93,7 @@ func TestFileBeadsForFindings_SkipsClosedDuplicates(t *testing.T) {
 	title := activity.findingToTitle(finding)
 
 	mock := &mockBeadCreator{
-		existingBeads: []*models.Bead{
+		existingBeads: []*models.Task{
 			{ID: "bd-closed", Title: title, Status: "closed"},
 		},
 	}
@@ -150,7 +150,7 @@ func TestFileBeadsForFindings_WarningPriority(t *testing.T) {
 	if len(mock.created) != 1 {
 		t.Fatalf("expected 1 created bead, got %d", len(mock.created))
 	}
-	if mock.created[0].Priority != models.BeadPriorityP2 {
+	if mock.created[0].Priority != models.TaskPriorityP2 {
 		t.Errorf("expected P2 priority for warning, got %v", mock.created[0].Priority)
 	}
 }

@@ -115,12 +115,12 @@ func TestNormalizeRoleName(t *testing.T) {
 func TestBuildBeadDescription(t *testing.T) {
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		contains []string
 	}{
 		{
 			name: "includes ID, title, and description",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:          "bead-123",
 				Title:       "Fix login bug",
 				Description: "Users cannot log in after the update",
@@ -129,7 +129,7 @@ func TestBuildBeadDescription(t *testing.T) {
 		},
 		{
 			name: "empty description",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:          "bead-456",
 				Title:       "Quick fix",
 				Description: "",
@@ -138,7 +138,7 @@ func TestBuildBeadDescription(t *testing.T) {
 		},
 		{
 			name: "special characters in title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:          "bead-789",
 				Title:       "[auto-filed] Error: nil pointer",
 				Description: "Panic in handler",
@@ -164,15 +164,15 @@ func TestBuildBeadDescription(t *testing.T) {
 func TestBuildBeadContext(t *testing.T) {
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		project  *models.Project
 		contains []string
 	}{
 		{
 			name: "bead with project",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-123",
-				Priority: models.BeadPriorityP1,
+				Priority: models.TaskPriorityP1,
 				Type:     "task",
 				Context:  map[string]string{"key1": "value1"},
 			},
@@ -185,9 +185,9 @@ func TestBuildBeadContext(t *testing.T) {
 		},
 		{
 			name: "bead without project",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-456",
-				Priority: models.BeadPriorityP0,
+				Priority: models.TaskPriorityP0,
 				Type:     "bug",
 			},
 			project:  nil,
@@ -195,9 +195,9 @@ func TestBuildBeadContext(t *testing.T) {
 		},
 		{
 			name: "bead with project context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-789",
-				Priority: models.BeadPriorityP2,
+				Priority: models.TaskPriorityP2,
 				Type:     "epic",
 			},
 			project: &models.Project{
@@ -210,9 +210,9 @@ func TestBuildBeadContext(t *testing.T) {
 		},
 		{
 			name: "always contains instructions",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-inst",
-				Priority: models.BeadPriorityP1,
+				Priority: models.TaskPriorityP1,
 				Type:     "task",
 			},
 			project:  nil,
@@ -220,9 +220,9 @@ func TestBuildBeadContext(t *testing.T) {
 		},
 		{
 			name: "bead with empty context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-empty-ctx",
-				Priority: models.BeadPriorityP1,
+				Priority: models.TaskPriorityP1,
 				Type:     "task",
 				Context:  map[string]string{},
 			},
@@ -231,9 +231,9 @@ func TestBuildBeadContext(t *testing.T) {
 		},
 		{
 			name: "bead with multiple context entries",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:       "bead-multi-ctx",
-				Priority: models.BeadPriorityP1,
+				Priority: models.TaskPriorityP1,
 				Type:     "task",
 				Context: map[string]string{
 					"agent_id":    "agent-1",
@@ -263,7 +263,7 @@ func TestBuildBeadContext(t *testing.T) {
 func TestBuildDispatchHistory(t *testing.T) {
 	tests := []struct {
 		name           string
-		bead           *models.Bead
+		bead           *models.Task
 		agentID        string
 		expectedLoop   bool
 		expectedReason string
@@ -276,7 +276,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "first dispatch",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b1",
 				Context: map[string]string{},
 			},
@@ -285,7 +285,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "no existing history",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b2",
 				Context: nil,
 			},
@@ -294,7 +294,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "short history no loop",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b3",
 				Context: map[string]string{
 					"dispatch_history": `["agent-1","agent-2","agent-1"]`,
@@ -305,7 +305,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "alternating agents detected as loop",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b4",
 				Context: map[string]string{
 					"dispatch_history": `["agent-1","agent-2","agent-1","agent-2","agent-1"]`,
@@ -317,7 +317,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "same agent 6 times is not detected as alternating loop",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b5",
 				Context: map[string]string{
 					"dispatch_history": `["agent-1","agent-1","agent-1","agent-1","agent-1"]`,
@@ -328,7 +328,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "three agents alternating is not a 2-agent loop",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b6",
 				Context: map[string]string{
 					"dispatch_history": `["agent-1","agent-2","agent-3","agent-1","agent-2"]`,
@@ -339,7 +339,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 		},
 		{
 			name: "history truncated to 20",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b7",
 				Context: map[string]string{
 					"dispatch_history": `["a1","a2","a3","a4","a5","a6","a7","a8","a9","a10","a11","a12","a13","a14","a15","a16","a17","a18","a19","a20"]`,
@@ -386,7 +386,7 @@ func TestBuildDispatchHistory(t *testing.T) {
 }
 
 func TestBuildDispatchHistory_InvalidJSON(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-invalid",
 		Context: map[string]string{
 			"dispatch_history": "not valid json",
@@ -413,7 +413,7 @@ func TestHasTag(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		tag      string
 		expected bool
 	}{
@@ -425,7 +425,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "empty tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{},
 			},
 			tag:      "test",
@@ -433,7 +433,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "nil tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: nil,
 			},
 			tag:      "test",
@@ -441,7 +441,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "tag found - exact match",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{"auto-filed", "requires-human-config", "bug"},
 			},
 			tag:      "requires-human-config",
@@ -449,7 +449,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "tag found - case insensitive",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{"Auto-Filed", "Requires-Human-Config"},
 			},
 			tag:      "requires-human-config",
@@ -457,7 +457,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "tag found - with whitespace",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{"  requires-human-config  "},
 			},
 			tag:      " requires-human-config ",
@@ -465,7 +465,7 @@ func TestHasTag(t *testing.T) {
 		},
 		{
 			name: "tag not found",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{"bug", "frontend"},
 			},
 			tag:      "requires-human-config",

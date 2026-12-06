@@ -37,16 +37,10 @@ func TestDefaultConfig_Database(t *testing.T) {
 	}
 }
 
-func TestDefaultConfig_Beads(t *testing.T) {
+func TestDefaultConfig_Tasks(t *testing.T) {
 	cfg := DefaultConfig()
-	if cfg.Beads.BDPath != "bd" {
-		t.Errorf("expected bd path 'bd', got %q", cfg.Beads.BDPath)
-	}
-	if !cfg.Beads.AutoSync {
-		t.Error("auto sync should be enabled")
-	}
-	if cfg.Beads.CompactOldDays != 90 {
-		t.Errorf("expected 90 days, got %d", cfg.Beads.CompactOldDays)
+	if cfg.Tasks.Backend != "github" {
+		t.Errorf("default task backend = %q, want github", cfg.Tasks.Backend)
 	}
 }
 

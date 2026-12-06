@@ -4,16 +4,14 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/eventbus"
 	"github.com/jordanhubbard/loom/internal/gitops"
 	"github.com/jordanhubbard/loom/internal/motivation"
 	"github.com/jordanhubbard/loom/internal/observability"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/pkg/models"
 )
 
@@ -29,7 +27,7 @@ func (a *Loom) kickstartOpenBeads(ctx context.Context) {
 			continue
 		}
 
-		beadsList, err := a.beadsManager.GetReadyBeads(p.ID)
+		beadsList, err := a.taskService.GetReadyTasks(p.ID)
 		if err != nil {
 			continue
 		}
@@ -43,7 +41,7 @@ func (a *Loom) kickstartOpenBeads(ctx context.Context) {
 				continue
 			}
 			// Skip beads that are already in progress with an assigned agent
-			if b.Status == models.BeadStatusInProgress && b.AssignedTo != "" {
+			if b.Status == models.TaskStatusInProgress && b.AssignedTo != "" {
 				continue
 			}
 
@@ -65,8 +63,18 @@ func (a *Loom) kickstartOpenBeads(ctx context.Context) {
 		fmt.Printf("Kickstarted %d open bead(s) across %d project(s)\n", totalKickstarted, len(projects))
 	}
 }
-func (a *Loom) GetBeadsManager() *beads.Manager {
-	return a.beadsManager
+func (a *Loom) TaskService() *tasks.Service {
+	return a.taskService
+}
+
+// TaskCloseReference implements actions.TaskChangeLinker.
+func (a *Loom) TaskCloseReference(taskID string) string {
+	return a.taskService.CloseReference(taskID)
+}
+
+// LinkTaskChange implements actions.TaskChangeLinker.
+func (a *Loom) LinkTaskChange(taskID, changeURL string) error {
+	return a.taskService.LinkChange(taskID, changeURL)
 }
 func (a *Loom) maybeFileReadinessBead(project *models.Project, issues []string, publicKey string) {
 	if project == nil || len(issues) == 0 {
@@ -99,7 +107,7 @@ func (a *Loom) maybeFileReadinessBead(project *models.Project, issues []string, 
 	bead, err := a.CreateBead(
 		fmt.Sprintf("[auto-filed] P3 - Project readiness failed for %s", project.ID),
 		description,
-		models.BeadPriorityP3,
+		models.TaskPriorityP3,
 		"bug",
 		project.ID,
 	)
@@ -108,15 +116,15 @@ func (a *Loom) maybeFileReadinessBead(project *models.Project, issues []string, 
 		return
 	}
 
-	_ = a.beadsManager.UpdateBead(bead.ID, map[string]interface{}{
+	_ = a.taskService.UpdateTask(bead.ID, map[string]interface{}{
 		"tags": []string{"auto-filed", "readiness", "requires-human-config", "p3"},
 	})
 }
 func (a *Loom) hasOpenReadinessBead(projectID string) bool {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return false
 	}
-	allBeads, _ := a.beadsManager.GetReadyBeads(projectID)
+	allBeads, _ := a.taskService.GetReadyTasks(projectID)
 	for _, b := range allBeads {
 		if b == nil || b.ProjectID != projectID {
 			continue
@@ -130,49 +138,13 @@ func (a *Loom) hasOpenReadinessBead(projectID string) bool {
 	}
 	return false
 }
-func normalizeBeadsPath(path string) string {
-	trimmed := strings.TrimSpace(path)
-	if trimmed == "" {
-		trimmed = ".beads"
-	}
-
-	// Check paths in order of priority
-	candidates := []string{
-		trimmed,
-		// Relative path with dot prefix
-		"." + strings.TrimPrefix(trimmed, "/"),
-		// Fallback
-		".beads",
-	}
-
-	for _, candidate := range candidates {
-		if beadsPathExists(candidate) {
-			return candidate
-		}
-	}
-	return trimmed
-}
-func beadsPathExists(path string) bool {
-	if path == "" {
-		return false
-	}
-	issuesPath := filepath.Join(path, "issues.jsonl")
-	if _, err := os.Stat(issuesPath); err == nil {
-		return true
-	}
-	beadsDir := filepath.Join(path, "beads")
-	if _, err := os.Stat(beadsDir); err == nil {
-		return true
-	}
-	return false
-}
-func (a *Loom) CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error) {
+func (a *Loom) CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error) {
 	// Verify project exists
 	if _, err := a.projectManager.GetProject(projectID); err != nil {
 		return nil, fmt.Errorf("project not found: %w", err)
 	}
 
-	bead, err := a.beadsManager.CreateBead(title, description, priority, beadType, projectID)
+	bead, err := a.taskService.CreateTask(title, description, priority, beadType, projectID)
 	if err != nil {
 		return nil, err
 	}
@@ -197,13 +169,13 @@ func (a *Loom) CreateBead(title, description string, priority models.BeadPriorit
 	return bead, nil
 }
 func (a *Loom) CloseBead(beadID, reason string) error {
-	bead, err := a.beadsManager.GetBead(beadID)
+	bead, err := a.taskService.GetTask(beadID)
 	if err != nil {
 		return fmt.Errorf("bead not found: %w", err)
 	}
 
 	updates := map[string]interface{}{
-		"status": models.BeadStatusClosed,
+		"status": models.TaskStatusClosed,
 	}
 	if reason != "" {
 		ctx := bead.Context
@@ -214,13 +186,13 @@ func (a *Loom) CloseBead(beadID, reason string) error {
 		updates["context"] = ctx
 	}
 
-	if err := a.beadsManager.UpdateBead(beadID, updates); err != nil {
+	if err := a.taskService.UpdateTask(beadID, updates); err != nil {
 		return fmt.Errorf("failed to close bead: %w", err)
 	}
 
 	if a.eventBus != nil {
 		_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadStatusChange, beadID, bead.ProjectID, map[string]interface{}{
-			"status": string(models.BeadStatusClosed),
+			"status": string(models.TaskStatusClosed),
 			"reason": reason,
 		})
 	}
@@ -246,7 +218,7 @@ func (a *Loom) CloseBead(beadID, reason string) error {
 
 	return nil
 }
-func (a *Loom) createApplyFixBead(approvalBead *models.Bead, closeReason string) error {
+func (a *Loom) createApplyFixBead(approvalBead *models.Task, closeReason string) error {
 	// Extract original bug ID from approval bead description
 	originalBugID := extractOriginalBugID(approvalBead.Description)
 	if originalBugID == "" {
@@ -311,7 +283,7 @@ func (a *Loom) createApplyFixBead(approvalBead *models.Bead, closeReason string)
 	)
 
 	// Create the bead
-	bead, err := a.CreateBead(title, description, models.BeadPriority(1), "task", projectID)
+	bead, err := a.CreateBead(title, description, models.TaskPriority(1), "task", projectID)
 	if err != nil {
 		return fmt.Errorf("failed to create apply-fix bead: %w", err)
 	}
@@ -335,7 +307,7 @@ func (a *Loom) createApplyFixBead(approvalBead *models.Bead, closeReason string)
 		updates["assigned_to"] = agentID
 	}
 
-	if err := a.beadsManager.UpdateBead(bead.ID, updates); err != nil {
+	if err := a.taskService.UpdateTask(bead.ID, updates); err != nil {
 		log.Printf("[AutoFix] Failed to update apply-fix bead %s: %v", bead.ID, err)
 		// Don't fail - bead is created, just missing some metadata
 	}
@@ -345,7 +317,7 @@ func (a *Loom) createApplyFixBead(approvalBead *models.Bead, closeReason string)
 
 	return nil
 }
-func (a *Loom) CreateDecisionBead(question, parentBeadID, requesterID string, options []string, recommendation string, priority models.BeadPriority, projectID string) (*models.DecisionBead, error) {
+func (a *Loom) CreateDecisionBead(question, parentBeadID, requesterID string, options []string, recommendation string, priority models.TaskPriority, projectID string) (*models.DecisionBead, error) {
 	// Verify requester exists (agent or user/system)
 	if requesterID != "system" && !strings.HasPrefix(requesterID, "user-") {
 		if _, err := a.agentManager.GetAgent(requesterID); err != nil {
@@ -361,7 +333,7 @@ func (a *Loom) CreateDecisionBead(question, parentBeadID, requesterID string, op
 
 	// Block parent bead on this decision
 	if parentBeadID != "" {
-		if err := a.beadsManager.AddDependency(parentBeadID, decision.ID, "blocks"); err != nil {
+		if err := a.taskService.AddDependency(parentBeadID, decision.ID, "blocks"); err != nil {
 			return nil, fmt.Errorf("failed to add blocking dependency: %w", err)
 		}
 	}
@@ -382,7 +354,7 @@ func (a *Loom) CreateDecisionBead(question, parentBeadID, requesterID string, op
 	return decision, nil
 }
 func (a *Loom) EscalateBeadToCEO(beadID, reason, returnedTo string) (*models.DecisionBead, error) {
-	b, err := a.beadsManager.GetBead(beadID)
+	b, err := a.taskService.GetTask(beadID)
 	if err != nil {
 		return nil, fmt.Errorf("bead not found: %w", err)
 	}
@@ -391,7 +363,7 @@ func (a *Loom) EscalateBeadToCEO(beadID, reason, returnedTo string) (*models.Dec
 	}
 
 	question := fmt.Sprintf("CEO decision required for bead %s (%s).\n\nReason: %s\n\nChoose: approve | deny | needs_more_info", b.ID, b.Title, reason)
-	decision, err := a.decisionManager.CreateDecision(question, beadID, "system", []string{"approve", "deny", "needs_more_info"}, "", models.BeadPriorityP0, b.ProjectID)
+	decision, err := a.decisionManager.CreateDecision(question, beadID, "system", []string{"approve", "deny", "needs_more_info"}, "", models.TaskPriorityP0, b.ProjectID)
 	if err != nil {
 		return nil, err
 	}
@@ -403,7 +375,7 @@ func (a *Loom) EscalateBeadToCEO(beadID, reason, returnedTo string) (*models.Dec
 	decision.Context["escalation_reason"] = reason
 
 	_, _ = a.UpdateBead(beadID, map[string]interface{}{
-		"priority": models.BeadPriorityP0,
+		"priority": models.TaskPriorityP0,
 		"context": map[string]string{
 			"escalated_to_ceo_at":          time.Now().UTC().Format(time.RFC3339),
 			"escalated_to_ceo_reason":      reason,
@@ -437,7 +409,7 @@ func (a *Loom) ClaimBead(beadID, agentID string) error {
 	}
 
 	// Claim the bead
-	if err := a.beadsManager.ClaimBead(beadID, agentID); err != nil {
+	if err := a.taskService.ClaimTask(beadID, agentID); err != nil {
 		observability.Error("bead.claim", map[string]interface{}{
 			"agent_id": agentID,
 			"bead_id":  beadID,
@@ -456,19 +428,19 @@ func (a *Loom) ClaimBead(beadID, agentID string) error {
 
 	if a.eventBus != nil {
 		projectID := ""
-		if b, err := a.beadsManager.GetBead(beadID); err == nil && b != nil {
+		if b, err := a.taskService.GetTask(beadID); err == nil && b != nil {
 			projectID = b.ProjectID
 		}
 		_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadAssigned, beadID, projectID, map[string]interface{}{
 			"assigned_to": agentID,
 		})
 		_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadStatusChange, beadID, projectID, map[string]interface{}{
-			"status": string(models.BeadStatusInProgress),
+			"status": string(models.TaskStatusInProgress),
 		})
 	}
 
 	projectID := ""
-	if b, err := a.beadsManager.GetBead(beadID); err == nil && b != nil {
+	if b, err := a.taskService.GetTask(beadID); err == nil && b != nil {
 		projectID = b.ProjectID
 	}
 	observability.Info("bead.claim", map[string]interface{}{
@@ -480,22 +452,22 @@ func (a *Loom) ClaimBead(beadID, agentID string) error {
 
 	return nil
 }
-func (a *Loom) UpdateBead(beadID string, updates map[string]interface{}) (*models.Bead, error) {
-	if err := a.beadsManager.UpdateBead(beadID, updates); err != nil {
+func (a *Loom) UpdateBead(beadID string, updates map[string]interface{}) (*models.Task, error) {
+	if err := a.taskService.UpdateTask(beadID, updates); err != nil {
 		return nil, err
 	}
 
-	bead, err := a.beadsManager.GetBead(beadID)
+	bead, err := a.taskService.GetTask(beadID)
 	if err != nil {
 		return nil, err
 	}
 
 	if a.eventBus != nil {
-		if status, ok := updates["status"].(models.BeadStatus); ok {
+		if status, ok := updates["status"].(models.TaskStatus); ok {
 			_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadStatusChange, beadID, bead.ProjectID, map[string]interface{}{
 				"status": string(status),
 			})
-			if status == models.BeadStatusClosed {
+			if status == models.TaskStatusClosed {
 				_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadCompleted, beadID, bead.ProjectID, map[string]interface{}{})
 			}
 		}
@@ -508,14 +480,14 @@ func (a *Loom) UpdateBead(beadID string, updates map[string]interface{}) (*model
 
 	return bead, nil
 }
-func (a *Loom) GetReadyBeads(projectID string) ([]*models.Bead, error) {
-	return a.beadsManager.GetReadyBeads(projectID)
+func (a *Loom) GetReadyBeads(projectID string) ([]*models.Task, error) {
+	return a.taskService.GetReadyTasks(projectID)
 }
-func (a *Loom) GetBead(beadID string) (*models.Bead, error) {
-	return a.beadsManager.GetBead(beadID)
+func (a *Loom) GetBead(beadID string) (*models.Task, error) {
+	return a.taskService.GetTask(beadID)
 }
-func (a *Loom) GetBeadsByProject(projectID string) ([]*models.Bead, error) {
-	return a.beadsManager.ListBeads(map[string]interface{}{"project_id": projectID})
+func (a *Loom) GetBeadsByProject(projectID string) ([]*models.Task, error) {
+	return a.taskService.ListTasks(map[string]interface{}{"project_id": projectID})
 }
 func (a *Loom) GetBeadConversation(beadID string) ([]models.ChatMessage, error) {
 	if a.database == nil {
@@ -530,10 +502,10 @@ func (a *Loom) GetBeadConversation(beadID string) ([]models.ChatMessage, error) 
 	return ctx.Messages, nil
 }
 func (a *Loom) GetBeadsWithUpcomingDeadlines(withinDays int) ([]motivation.BeadDeadlineInfo, error) {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return nil, fmt.Errorf("beads manager not available")
 	}
-	allBeads, err := a.beadsManager.ListBeads(map[string]interface{}{})
+	allBeads, err := a.taskService.ListTasks(map[string]interface{}{})
 	if err != nil {
 		return nil, err
 	}
@@ -544,7 +516,7 @@ func (a *Loom) GetBeadsWithUpcomingDeadlines(withinDays int) ([]motivation.BeadD
 		if b == nil || b.DueDate == nil {
 			continue
 		}
-		if b.Status == models.BeadStatusClosed {
+		if b.Status == models.TaskStatusClosed {
 			continue
 		}
 		if b.DueDate.After(now) && !b.DueDate.After(cutoff) {
@@ -562,10 +534,10 @@ func (a *Loom) GetBeadsWithUpcomingDeadlines(withinDays int) ([]motivation.BeadD
 	return result, nil
 }
 func (a *Loom) GetOverdueBeads() ([]motivation.BeadDeadlineInfo, error) {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return nil, fmt.Errorf("beads manager not available")
 	}
-	allBeads, err := a.beadsManager.ListBeads(map[string]interface{}{})
+	allBeads, err := a.taskService.ListTasks(map[string]interface{}{})
 	if err != nil {
 		return nil, err
 	}
@@ -575,7 +547,7 @@ func (a *Loom) GetOverdueBeads() ([]motivation.BeadDeadlineInfo, error) {
 		if b == nil || b.DueDate == nil {
 			continue
 		}
-		if b.Status == models.BeadStatusClosed {
+		if b.Status == models.TaskStatusClosed {
 			continue
 		}
 		if !b.DueDate.After(now) {
@@ -593,11 +565,11 @@ func (a *Loom) GetOverdueBeads() ([]motivation.BeadDeadlineInfo, error) {
 	return result, nil
 }
 func (a *Loom) GetBeadsByStatus(status string) ([]string, error) {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return nil, fmt.Errorf("beads manager not available")
 	}
-	beadsList, err := a.beadsManager.ListBeads(map[string]interface{}{
-		"status": models.BeadStatus(status),
+	beadsList, err := a.taskService.ListTasks(map[string]interface{}{
+		"status": models.TaskStatus(status),
 	})
 	if err != nil {
 		return nil, err
@@ -609,7 +581,7 @@ func (a *Loom) GetBeadsByStatus(status string) ([]string, error) {
 	return result, nil
 }
 func (a *Loom) CreateStimulusBead(mot *motivation.Motivation, triggerData map[string]interface{}) (string, error) {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return "", fmt.Errorf("beads manager not available")
 	}
 	title := fmt.Sprintf("Stimulus: %s", mot.Name)
@@ -628,16 +600,16 @@ func (a *Loom) CreateStimulusBead(mot *motivation.Motivation, triggerData map[st
 // motivationBeadPriority maps a motivation's 0-100 importance onto bead
 // priorities. Casting it directly produced "P70" beads that sorted after
 // everything and confused every report.
-func motivationBeadPriority(p int) models.BeadPriority {
+func motivationBeadPriority(p int) models.TaskPriority {
 	switch {
 	case p >= 90:
-		return models.BeadPriorityP0
+		return models.TaskPriorityP0
 	case p >= 75:
-		return models.BeadPriorityP1
+		return models.TaskPriorityP1
 	case p >= 50:
-		return models.BeadPriorityP2
+		return models.TaskPriorityP2
 	default:
-		return models.BeadPriorityP3
+		return models.TaskPriorityP3
 	}
 }
 
@@ -668,9 +640,9 @@ func (a *Loom) attemptSelfHeal(ctx context.Context, project *models.Project, iss
 
 	// Try to heal each issue
 	for _, issue := range issues {
-		// Heal: beads path missing
-		if strings.Contains(issue, "beads path missing") {
-			if a.healBeadsPathMissing(ctx, project) {
+		// Heal: no tracker attached (e.g. the token arrived after startup)
+		if strings.Contains(issue, "no task tracker attached") {
+			if err := a.taskService.AttachProject(project); err == nil {
 				healed = true
 			}
 		}
@@ -691,20 +663,6 @@ func (a *Loom) attemptSelfHeal(ctx context.Context, project *models.Project, iss
 	}
 
 	return healed
-}
-
-func (a *Loom) healBeadsPathMissing(ctx context.Context, project *models.Project) bool {
-	// Attempt to create the beads directory structure
-	beadsPath := project.BeadsPath
-	if beadsPath == "" {
-		beadsPath = ".beads"
-	}
-	if err := os.MkdirAll(beadsPath, 0755); err != nil {
-		log.Printf("[SelfHeal] Failed to create beads path %s: %v", beadsPath, err)
-		return false
-	}
-	log.Printf("[SelfHeal] Created beads path %s for project %s", beadsPath, project.ID)
-	return true
 }
 
 func (a *Loom) healGitRemoteAccess(ctx context.Context, project *models.Project) bool {

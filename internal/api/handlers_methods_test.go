@@ -801,7 +801,7 @@ func TestHandleBeads_PostMissingFields(t *testing.T) {
 
 func TestHandleBead_MethodNotAllowed(t *testing.T) {
 	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPut, "/api/v1/beads/b1", nil)
+	req := httptest.NewRequest(http.MethodOptions, "/api/v1/beads/b1", nil)
 	w := httptest.NewRecorder()
 	s.handleBead(w, req)
 	if w.Code != http.StatusMethodNotAllowed {

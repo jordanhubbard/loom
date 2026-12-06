@@ -10,20 +10,20 @@ import (
 	"time"
 
 	"github.com/jordanhubbard/loom/internal/agent"
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/database"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/pkg/models"
 )
 
 // Activities supplies the Ralph Loop maintenance operations.
 type Activities struct {
 	database *database.Database
-	beadsMgr *beads.Manager
+	beadsMgr *tasks.Service
 	agentMgr *agent.WorkerManager
 }
 
 // New creates a new Activities instance.
-func New(db *database.Database, b *beads.Manager, a *agent.WorkerManager) *Activities {
+func New(db *database.Database, b *tasks.Service, a *agent.WorkerManager) *Activities {
 	return &Activities{
 		database: db,
 		beadsMgr: b,
@@ -77,8 +77,8 @@ func (a *Activities) autoRecoverProviderBlockedBeads() int {
 		return 0
 	}
 
-	blockedBeads, err := a.beadsMgr.ListBeads(map[string]interface{}{
-		"status": models.BeadStatusBlocked,
+	blockedBeads, err := a.beadsMgr.ListTasks(map[string]interface{}{
+		"status": models.TaskStatusBlocked,
 	})
 	if err != nil {
 		log.Printf("[Ralph] autoRecover: could not list blocked beads: %v", err)
@@ -133,11 +133,11 @@ func (a *Activities) autoRecoverProviderBlockedBeads() int {
 			"redispatch_requested": "true",
 		}
 		updates := map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+			"status":      models.TaskStatusOpen,
 			"assigned_to": "",
 			"context":     ctxReset,
 		}
-		if err := a.beadsMgr.UpdateBead(b.ID, updates); err != nil {
+		if err := a.beadsMgr.UpdateTask(b.ID, updates); err != nil {
 			log.Printf("[Ralph] autoRecover: failed to reset bead %s: %v", b.ID, err)
 			continue
 		}
@@ -154,11 +154,11 @@ func (a *Activities) resolveStuckBeads() int {
 		return 0
 	}
 
-	openBeads, err := a.beadsMgr.ListBeads(map[string]interface{}{"status": models.BeadStatusOpen})
+	openBeads, err := a.beadsMgr.ListTasks(map[string]interface{}{"status": models.TaskStatusOpen})
 	if err != nil {
 		return 0
 	}
-	inProgressBeads, err := a.beadsMgr.ListBeads(map[string]interface{}{"status": models.BeadStatusInProgress})
+	inProgressBeads, err := a.beadsMgr.ListTasks(map[string]interface{}{"status": models.TaskStatusInProgress})
 	if err != nil {
 		return 0
 	}
@@ -184,7 +184,7 @@ func (a *Activities) resolveStuckBeads() int {
 		// Block it but leave ownership alone. Reassigning stuck work to the
 		// CTO just moved the same wall in front of a different agent.
 		updates := map[string]interface{}{
-			"status":      models.BeadStatusBlocked,
+			"status":      models.TaskStatusBlocked,
 			"assigned_to": "",
 			"context": map[string]string{
 				"ralph_blocked_at":     time.Now().UTC().Format(time.RFC3339),
@@ -192,7 +192,7 @@ func (a *Activities) resolveStuckBeads() int {
 				"redispatch_requested": "false",
 			},
 		}
-		if err := a.beadsMgr.UpdateBead(b.ID, updates); err != nil {
+		if err := a.beadsMgr.UpdateTask(b.ID, updates); err != nil {
 			log.Printf("[Ralph] Failed to auto-block stuck bead %s: %v", b.ID, err)
 			continue
 		}

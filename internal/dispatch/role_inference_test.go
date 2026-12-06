@@ -40,7 +40,7 @@ func TestInferAgentRole_AllRoles(t *testing.T) {
 
 	for _, tc := range tests {
 		ag := &models.Agent{Role: tc.agentRole}
-		bead := &models.Bead{Type: tc.beadType}
+		bead := &models.Task{Type: tc.beadType}
 		got := d.inferAgentRole(ag, bead)
 		if got != tc.want {
 			t.Errorf("inferAgentRole(%q, %q) = %q, want %q", tc.agentRole, tc.beadType, got, tc.want)

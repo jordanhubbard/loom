@@ -7,7 +7,7 @@ This is your command center. I built it because the CEO of a virtual company sho
 When you open the CEO tab, I show you:
 
 - **Provider health** and how many agents are running
-- **Open beads** across all projects, grouped by priority
+- **Open tasks** across all projects, grouped by priority
 - **Active workflow executions** -- what's in flight right now
 - **Pending decisions** -- things waiting on you
 
@@ -19,7 +19,7 @@ The CEO REPL is your direct line to me. It works two ways:
 
 **Ask me anything.** Type a question and hit **Send**. I'll route it through the best available provider and give you an answer. Use this for architecture questions, priority decisions, system status -- whatever's on your mind.
 
-**Direct an agent.** Type `Agent Name: task description` and I'll create a bead and assign it on the spot:
+**Direct an agent.** Type `Agent Name: task description` and I'll create a task and assign it on the spot:
 
 ```
 Web Designer: Review the user interface for accessibility issues

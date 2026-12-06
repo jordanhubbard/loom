@@ -1,6 +1,6 @@
 # Agents & Personas
 
-My agents are the hands that do the work. Each one has a persona -- a role that defines what it knows, what it cares about, and what kind of beads it picks up. Think of personas as job descriptions and agents as the people filling them.
+My agents are the hands that do the work. Each one has a persona -- a role that defines what it knows, what it cares about, and what kind of tasks it picks up. Think of personas as job descriptions and agents as the people filling them.
 
 ## The Roster
 
@@ -20,7 +20,7 @@ I also have a few more specialized roles: a Remediation Specialist for fixing th
 
 ## How Agents Work
 
-When I assign a bead to an agent, it enters what I call the **action loop**:
+When I assign a task to an agent, it enters what I call the **action loop**:
 
 1. I give the agent the task context and a set of available actions
 2. The LLM decides what to do -- read a file, write code, run a test
@@ -43,7 +43,7 @@ stateDiagram-v2
     idle --> [*]: Shutdown
 ```
 
-Agents are born idle. I give them work. They do it. They go back to idle. If a bead needs to be re-examined (maybe the code review found something), I redispatch it and the agent picks it back up. Simple.
+Agents are born idle. I give them work. They do it. They go back to idle. If a task needs to be re-examined (maybe the code review found something), I redispatch it and the agent picks it back up. Simple.
 
 ## Spawning Agents
 

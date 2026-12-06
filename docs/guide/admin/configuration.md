@@ -47,11 +47,40 @@ dispatch:
   max_hops: 20           # Max redispatches before escalation
 ```
 
+## Tasks
+
+I keep no task store of my own. Every project's tasks live in a central tracker that all my instances share. GitHub Issues is the default: a project's tasks are the issues in its `github_repo`.
+
+```yaml
+tasks:
+  backend: github        # default backend for projects that don't name one
+  cache_ttl: 30s         # how long I serve a project's open tasks from memory
+  backends:
+    github:
+      token_env: GITHUB_TOKEN    # env var holding a token with issues read/write
+      # api_url: https://github.example.com/api/v3   # GitHub Enterprise
+```
+
+Per project:
+
+```yaml
+projects:
+  - id: web
+    github_repo: org/web         # tasks are org/web's issues
+    task_prefix: web             # IDs look like web-42 (default: the project ID)
+    # task_backend: github       # overrides tasks.backend
+    # task_backend_options:      # override tasks.backends.<name> for this project
+    #   repo: org/web-tracker
+```
+
+See [Task Backends](../developer/task-backends.md) for the mapping onto issues and for writing a backend for another tracker.
+
 ## Environment Variables
 
 | Variable | Description |
 |---|---|
 | `LOOM_PASSWORD` | Master password for UI login and key encryption |
+| `GITHUB_TOKEN` | Token for the GitHub task backend (issues read/write on each project's `github_repo`); the variable name is set by `tasks.backends.github.token_env` |
 | `NATS_URL` | NATS server URL |
 | `CONNECTORS_SERVICE_ADDR` | Remote connectors service gRPC address |
 | `OTEL_ENDPOINT` | OpenTelemetry collector endpoint |

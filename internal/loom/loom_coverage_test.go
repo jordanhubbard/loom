@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -95,94 +94,6 @@ func TestNormalizeGitStrategy(t *testing.T) {
 			}
 		})
 	}
-}
-
-// ---------------------------------------------------------------------------
-// Pure function tests: normalizeBeadsPath
-// ---------------------------------------------------------------------------
-
-func TestNormalizeBeadsPath(t *testing.T) {
-	// Run from a temp dir so existing .beads/ directories don't affect results
-	origDir, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
-	}
-	tmpDir := t.TempDir()
-	if err := os.Chdir(tmpDir); err != nil {
-		t.Fatal(err)
-	}
-	defer os.Chdir(origDir)
-
-	tests := []struct {
-		name     string
-		input    string
-		expected string
-	}{
-		{"empty defaults to .beads", "", ".beads"},
-		{"whitespace defaults to .beads", "   ", ".beads"},
-		{"explicit path kept", "my-beads", "my-beads"},
-		{"dotbeads stays", ".beads", ".beads"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := normalizeBeadsPath(tt.input)
-			if got != tt.expected {
-				t.Errorf("normalizeBeadsPath(%q) = %q, want %q", tt.input, got, tt.expected)
-			}
-		})
-	}
-}
-
-// ---------------------------------------------------------------------------
-// Pure function tests: beadsPathExists
-// ---------------------------------------------------------------------------
-
-func TestBeadsPathExists(t *testing.T) {
-	t.Run("empty path", func(t *testing.T) {
-		if beadsPathExists("") {
-			t.Error("beadsPathExists('') should return false")
-		}
-	})
-
-	t.Run("nonexistent path", func(t *testing.T) {
-		if beadsPathExists("/tmp/nonexistent-beads-path-12345") {
-			t.Error("beadsPathExists for nonexistent path should return false")
-		}
-	})
-
-	t.Run("path with issues.jsonl", func(t *testing.T) {
-		tmp, err := os.MkdirTemp("", "beads-test-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer os.RemoveAll(tmp)
-
-		issuesFile := filepath.Join(tmp, "issues.jsonl")
-		if err := os.WriteFile(issuesFile, []byte("{}"), 0644); err != nil {
-			t.Fatal(err)
-		}
-
-		if !beadsPathExists(tmp) {
-			t.Error("beadsPathExists should return true when issues.jsonl exists")
-		}
-	})
-
-	t.Run("path with beads subdir", func(t *testing.T) {
-		tmp, err := os.MkdirTemp("", "beads-test-*")
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer os.RemoveAll(tmp)
-
-		beadsDir := filepath.Join(tmp, "beads")
-		if err := os.MkdirAll(beadsDir, 0755); err != nil {
-			t.Fatal(err)
-		}
-
-		if !beadsPathExists(tmp) {
-			t.Error("beadsPathExists should return true when beads/ subdir exists")
-		}
-	})
 }
 
 // ---------------------------------------------------------------------------
@@ -1194,7 +1105,7 @@ func TestLoom_PersistProject(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	// Create a project
-	proj, err := l.CreateProject("persist-test", ".", "", "", nil)
+	proj, err := l.CreateProject("persist-test", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
@@ -1273,12 +1184,12 @@ func TestLoom_CloseBead_EmptyReason(t *testing.T) {
 	l, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	proj, err := l.CreateProject("close-empty", ".", "", "", nil)
+	proj, err := l.CreateProject("close-empty", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	bead, err := l.CreateBead("Test", "desc", models.BeadPriorityP2, "task", proj.ID)
+	bead, err := l.CreateBead("Test", "desc", models.TaskPriorityP2, "task", proj.ID)
 	if err != nil {
 		t.Fatalf("CreateBead() error = %v", err)
 	}
@@ -1549,13 +1460,13 @@ func TestLoom_CreateDecisionBead_SystemRequester(t *testing.T) {
 	l, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	proj, err := l.CreateProject("decision-test", ".", "", "", nil)
+	proj, err := l.CreateProject("decision-test", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
 	// System requester should work
-	decision, err := l.CreateDecisionBead("Should we deploy?", "", "system", []string{"yes", "no"}, "yes", models.BeadPriorityP1, proj.ID)
+	decision, err := l.CreateDecisionBead("Should we deploy?", "", "system", []string{"yes", "no"}, "yes", models.TaskPriorityP1, proj.ID)
 	if err != nil {
 		t.Fatalf("CreateDecisionBead() error = %v", err)
 	}
@@ -1564,7 +1475,7 @@ func TestLoom_CreateDecisionBead_SystemRequester(t *testing.T) {
 	}
 
 	// User requester should work
-	decision2, err := l.CreateDecisionBead("Should we deploy?", "", "user-admin", []string{"yes", "no"}, "no", models.BeadPriorityP2, proj.ID)
+	decision2, err := l.CreateDecisionBead("Should we deploy?", "", "user-admin", []string{"yes", "no"}, "no", models.TaskPriorityP2, proj.ID)
 	if err != nil {
 		t.Fatalf("CreateDecisionBead(user-admin) error = %v", err)
 	}
@@ -1577,13 +1488,13 @@ func TestLoom_CreateDecisionBead_InvalidRequester(t *testing.T) {
 	l, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	proj, err := l.CreateProject("decision-err", ".", "", "", nil)
+	proj, err := l.CreateProject("decision-err", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
 	// Non-system, non-user requester that doesn't exist should fail
-	_, err = l.CreateDecisionBead("Q?", "", "nonexistent-agent", []string{"a"}, "", models.BeadPriorityP2, proj.ID)
+	_, err = l.CreateDecisionBead("Q?", "", "nonexistent-agent", []string{"a"}, "", models.TaskPriorityP2, proj.ID)
 	if err == nil {
 		t.Error("CreateDecisionBead with nonexistent agent should fail")
 	}
@@ -1607,12 +1518,12 @@ func TestLoom_MakeDecision_InvalidDecider(t *testing.T) {
 	l, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	proj, err := l.CreateProject("make-decision-test", ".", "", "", nil)
+	proj, err := l.CreateProject("make-decision-test", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	decision, err := l.CreateDecisionBead("Q?", "", "system", []string{"yes", "no"}, "", models.BeadPriorityP2, proj.ID)
+	decision, err := l.CreateDecisionBead("Q?", "", "system", []string{"yes", "no"}, "", models.TaskPriorityP2, proj.ID)
 	if err != nil {
 		t.Fatalf("CreateDecisionBead() error = %v", err)
 	}
@@ -1698,7 +1609,7 @@ func TestLoom_GetProjectGitPublicKey_Errors(t *testing.T) {
 	}
 
 	// Project without SSH auth
-	proj, err := l.CreateProject("no-ssh", ".", "", "", nil)
+	proj, err := l.CreateProject("no-ssh", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
@@ -1719,7 +1630,7 @@ func TestLoom_RotateProjectGitKey_Errors(t *testing.T) {
 	}
 
 	// Project without SSH auth
-	proj, err := l.CreateProject("no-ssh-rotate", ".", "", "", nil)
+	proj, err := l.CreateProject("no-ssh-rotate", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
@@ -2055,26 +1966,6 @@ func TestLoom_AttachProviderToPausedAgents_EmptyProviderID(t *testing.T) {
 	ctx := context.Background()
 	// Should not panic with empty provider ID
 	l.attachProviderToPausedAgents(ctx, "")
-}
-
-// ---------------------------------------------------------------------------
-// Loom method tests: New with Dolt backend config
-// ---------------------------------------------------------------------------
-
-func TestLoom_New_WithDoltConfig(t *testing.T) {
-	l, tmpDir := testLoom(t, func(c *config.Config) {
-		c.Beads.Backend = "dolt"
-		c.Projects = []config.ProjectConfig{
-			{ID: "test-proj", Name: "Test Project", BeadsPath: ".beads"},
-		}
-	})
-	defer os.RemoveAll(tmpDir)
-
-	// DoltCoordinator is intentionally disabled (bd CLI manages Dolt to avoid lock conflicts).
-	// Verify the loom instance is still created successfully.
-	if l == nil {
-		t.Error("Expected non-nil Loom instance with dolt backend config")
-	}
 }
 
 // ---------------------------------------------------------------------------

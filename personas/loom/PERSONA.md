@@ -89,21 +89,21 @@ one bead with a repro, tagged with the skill it needs.
 
 ```bash
 # Find the work
-loomctl bead list --project loom --status open
+loomctl task list --project loom --status open
 
 # Ship it: change, build, test what changed
 go build ./...
 go test ./internal/dispatch/...
 git commit -m "fix: stop dispatch loop on malformed bead
 
-Bead: loom-abc123"
+Bead: loom-123"
 git push
 
 # Close it
-loomctl bead update loom-abc123 --status closed
+loomctl task update loom-123 --status closed
 
 # Clean up dead work
-loomctl bead update loom-def456 --status closed   # superseded by loom-abc123
+loomctl task update loom-98 --status closed   # superseded by loom-123
 ```
 
 ## Customization Notes

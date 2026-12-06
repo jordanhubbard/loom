@@ -9,6 +9,19 @@ jobs:
     permissions:
       pull-requests: write
       contents: read
+    env:
+      # Secrets can't be tested in an `if:` directly; expose presence via env.
+      HAS_TESSL_TOKEN: ${{ secrets.TESSL_TOKEN != '' }}
     steps:
+      - name: Skip without a Tessl token
+        if: env.HAS_TESSL_TOKEN != 'true'
+        run: |
+          echo "::notice title=Skill review skipped::No TESSL_TOKEN secret is configured (and fork PRs never get one). Add a Tessl API token as the repository secret TESSL_TOKEN to turn this review on."
+
       - uses: actions/checkout@v4
+        if: env.HAS_TESSL_TOKEN == 'true'
+
       - uses: tesslio/skill-review@main
+        if: env.HAS_TESSL_TOKEN == 'true'
+        with:
+          tessl-token: ${{ secrets.TESSL_TOKEN }}

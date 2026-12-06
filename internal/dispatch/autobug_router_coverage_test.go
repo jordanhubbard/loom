@@ -13,7 +13,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		bead        *models.Bead
+		bead        *models.Task
 		shouldRoute bool
 		personaHint string
 		hasUpdated  bool
@@ -21,7 +21,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 	}{
 		{
 			name: "build error via title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] build failed in production",
 				Description: "Exit code 1",
 				Tags:        []string{"auto-filed"},
@@ -32,7 +32,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "frontend JS error via title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] TypeError in component",
 				Description: "Cannot read property",
 				Tags:        []string{"auto-filed"},
@@ -43,7 +43,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "backend Go error via title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] panic: nil pointer",
 				Description: "goroutine 1",
 				Tags:        []string{"auto-filed"},
@@ -54,7 +54,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "API error via description",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] Server error",
 				Description: "HTTP status code 500 returned from api endpoint",
 				Tags:        []string{"auto-filed"},
@@ -65,7 +65,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "database error via title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] database connection refused",
 				Description: "Cannot connect to postgres",
 				Tags:        []string{"auto-filed"},
@@ -76,7 +76,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "CSS error via tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] Visual glitch",
 				Description: "Something looks wrong",
 				Tags:        []string{"auto-filed", "css"},
@@ -87,7 +87,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "unclear bug type",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] Unknown issue",
 				Description: "Something happened",
 				Tags:        []string{"auto-filed"},
@@ -99,7 +99,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "not auto-filed",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Manual bug report",
 				Description: "User reported issue",
 				Tags:        []string{"bug"},
@@ -108,7 +108,7 @@ func TestAnalyzeBugForRouting_AllRoutes(t *testing.T) {
 		},
 		{
 			name: "already has persona hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[backend-engineer] [auto-filed] Fix API",
 				Description: "Already triaged",
 				Tags:        []string{"auto-filed"},
@@ -148,12 +148,12 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected bool
 	}{
 		{
 			name: "in title lowercase",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[auto-filed] bug",
 				Tags:  []string{},
 			},
@@ -161,7 +161,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "in title uppercase",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[AUTO-FILED] bug",
 				Tags:  []string{},
 			},
@@ -169,7 +169,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "in title mixed case",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[Auto-Filed] BUG",
 				Tags:  []string{},
 			},
@@ -177,7 +177,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "in tags only",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Bug report",
 				Tags:  []string{"auto-filed"},
 			},
@@ -185,7 +185,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "in tags uppercase",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Bug report",
 				Tags:  []string{"AUTO-FILED"},
 			},
@@ -193,7 +193,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "not present",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Normal bug",
 				Tags:  []string{"bug", "frontend"},
 			},
@@ -201,7 +201,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "partial match in title - should match (contains)",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "This is an [auto-filed] error in production",
 				Tags:  []string{},
 			},
@@ -209,7 +209,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "empty title and tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "",
 				Tags:  []string{},
 			},
@@ -217,7 +217,7 @@ func TestIsAutoFiledBug_AllPatterns(t *testing.T) {
 		},
 		{
 			name: "nil tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Normal bug",
 				Tags:  nil,
 			},
@@ -244,7 +244,7 @@ func TestHasPersonaHint_AllPersonas(t *testing.T) {
 
 	for _, persona := range personas {
 		t.Run(persona, func(t *testing.T) {
-			bead := &models.Bead{
+			bead := &models.Task{
 				Title: "[" + persona + "] Some bug",
 			}
 			if !router.hasPersonaHint(bead) {
@@ -257,7 +257,7 @@ func TestHasPersonaHint_AllPersonas(t *testing.T) {
 func TestHasPersonaHint_Unknown(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title: "[unknown-role] Some bug",
 	}
 	if router.hasPersonaHint(bead) {
@@ -268,7 +268,7 @@ func TestHasPersonaHint_Unknown(t *testing.T) {
 func TestHasPersonaHint_NoSquareBrackets(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title: "web-designer Fix bug",
 	}
 	if router.hasPersonaHint(bead) {
@@ -579,7 +579,7 @@ func TestDetectionMethods_NoMatch(t *testing.T) {
 func TestAnalyzeBugForRouting_UpdatedTitleFormat(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] JavaScript TypeError",
 		Description: "typeerror in the frontend",
 		Tags:        []string{"auto-filed"},
@@ -600,7 +600,7 @@ func TestAnalyzeBugForRouting_UpdatedTitleFormat(t *testing.T) {
 func TestAnalyzeBugForRouting_BuildErrorTitle(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] Docker build failed",
 		Description: "Exit code 1",
 		Tags:        []string{"auto-filed"},
@@ -616,7 +616,7 @@ func TestAnalyzeBugForRouting_BuildErrorTitle(t *testing.T) {
 func TestAnalyzeBugForRouting_BackendErrorTitle(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] nil pointer dereference",
 		Description: "panic in handler",
 		Tags:        []string{"auto-filed"},
@@ -634,7 +634,7 @@ func TestAnalyzeBugForRouting_BackendErrorTitle(t *testing.T) {
 func TestGetTagsLower_SpecialChars(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Tags: []string{"Tag-With-Hyphens", "TAG_WITH_UNDERSCORES", "  spaced  ", "UPPER"},
 	}
 
@@ -659,7 +659,7 @@ func TestRoutingPriority_BuildOverBackend(t *testing.T) {
 	router := NewAutoBugRouter()
 
 	// Both build and backend indicators present - build should win (checked first)
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] go build panic in docker container",
 		Description: "compilation error during docker build",
 		Tags:        []string{"auto-filed"},
@@ -678,7 +678,7 @@ func TestRoutingPriority_FrontendOverAPI(t *testing.T) {
 	router := NewAutoBugRouter()
 
 	// Frontend JS indicator takes priority over API
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] TypeError in api call",
 		Description: "uncaught typeerror when calling endpoint",
 		Tags:        []string{"auto-filed"},

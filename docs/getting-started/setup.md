@@ -110,7 +110,7 @@ projects:
     name: My App
     git_repo: git@github.com:user/myapp.git
     branch: main
-    beads_path: .beads
+    github_repo: user/myapp     # tasks are this repo's GitHub issues; needs $GITHUB_TOKEN
     is_perpetual: true
     context:
       build_command: "make build"
@@ -177,5 +177,5 @@ Common causes: unreachable endpoint, wrong type (use `"openai"` for vLLM), missi
 ### Agents Stay Idle
 
 - Check providers are `"healthy"`: `curl -s http://localhost:8080/api/v1/providers | jq '.[].status'`
-- Check beads exist: dispatcher needs open beads to assign work
+- Check tasks exist: the dispatcher needs open tasks to assign work (`loomctl task list --project <id>`)
 - Check logs: `make logs`

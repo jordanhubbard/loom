@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	internalmodels "github.com/jordanhubbard/loom/internal/models"
 	"github.com/jordanhubbard/loom/internal/provider"
@@ -16,7 +17,7 @@ import (
 type ConfigSnapshot struct {
 	Server           config.ServerConfig        `json:"server" yaml:"server"`
 	Database         config.DatabaseConfig      `json:"database" yaml:"database"`
-	Beads            config.BeadsConfig         `json:"beads" yaml:"beads"`
+	Tasks            config.TasksConfig         `json:"tasks" yaml:"tasks"`
 	Agents           config.AgentsConfig        `json:"agents" yaml:"agents"`
 	Security         config.SecurityConfig      `json:"security" yaml:"security"`
 	WebUI            config.WebUIConfig         `json:"web_ui" yaml:"web_ui"`
@@ -41,7 +42,7 @@ func (a *Loom) GetConfigSnapshot(ctx context.Context) (*ConfigSnapshot, error) {
 	snap := &ConfigSnapshot{
 		Server:   cfg.Server,
 		Database: cfg.Database,
-		Beads:    cfg.Beads,
+		Tasks:    cfg.Tasks,
 		Agents:   cfg.Agents,
 		Security: cfg.Security,
 		WebUI:    cfg.WebUI,
@@ -107,7 +108,7 @@ func (a *Loom) ApplyConfigSnapshot(ctx context.Context, snap *ConfigSnapshot) er
 	stored := config.Config{
 		Server:   snap.Server,
 		Database: snap.Database,
-		Beads:    snap.Beads,
+		Tasks:    snap.Tasks,
 		Agents:   snap.Agents,
 		Security: snap.Security,
 		WebUI:    snap.WebUI,
@@ -175,7 +176,7 @@ func (a *Loom) ApplyConfigSnapshot(ctx context.Context, snap *ConfigSnapshot) er
 	// Apply runtime config in-memory (best-effort).
 	a.config.Server = snap.Server
 	a.config.Database = snap.Database
-	a.config.Beads = snap.Beads
+	a.config.Tasks = snap.Tasks
 	a.config.Agents = snap.Agents
 	a.config.Security = snap.Security
 	a.config.WebUI = snap.WebUI
@@ -192,7 +193,7 @@ func (a *Loom) ReloadFromDatabase(ctx context.Context) error {
 	a.agentManager.StopAll()
 	a.providerRegistry.Clear()
 	a.projectManager.Clear()
-	a.beadsManager.Reset()
+	a.taskService.Reset()
 
 	projects, err := a.database.ListProjects()
 	if err != nil {
@@ -209,19 +210,11 @@ func (a *Loom) ReloadFromDatabase(ctx context.Context) error {
 		return err
 	}
 
-	for _, p := range projectValues {
-		if p.BeadsPath == "" {
-			continue
+	for i := range projectValues {
+		p := &projectValues[i]
+		if err := a.taskService.AttachProject(p); err != nil {
+			log.Printf("[Loom] Project %s has no task tracker: %v", p.ID, err)
 		}
-		a.beadsManager.SetBeadsPath(p.BeadsPath)
-		a.beadsManager.SetProjectBeadsPath(p.ID, p.BeadsPath)
-		// Load project prefix from config
-		_ = a.beadsManager.LoadProjectPrefixFromConfig(p.ID, p.BeadsPath)
-		// Use project's BeadPrefix if set in the model
-		if p.BeadPrefix != "" {
-			a.beadsManager.SetProjectPrefix(p.ID, p.BeadPrefix)
-		}
-		_ = a.beadsManager.LoadBeadsFromFilesystem(p.ID, p.BeadsPath)
 	}
 
 	providers, err := a.database.ListProviders()

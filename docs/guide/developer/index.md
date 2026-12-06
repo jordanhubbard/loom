@@ -16,7 +16,8 @@ cmd/
 internal/
 ├── api/                   # HTTP API handlers
 ├── loom/                  # Core application logic
-├── dispatch/              # Bead dispatcher
+├── dispatch/              # Task dispatcher
+├── tasks/                 # Virtual task layer and backends (github)
 ├── projectagent/          # Agent action loop
 ├── connectors/            # Connector service + gRPC
 ├── workflow/              # Workflow engine
@@ -36,7 +37,8 @@ pkg/
 - **Control Plane** (`cmd/loom`) -- Serves the API, runs the dispatcher, manages workflows
 - **Agents** (`cmd/loom-project-agent`) -- Autonomous workers that subscribe to NATS topics
 - **Connectors Service** (`cmd/connectors-service`) -- Manages external service integrations via gRPC
-- **Dispatcher** -- Matches ready beads to available agents
+- **Tasks** (`internal/tasks`) -- Virtual tasks in a central tracker; GitHub Issues by default
+- **Dispatcher** -- Matches ready tasks to available agents
 - **Workflow Engine** -- Drives multi-step processes as DAGs
 - **Message Bus** -- NATS with JetStream for inter-service communication
 
@@ -44,6 +46,7 @@ pkg/
 
 - [Architecture](architecture.md) -- System design and data flow
 - [Microservices](microservices.md) -- Service boundaries and communication
+- [Task Backends](task-backends.md) -- The task interface, the GitHub backend, and writing your own
 - [API Reference](api.md) -- REST API endpoints
 - [Agent Actions](agent-actions.md) -- The agent action loop and available actions
 - [Autonomous Bug Fixing](auto-bug-fix.md) -- End-to-end autonomous bug fix pipeline

@@ -330,17 +330,16 @@ func (s *Server) SetupRoutes() http.Handler {
 	// Org Charts
 	mux.HandleFunc("/api/v1/org-charts/", s.handleOrgChart)
 
-	// Beads
+	// Tasks. /api/v1/tasks is the name; /api/v1/beads is the old name and
+	// stays as an alias for existing clients and the web UI.
+	mux.Handle("/api/v1/tasks", tasksAlias(mux))
+	mux.Handle("/api/v1/tasks/", tasksAlias(mux))
 	mux.HandleFunc("/api/v1/beads", s.handleBeads)
 	mux.HandleFunc("/api/v1/beads/", s.handleBead)
 
 	// Connectors
 	mux.HandleFunc("/api/v1/connectors", s.HandleConnectors)
 	mux.HandleFunc("/api/v1/connectors/", s.HandleConnectors)
-
-	// Federation
-	mux.HandleFunc("/api/v1/federation/status", s.handleFederationStatus)
-	mux.HandleFunc("/api/v1/federation/sync", s.handleFederationSync)
 
 	// Comments (must be registered before other /beads/ routes to avoid conflicts)
 	// Note: This is already handled by handleBead which routes to specific sub-paths
@@ -725,7 +724,7 @@ func (s *Server) recordAPIFailure(r *http.Request, statusCode int) {
 		time.Now().UTC().Format(time.RFC3339),
 	)
 
-	_, err := s.app.CreateBead(title, description, models.BeadPriority(0), "task", projectID)
+	_, err := s.app.CreateBead(title, description, models.TaskPriority(0), "task", projectID)
 	s.recordAutoFileResult(err)
 }
 
@@ -772,12 +771,12 @@ func (s *Server) isBeadSubsystemHealthy() bool {
 	if s.app == nil {
 		return false
 	}
-	bm := s.app.GetBeadsManager()
+	bm := s.app.TaskService()
 	if bm == nil {
 		return false
 	}
 	// Quick check: can we list beads without error?
-	_, err := bm.ListBeads(nil)
+	_, err := bm.ListTasks(nil)
 	return err == nil
 }
 
@@ -938,4 +937,16 @@ func (s *Server) extractID(path, prefix string) string {
 // GetMetrics returns the Prometheus metrics instance
 func (s *Server) GetMetrics() *metrics.Metrics {
 	return s.metrics
+}
+
+// tasksAlias serves /api/v1/tasks[/...] by re-dispatching the request as
+// /api/v1/beads[/...] through the mux, so every bead route (auto-file,
+// workflow, comments, ...) is reachable under the tasks name too.
+func tasksAlias(mux *http.ServeMux) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = "/api/v1/beads" + strings.TrimPrefix(r.URL.Path, "/api/v1/tasks")
+		r2.URL.RawPath = ""
+		mux.ServeHTTP(w, r2)
+	}
 }

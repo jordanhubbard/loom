@@ -2,16 +2,24 @@
 
 All endpoints are prefixed with `/api/v1/`.
 
-## Beads
+## Tasks
+
+`/tasks` is canonical. `/beads` is an alias for every path below and still works.
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/beads` | List beads (filter by project_id, status, priority, type) |
-| POST | `/beads` | Create a bead |
-| GET | `/beads/{id}` | Get bead details |
-| PUT | `/beads/{id}` | Update a bead |
-| DELETE | `/beads/{id}` | Delete a bead |
-| GET | `/beads/{id}/workflow` | Get workflow execution for bead |
+| GET | `/tasks` | List tasks (filter by project_id, status, priority, type, assigned_to) |
+| POST | `/tasks` | Create a task in the project's tracker |
+| GET | `/tasks/{id}` | Get one task |
+| PATCH | `/tasks/{id}` | Update fields (title, status, priority, assigned_to, tags, blocked_by, due_date, context, ...) |
+| POST | `/tasks/{id}/claim` | Claim a task for an agent |
+| POST | `/tasks/{id}/redispatch` | Ask me to dispatch it again |
+| POST | `/tasks/{id}/escalate` | Escalate to a decision |
+| GET, POST | `/tasks/{id}/comments` | Task comments |
+| GET | `/tasks/{id}/conversation` | Agent conversation for the task |
+| GET | `/beads/workflow?bead_id={id}` | Workflow execution for a task (no `/tasks` form yet) |
+| POST | `/beads/auto-file` | File a bug from an error report (no `/tasks` form yet) |
+| POST | `/projects/{id}/beads/reset` | Drop my cached tasks for a project and re-read the tracker (`loomctl project reload-tasks`) |
 
 ## Projects
 

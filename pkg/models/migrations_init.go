@@ -108,7 +108,7 @@ func registerInitialMigrations() {
 		log.Printf("Warning: failed to register persona migration: %v", err)
 	}
 
-	// Bead migrations
+	// Task migrations
 	if err := RegisterMigration(
 		EntityTypeBead, "", "1.0",
 		"Initialize bead schema version",

@@ -1,18 +1,18 @@
 # Git Operations for Managed Projects
 
-Loom manages git repositories for all registered projects, handling clone, pull, commit, and push operations within its container environment.
+I manage a git clone of every registered project: clone, pull, commit and push, inside my container. The repository holds code only. Tasks live in the project's central tracker (GitHub Issues by default), not in the repo; see [Task backends](../developer/task-backends.md).
 
 ## Overview
 
-When you register a project with Loom, it:
+When you register a project, I:
 
-1. **Clones** the project's git repository into `/app/src/<project-id>`
-2. **Loads beads** from `.beads/beads/*.yaml` in the cloned repository
-3. **Assigns agents** to work on those beads
-4. **Commits** agent changes with descriptive messages
-5. **Pushes** completed work back to the project's remote repository
+1. **Clone** its repository into `/app/src/<project-id>`
+2. **Attach** its task backend and read its open tasks from the tracker
+3. **Assign** agents to those tasks
+4. **Commit** agent changes with the task ID in the message
+5. **Push** the work back to the remote, or open a pull request that closes the task
 
-All git operations are proxied through Loom's `gitops.Manager`, ensuring proper authentication, isolation, and error handling.
+Every git operation goes through `gitops.Manager` (`internal/gitops/gitops.go`), which handles authentication and per-project isolation.
 
 ## Project Git Configuration
 
@@ -22,8 +22,9 @@ All git operations are proxied through Loom's `gitops.Manager`, ensuring proper 
 id: myapp
 name: My Application
 git_repo: https://github.com/user/myapp
+github_repo: user/myapp      # owner/repo; also where the project's tasks live
 branch: main
-beads_path: .beads
+task_prefix: myapp           # task IDs look like myapp-42
 git_auth_method: ssh
 git_credential_id: myapp-deploy-key
 ```
@@ -74,10 +75,6 @@ Each project gets an isolated work directory:
 /app/src/
 ├── myapp/                    # Project ID
 │   ├── .git/                 # Git metadata
-│   ├── .beads/              # Beads directory
-│   │   └── beads/           # Work items for agents
-│   │       ├── bd-001.yaml
-│   │       └── bd-002.yaml
 │   ├── src/                 # Project source code
 │   └── ...                  # Project files
 └── another-project/
@@ -117,22 +114,21 @@ git pull --rebase
 
 ### Commit Agent Work
 
-When an agent completes a bead:
+When an agent finishes a task:
 
 ```go
 // Performed by gitops.Manager.CommitChanges()
 cd /app/src/myapp
 git add .
-git commit -m "feat: Implement authentication (bd-123)
+git commit -m "feat: Implement authentication (myapp-123)
 
-Completed by agent-pm-001
-Bead: bd-123-implement-auth
+Completed by agent-eng-001
 "
 ```
 
 **Commit metadata:**
 - Author: Agent name and ID
-- Message: Descriptive with bead reference
+- Message: Descriptive, with the task ID
 - Timestamp: When work completed
 
 ### Push to Remote
@@ -146,7 +142,7 @@ git push origin main
 ```
 
 **Error handling:**
-- Conflicts: Pause bead, notify human
+- Conflicts: the task stays open and the agent rebases on its next turn
 - Auth failure: Retry with credential refresh
 - Network issues: Retry with exponential backoff
 
@@ -155,7 +151,7 @@ git push origin main
 ### Sync Project Repository
 
 ```bash
-POST /api/v1/projects/{project_id}/git/sync
+POST /api/v1/projects/git/sync?project_id={project_id}
 ```
 
 Pulls latest changes from remote.
@@ -172,7 +168,7 @@ Pulls latest changes from remote.
 ### Commit Project Changes
 
 ```bash
-POST /api/v1/projects/{project_id}/git/commit
+POST /api/v1/projects/git/commit?project_id={project_id}
 Content-Type: application/json
 
 {
@@ -185,13 +181,13 @@ Content-Type: application/json
 ### Push Project Changes
 
 ```bash
-POST /api/v1/projects/{project_id}/git/push
+POST /api/v1/projects/git/push?project_id={project_id}
 ```
 
 ### Get Git Status
 
 ```bash
-GET /api/v1/projects/{project_id}/git/status
+GET /api/v1/projects/git/status?project_id={project_id}
 ```
 
 **Response:**
@@ -209,12 +205,12 @@ GET /api/v1/projects/{project_id}/git/status
 
 ## Agent Git Workflow
 
-1. **Agent picks up bead** from project's `.beads/beads/` directory
-2. **Work is performed** - agent modifies files in work directory
-3. **Changes are reviewed** - agent checks git diff
-4. **Commit is created** - agent commits with descriptive message
-5. **Push to remote** - changes go back to project repo
-6. **Bead is closed** - marked complete
+1. **The agent claims a task** from the project's tracker (owner set, status `in_progress`)
+2. **It changes files** in the work directory
+3. **It verifies the change**: reads the diff, builds, runs the covering tests
+4. **It commits** with the task ID in the message
+5. **It pushes**, or opens a pull request. On GitHub, `create_pr` appends `Closes owner/repo#N` to the PR body and comments the PR link on the issue
+6. **The task closes**: directly, or when the PR merges
 
 ## Security Considerations
 
@@ -263,10 +259,8 @@ All git operations are logged:
 **Symptom**: `git pull` fails with conflict errors
 
 **Solution:**
-1. Loom pauses affected beads
-2. Human intervention required
-3. Resolve conflicts manually in work dir
-4. Resume beads after resolution
+1. Resolve the conflict in the work dir, or let the task's owner rebase on its next turn
+2. If the task is stuck, reopen it with `loomctl task update <id> --status open`
 
 ### Authentication Issues
 
@@ -288,10 +282,6 @@ All git operations are logged:
 
 ```
 your-project/
-├── .beads/
-│   └── beads/          # Work items for Loom
-│       ├── bd-001.yaml
-│       └── bd-002.yaml
 ├── src/                # Source code
 ├── docs/               # Documentation
 └── README.md
@@ -301,7 +291,7 @@ your-project/
 
 - **main/master**: Protected, requires PR reviews
 - **loom**: Branch for agent work (recommended)
-- **feature/***: Per-bead feature branches
+- **feature/***: Per-task feature branches
 
 Configure Loom to work on dedicated branch:
 ```yaml
@@ -311,18 +301,18 @@ branch: loom  # Agents work here, not main
 
 ### Commit Messages
 
-Format: `<type>: <description> (<bead-id>)`
+Format: `<type>: <description> (<task-id>)`
 
 ```
-feat: Add user authentication (bd-123)
-fix: Resolve login timeout issue (bd-124)
-docs: Update API documentation (bd-125)
-refactor: Simplify database queries (bd-126)
+feat: Add user authentication (myapp-123)
+fix: Resolve login timeout issue (myapp-124)
+docs: Update API documentation (myapp-125)
+refactor: Simplify database queries (myapp-126)
 ```
 
-### Bead References
+### Task References
 
-Always include bead ID in commits for traceability:
+Always include the task ID in commits:
 - Links commits to work items
 - Enables impact analysis
 - Supports rollback scenarios
@@ -350,7 +340,6 @@ See future milestones for planned enhancements.
 
 ## Related Documentation
 
-- [Project State Management](PROJECT_STATE_MANAGEMENT.md)
-- [Beads Workflow](BEADS_WORKFLOW.md)
-- [Security & Authentication](AUTH.md)
-- [Agent System](WORKER_SYSTEM.md)
+- [Task backends](../developer/task-backends.md)
+- [Git & Deploy Keys](../admin/git.md)
+- [Security](../admin/security.md)

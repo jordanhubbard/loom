@@ -26,7 +26,7 @@ func NewManager() *Manager {
 }
 
 // CreateDecision creates a new decision bead
-func (m *Manager) CreateDecision(question, parentBeadID, requesterID string, options []string, recommendation string, priority models.BeadPriority, projectID string) (*models.DecisionBead, error) {
+func (m *Manager) CreateDecision(question, parentBeadID, requesterID string, options []string, recommendation string, priority models.TaskPriority, projectID string) (*models.DecisionBead, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -34,12 +34,12 @@ func (m *Manager) CreateDecision(question, parentBeadID, requesterID string, opt
 	decisionID := fmt.Sprintf("bd-dec-%d-%d", time.Now().Unix(), decisionCounter.Add(1))
 
 	// Create base bead
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          decisionID,
 		Type:        "decision",
 		Title:       fmt.Sprintf("Decision: %s", question),
 		Description: question,
-		Status:      models.BeadStatusOpen,
+		Status:      models.TaskStatusOpen,
 		Priority:    priority,
 		ProjectID:   projectID,
 		Parent:      parentBeadID,
@@ -48,7 +48,7 @@ func (m *Manager) CreateDecision(question, parentBeadID, requesterID string, opt
 	}
 
 	decision := &models.DecisionBead{
-		Bead:           bead,
+		Task:           bead,
 		Question:       question,
 		Options:        options,
 		Recommendation: recommendation,
@@ -104,7 +104,7 @@ func (m *Manager) ClaimDecision(decisionID, deciderID string) error {
 	}
 
 	decision.DeciderID = deciderID
-	decision.Status = models.BeadStatusInProgress
+	decision.Status = models.TaskStatusInProgress
 	decision.UpdatedAt = time.Now()
 
 	return nil
@@ -130,7 +130,7 @@ func (m *Manager) MakeDecision(decisionID, deciderID, decisionText, rationale st
 	decision.Decision = decisionText
 	decision.Rationale = rationale
 	decision.DecidedAt = &now
-	decision.Status = models.BeadStatusClosed
+	decision.Status = models.TaskStatusClosed
 	decision.ClosedAt = &now
 	decision.UpdatedAt = now
 
@@ -147,7 +147,7 @@ func (m *Manager) EscalateDecision(decisionID, reason string) error {
 		return fmt.Errorf("decision not found: %s", decisionID)
 	}
 
-	decision.Priority = models.BeadPriorityP0
+	decision.Priority = models.TaskPriorityP0
 	decision.Description = fmt.Sprintf("%s\n\nESCALATED: %s", decision.Description, reason)
 	decision.UpdatedAt = time.Now()
 
@@ -155,14 +155,14 @@ func (m *Manager) EscalateDecision(decisionID, reason string) error {
 }
 
 // GetPendingDecisions returns decisions that need to be resolved
-func (m *Manager) GetPendingDecisions(priority *models.BeadPriority) ([]*models.DecisionBead, error) {
+func (m *Manager) GetPendingDecisions(priority *models.TaskPriority) ([]*models.DecisionBead, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 
 	decisions := make([]*models.DecisionBead, 0)
 
 	for _, decision := range m.decisions {
-		if decision.Status == models.BeadStatusOpen || decision.Status == models.BeadStatusInProgress {
+		if decision.Status == models.TaskStatusOpen || decision.Status == models.TaskStatusInProgress {
 			if priority == nil || decision.Priority == *priority {
 				decisions = append(decisions, decision)
 			}
@@ -174,7 +174,7 @@ func (m *Manager) GetPendingDecisions(priority *models.BeadPriority) ([]*models.
 
 // GetP0Decisions returns all P0 decisions (highest urgency)
 func (m *Manager) GetP0Decisions() ([]*models.DecisionBead, error) {
-	p0 := models.BeadPriorityP0
+	p0 := models.TaskPriorityP0
 	return m.GetPendingDecisions(&p0)
 }
 
@@ -251,7 +251,7 @@ func (m *Manager) CanAutoDecide(decisionID string, deciderAutonomy models.Autono
 
 	// Semi-autonomous can make routine decisions (P2, P3)
 	if deciderAutonomy == models.AutonomySemi {
-		if decision.Priority <= models.BeadPriorityP1 {
+		if decision.Priority <= models.TaskPriorityP1 {
 			return false, "semi-autonomous agents cannot make P0/P1 decisions"
 		}
 	}
@@ -262,13 +262,13 @@ func (m *Manager) CanAutoDecide(decisionID string, deciderAutonomy models.Autono
 
 // matchesFilters checks if a decision matches the given filters
 func (m *Manager) matchesFilters(decision *models.DecisionBead, filters map[string]interface{}) bool {
-	if status, ok := filters["status"].(models.BeadStatus); ok {
+	if status, ok := filters["status"].(models.TaskStatus); ok {
 		if decision.Status != status {
 			return false
 		}
 	}
 
-	if priority, ok := filters["priority"].(models.BeadPriority); ok {
+	if priority, ok := filters["priority"].(models.TaskPriority); ok {
 		if decision.Priority != priority {
 			return false
 		}

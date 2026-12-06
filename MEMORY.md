@@ -15,10 +15,10 @@
 **Tagline:** Autonomous AI agent orchestration platform that weaves software from PRDs.
 
 **Core Differentiators:**
-- **Ownership over hierarchy:** whoever picks up a bead owns it to done; skills route work, deadlines order it; good enough ships and integration is the test
+- **Ownership over hierarchy:** whoever picks up a task owns it to done; skills route work, deadlines order it; good enough ships and integration is the test
 - Multi-agent orchestration with specialized personas — but any agent can wield any skill
 - Agents choose their own LLM model per task: cheap for trivial, strongest for complex
-- Git-backed issue tracking ("beads") that survive context compaction
+- Virtual tasks: I schedule `models.Task` records that live in a central tracker (GitHub Issues by default), shared by every Loom instance
 - LLM routing through any OpenAI-compatible provider (TokenHub is the default)
 - Self-maintaining: Loom works on its own codebase as a perpetual project
 - Real-time event streaming (SSE) for monitoring and coordination
@@ -70,12 +70,12 @@
 
 ### Request Flow
 
-1. User files a bead (issue) via UI or `loomctl`
-2. Control plane creates bead, starts Temporal workflow
+1. User files a task via UI or `loomctl task create`
+2. Control plane writes it to the project's task backend (a GitHub issue by default) through `tasks.Service`
 3. Dispatcher selects agent, assigns the active provider (typically TokenHub)
 4. Agent receives task, makes LLM calls through TokenHub's OpenAI-compatible API
 5. TokenHub handles all provider intelligence internally — model selection, failover, health tracking
-6. Agent processes response, commits code, updates bead status
+6. Agent processes response, commits code, opens a PR (`create_pr` adds `Closes owner/repo#N`), updates task status
 7. Results flow back through SSE to the UI
 
 ---
@@ -149,14 +149,13 @@ loom/
 │   ├── analytics/               # Cost tracking, usage analysis
 │   ├── api/                     # HTTP API handlers and routing
 │   ├── auth/                    # JWT auth, API keys, RBAC
-│   ├── beads/                   # Bead (issue) management and git storage
 │   ├── build/                   # Project build orchestration
 │   ├── cache/                   # Response caching layer
 │   ├── config/                  # Configuration loading
 │   ├── containers/              # Per-project Docker container management
 │   ├── database/                # Database abstraction (SQLite/Postgres)
 │   ├── decision/                # Decision framework (approval workflows)
-│   ├── dispatch/                # Work dispatcher (provider selection, bead assignment)
+│   ├── dispatch/                # Legacy work dispatcher (not started by cmd/loom)
 │   ├── git/                     # Git operations
 │   ├── github/                  # GitHub integration (webhooks, PRs)
 │   ├── loom/                    # Core Loom orchestrator (the big one)
@@ -164,7 +163,6 @@ loom/
 │   ├── memory/                  # Agent memory and context
 │   ├── messagebus/              # NATS JetStream abstraction
 │   ├── metrics/                 # Prometheus metrics
-│   ├── models/                  # Domain model types
 │   ├── modelcatalog/            # LLM model catalog
 │   ├── motivation/              # Agent motivation triggers
 │   ├── notifications/           # User notification system
@@ -174,10 +172,13 @@ loom/
 │   ├── projectagent/            # Agent orchestration and action loops
 │   ├── provider/                # LLM provider registry (TokenHub only)
 │   ├── swarm/                   # Multi-agent swarm coordination
+│   ├── taskexecutor/            # The live execution engine (ordering, ownership, reviews)
+│   ├── tasks/                   # Virtual task layer: Backend interface, registry, Service, cache
+│   │   └── github/              # Default backend: GitHub Issues/PRs (+ SKILL.md for agents)
 │   ├── temporal/                # Temporal workflow and activity definitions
 │   ├── worker/                  # Worker that executes dispatched tasks
 │   └── workflow/                # Workflow state machines
-├── pkg/                         # Shared/public packages
+├── pkg/                         # Shared packages (pkg/models: Task, Project, ...; pkg/config)
 ├── web/static/                  # Web UI assets (HTML, JS, CSS)
 ├── personas/                    # Agent persona definitions
 │   ├── loom/                    # Loom's own persona
@@ -194,27 +195,32 @@ loom/
 
 ## 5. KEY ABSTRACTIONS
 
-### Bead (Issue/Task)
+### Task
 
-The fundamental work unit. Named "bead" because beads are threaded onto a loom.
+The unit of work. It used to be called a "bead" and was stored in the repo; the name survives in API aliases, action names (`create_bead`), events (`bead.*`) and the `Bead:` commit trailer. Storage did not survive: I keep no task store of my own.
 
 ```go
-type Bead struct {
-    ID            string    // e.g. "bd-042" or "loom-a3xkf"
-    Title         string
-    Description   string
-    Status        string    // open, in_progress, blocked, closed
-    Priority      string    // P0, P1, P2, P3
-    ProjectID     string
-    AssignedTo    string    // agent ID
-    Tags          []string
-    BlockedBy     []string  // dependency tracking
-    DueDate       *time.Time // deadline; drives scheduling order (falls back to project DueDate)
-    Context       map[string]string // includes owner_agent, runs, handoffs, delivered_*
+// pkg/models/models.go
+type Task struct {
+    ID          string            // "<prefix>-<n>", e.g. "loom-123" (GitHub issue #123)
+    Type        string            // task, decision, epic
+    Title       string
+    Description string
+    Status      TaskStatus        // open, in_progress, blocked, closed
+    Priority    TaskPriority      // P0..P3
+    ProjectID   string
+    AssignedTo  string            // owner agent ID
+    BlockedBy, Blocks, RelatedTo, Children []string
+    Parent      string
+    Tags        []string          // skill routing
+    Context     map[string]string // my bookkeeping: owner_agent, runs, handoffs, delivered_*, change_url
+    DueDate     *time.Time        // deadline; drives scheduling order (falls back to project DueDate)
+    CreatedAt, UpdatedAt time.Time
+    ClosedAt    *time.Time
 }
 ```
 
-Git-backed via YAML files in `.beads/` directories. Survives context compaction.
+A task is virtual: where it lives is the backend's business. See section 5a.
 
 ### Agent
 
@@ -255,19 +261,35 @@ A software project managed by Loom.
 
 ```go
 type Project struct {
-    ID           string
-    Name         string
-    GitRepo      string
-    Description  string
-    Status       string
-    BuildCommand string
-    TestCommand  string
+    ID                 string
+    Name               string
+    GitRepo            string
+    GitHubRepo         string            // "owner/repo"; the github backend's issue tracker
+    TaskBackend        string            // overrides tasks.backend ("" = github)
+    TaskBackendOptions map[string]string // overrides tasks.backends.<name>
+    TaskPrefix         string            // task ID prefix (default: project ID)
+    DueDate            *time.Time
+    // ...status, branch, worktree/container settings, context
 }
 ```
 
 ### Decision
 
-A question that blocks a bead on a real-world constraint (spending authority, external account access, out of tokens). Agents don't file decisions for ambiguity; the bead's owner decides and records why. Escalated beads stay blocked with their owner until the decision comes back.
+A question that blocks a task on a real-world constraint (spending authority, external account access, out of tokens). Agents don't file decisions for ambiguity; the task's owner decides and records why. Escalated tasks stay blocked with their owner until the decision comes back.
+
+---
+
+## 5a. TASK BACKENDS
+
+`internal/tasks` is the only code that talks to a tracker.
+
+- **`tasks.Backend`** (`backend.go`): `Name`, `Create`, `Get`, `List(Filter)`, `Update(id, Patch)`. Every write must land on the remote server before the call returns. Optional: `ChangeLinker` (`LinkChange(id, changeURL)`) and `CloseReferencer` (`CloseReference(id)` → text that closes the task when a change merges).
+- **Registry** (`registry.go`): `tasks.Register(name, factory)` from a backend package's `init()`; `cmd/loom/main.go` imports the package for its side effect. Registering a name twice panics.
+- **`tasks.Service`** (`service.go`): binds each project to a backend (`AttachProject`: project `task_backend`, else `tasks.backend`, else `github`), routes task IDs by their `<prefix>-`, caches each project's open tasks (TTL `tasks.cache_ttl`, default 30s; writes update the cache at once; closed-task queries always hit the backend), and implements `ClaimTask`, `GetReadyTasks`, `AddDependency`, `UnblockTask`, `GetWorkGraph`. `ClaimTask` re-reads the task first, but trackers have no compare-and-swap, so two claims inside one round trip can race; the later one wins.
+- **Design rule:** a backend is a central tracker that every Loom instance and project shares as one source of truth. Local stores (files in the repo, per-machine databases) are not backends; two instances couldn't agree on what's open. That is why beads (`bd`, Dolt, `.beads/`, the `beads-sync` branch, federation) were removed rather than wrapped. `memory` (`memory.go`) exists for tests only.
+- **Default backend `github`** (`internal/tasks/github/`): task `<prefix>-<N>` = issue #N in the project's `github_repo`. Prefix: `prefix` option, else `task_prefix`, else project ID. Status = open/closed plus labels `loom:in-progress` / `loom:blocked`. Priority = labels `P0`–`P3` (none = P2). Tags = every other label. Type, owner, dependencies, due date and context live in a hidden `<!-- loom:meta {json} -->` line at the end of the body. `create_pr` appends `Closes owner/repo#N` to the PR body, and `LinkChange` comments "Delivered in <PR URL>" on the issue. Token from `$GITHUB_TOKEN` (`token_env` option); `api_url` for GitHub Enterprise. Agent conventions: `internal/tasks/github/SKILL.md`.
+- **New backend:** implement `tasks.Backend`, `tasks.Register` in `init()`, blank-import in `cmd/loom/main.go`, select with `tasks.backend` or a project's `task_backend`, ship a `SKILL.md`. Jira, or a hub task manager with a server, are the intended next backends. Guide: `docs/guide/developer/task-backends.md`.
+- **Migration:** `loomctl task import-beads --project <id> [--execute]` files open beads from a legacy `.beads/beads/*.yaml` directory as tasks.
 
 ---
 
@@ -285,11 +307,13 @@ database:
   type: sqlite             # or "postgres"
   path: ./data/loom.db
 
-beads:
-  backend: yaml            # Git-centric YAML storage
-  use_git_storage: true
-  auto_sync: true
-  sync_interval: 5m
+tasks:
+  backend: github          # default when empty
+  cache_ttl: 30s           # how long I serve a project's open tasks from memory
+  backends:
+    github:
+      token_env: GITHUB_TOKEN
+      # api_url: https://github.example.com/api/v3   # GitHub Enterprise
 
 agents:
   max_concurrent: 12
@@ -298,9 +322,11 @@ agents:
 
 projects:
   - id: loom
-    git_repo: github.com/jordanhubbard/loom.git
-  - id: tokenhub
-    git_repo: github.com/jordanhubbard/tokenhub.git
+    git_repo: https://github.com/jordanhubbard/loom.git
+    github_repo: jordanhubbard/loom   # its issues are loom's tasks
+    # task_prefix: loom               # default: project ID
+    # task_backend: github            # default: tasks.backend
+    # task_backend_options: {repo: other/repo}
 ```
 
 ### Key Environment Variables
@@ -314,7 +340,7 @@ projects:
 | `POSTGRES_HOST` | `pgbouncer` | Database host |
 | `LOOM_PROVIDER_URL` | `http://tokenhub:8080` | LLM provider endpoint (any OpenAI-compatible) |
 | `OTEL_ENDPOINT` | `otel-collector:4317` | Telemetry endpoint |
-| `GITHUB_TOKEN` | — | GitHub API access |
+| `GITHUB_TOKEN` | — | Required by the default `github` task backend (issues read/write) and for PR ops |
 | `LOOM_PASSWORD` | — | Web UI admin password |
 
 ---
@@ -325,9 +351,10 @@ projects:
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET/POST | `/api/v1/beads` | List/create beads |
-| GET/PUT/DELETE | `/api/v1/beads/{id}` | CRUD single bead |
-| POST | `/api/v1/beads/auto-file` | Auto-file a bead from agent |
+| GET/POST | `/api/v1/tasks` | List/create tasks (`/api/v1/beads` is an alias) |
+| GET/PATCH | `/api/v1/tasks/{id}` | Read/update one task |
+| POST | `/api/v1/projects/{id}/beads/reset` | Drop cached tasks and re-read from the tracker (`loomctl project reload-tasks`) |
+| POST | `/api/v1/beads/auto-file` | Auto-file a bug task from an agent (no `/tasks` form yet) |
 | GET | `/api/v1/agents` | List agents |
 | GET | `/api/v1/projects` | List projects |
 | POST | `/api/v1/projects/bootstrap` | Bootstrap new project from PRD |
@@ -355,16 +382,16 @@ projects:
 
 ### The Model
 
-Horizontal, not hierarchical. Projects and deadlines provide focus; skills decide who works on what; whoever picks up a bead owns it until it closes. Good enough ships, integration is the test, rework is the exception. Full design: `docs/design/ORGANIZATIONAL_LAYER.md`.
+Horizontal, not hierarchical. Projects and deadlines provide focus; skills decide who works on what; whoever picks up a task owns it until it closes. Good enough ships, integration is the test, rework is the exception. Full design: `docs/design/ORGANIZATIONAL_LAYER.md`.
 
-This replaced the "Amalgam" org-chart model (CEO → CTO → EM → ICs, approval gates, oversight loops, review/QA beads), which empirically shuffled work between agents and rarely finished it.
+This replaced the "Amalgam" org-chart model (CEO → CTO → EM → ICs, approval gates, oversight loops, review/QA tasks), which empirically shuffled work between agents and rarely finished it.
 
 ### Execution (`internal/taskexecutor/`)
 
 The **TaskExecutor** is the only live execution engine (`cmd/loom` starts it plus the maintenance loop):
 
-1. **Order** ready beads with `sortByUrgency` (`routing.go`): owned/in-flight → overdue → soonest due (bead `DueDate`, else project `DueDate`) → priority → age.
-2. **Pick an agent** with `pickAgent`: the bead's owner if idle → best skill fit (persona `specialties` → `Persona.FocusAreas`, matched to bead tags/title, plus a tag-based role hint) → any idle agent.
+1. **Order** ready tasks (`tasks.Service.GetReadyTasks`) with `sortByUrgency` (`routing.go`): owned/in-flight → overdue → soonest due (task `DueDate`, else project `DueDate`) → priority → age.
+2. **Pick an agent** with `pickAgent`: the task's owner if idle → best skill fit (persona `specialties` → `Persona.FocusAreas`, matched to task tags/title, plus a tag-based role hint) → any idle agent.
 3. **Run** the agent's action loop (100 iterations). The prompt carries the deadline and the ownership contract (`beadInstructions` in `executor.go`).
 4. **Outcome:**
    - `completed` → closed; context gets `delivered_by`, `delivered_at`, `delivered_late`.
@@ -372,7 +399,7 @@ The **TaskExecutor** is the only live execution engine (`cmd/loom` starts it plu
    - `escalated` → blocked, owner kept, waiting on a decision.
    - errors → `handleBeadError` (loop detection, recovery sweep, CEO escalation after 15 dispatches).
 
-Bead context keys: `owner_agent`, `handoffs`, `runs`, `last_outcome`, `ship_now`, `delivered_by`, `delivered_at`, `delivered_late`.
+Task context keys: `owner_agent`, `handoffs`, `runs`, `last_outcome`, `ship_now`, `delivered_by`, `delivered_at`, `delivered_late`.
 
 ### Escalation Decisions (`internal/loom/loom_decisions.go`)
 
@@ -380,7 +407,7 @@ Escalation is only for real-world limits (money, accounts/credentials, tokens). 
 
 ### Skill Portability and Model Selection
 
-A persona is a default lens. Any agent can take any bead and use any skill. Agents pick their model per task: cheap for trivial, strongest for architecture or a bead that already failed twice.
+A persona is a default lens. Any agent can take any task and use any skill. Agents pick their model per task: cheap for trivial, strongest for architecture or a task that already failed twice.
 
 ### Personas — Three-File System
 
@@ -392,17 +419,17 @@ Each persona lives in `personas/default/<role>/`:
 | `MOTIVATION.md` | What the agent values: shipping, deadlines, few turns | Yes |
 | `PERSONALITY.md` | Communication style and temperament | Yes |
 
-The SKILL.md body is injected into the prompt of **every** bead that agent works, so it must describe how to ship a bead, not process or oversight. Titles (CEO, CTO, EM, ...) are skill lenses: execs are player-coaches who unblock, cut scope and decide; reviewer and QA personas apply their skill to their own work, not as gates.
+The SKILL.md body is injected into the prompt of **every** task that agent works, so it must describe how to ship a task, not process or oversight. Titles (CEO, CTO, EM, ...) are skill lenses: execs are player-coaches who unblock, cut scope and decide; reviewer and QA personas apply their skill to their own work, not as gates.
 
 **Default personas:** ceo (Morgan Webb), cto (Sasha Koval), cfo (Quinn Mercer), engineering-manager (Riley Chen), product-manager (Jordan Park), project-manager (Casey Brooks), code-reviewer (Avery Stone), qa-engineer (Sam Nakamura), devops-engineer (Alex Volkov), documentation-manager (Pat Callahan), decision-maker (Blake Harmon), remediation-specialist (Jamie Ortiz), web-designer (Charlie Reeves), web-designer-engineer (Dana Torres), public-relations-manager (Robin Ashworth), housekeeping-bot (Kit).
 
 ### Performance Reviews (`internal/taskexecutor/reviews.go`)
 
-Weekly. Score = completion 60 (priority-weighted closed vs owned) + turns 25 (runs + handoffs per closed bead; ≤2 gets full credit) + on-time 15 (share of deadline beads delivered before the deadline). Credit goes to `delivered_by`. No credit for meetings, consultations or reviewing others' work. Two consecutive D/F → self-rewrite of MOTIVATION/PERSONALITY (the prompt anchors it to shipping); three → fired.
+Weekly. Score = completion 60 (priority-weighted closed vs owned) + turns 25 (runs + handoffs per closed task; ≤2 gets full credit) + on-time 15 (share of deadline tasks delivered before the deadline). Credit goes to `delivered_by`. No credit for meetings, consultations or reviewing others' work. Two consecutive D/F → self-rewrite of MOTIVATION/PERSONALITY (the prompt anchors it to shipping); three → fired.
 
 ### Motivations (`internal/motivation/`)
 
-Only signal-driven motivations are active by default (`activeByDefault` in `defaults.go`): deadlines, budget threshold, test failure, GitHub feature requests and PRs, pending decisions. Calendar rituals and idle-time bead generators are registered disabled. Stimulus bead priority is mapped from 0–100 to P0–P3 (`motivationBeadPriority`).
+Only signal-driven motivations are active by default (`activeByDefault` in `defaults.go`): deadlines, budget threshold, test failure, GitHub feature requests and PRs, pending decisions. Calendar rituals and idle-time task generators are registered disabled. Stimulus task priority is mapped from 0–100 to P0–P3 (`motivationBeadPriority`).
 
 ### Workflows
 
@@ -418,10 +445,14 @@ Temporal workflows provide durable execution. Key workflows:
 |----------|---------|
 | `LoomHeartbeatWorkflow` | "Ralph Loop" — drives dispatch on 10s interval |
 | `ProviderHeartbeatWorkflow` | Health-checks a provider on 30s interval |
-| `BeadProcessingWorkflow` | Processes a single bead through its lifecycle |
-| `ProjectBootstrapWorkflow` | Bootstraps a new project (PRD → epics → stories → beads) |
+| `BeadProcessingWorkflow` | Processes a single task through its lifecycle (name kept) |
+| `ProjectBootstrapWorkflow` | Bootstraps a new project |
 
 Temporal activities are registered in `internal/temporal/activities/`.
+
+**Stale:** none of the four workflow functions above exist in the tree today, and there is no `internal/temporal/`. This section needs re-verification.
+
+Project bootstrap (`internal/project/bootstrap.go`) files ONE kickoff task with one owner: write `plans/PRD.md`, build and push the first working slice, then file one task per remaining MVP feature. There is no PM → EM → TPM relay.
 
 ---
 
@@ -486,7 +517,7 @@ Test files follow Go convention: `*_test.go` alongside source. The project has e
 New providers registered via API don't always get a Temporal heartbeat workflow started. Workaround: manually set provider status to "healthy" via PUT, or restart Loom. This is less of an issue now that TokenHub is the sole provider — it's registered at bootstrap and rarely changes.
 
 ### Remediation Cascade (legacy Dispatcher only)
-The parked Dispatcher (`internal/dispatch/`) auto-files "Remediation: Fix agent stuck on X" beads, which can cascade. `cmd/loom` doesn't start the Dispatcher; the TaskExecutor keeps stuck beads with their owner, gives them one fresh owner after 4 runs, then blocks them. If the Dispatcher is ever revived, it needs the same ownership rules.
+The parked Dispatcher (`internal/dispatch/`) auto-files "Remediation: Fix agent stuck on X" tasks, which can cascade. `cmd/loom` doesn't start the Dispatcher; the TaskExecutor keeps stuck tasks with their owner, gives them one fresh owner after 4 runs, then blocks them. If the Dispatcher is ever revived, it needs the same ownership rules.
 
 ### Legacy Action Types
 `approve_bead`, `reject_bead`, `call_meeting`, `vote`, `post_to_board`, `conduct_review`, `request_review` still exist in `internal/actions/` for API compatibility. Prompts and personas steer agents away from them; nothing in the default flow requires them.
@@ -494,8 +525,12 @@ The parked Dispatcher (`internal/dispatch/`) auto-files "Remediation: Fix agent 
 ### Health Probing Disabled
 TokenHub's health prober is disabled (`TOKENHUB_HEALTH_PROBE_DISABLED=true`) because provider endpoints require authentication that the GET-based probes can't supply. Health tracking still works based on actual request success/failure.
 
-### Bead Reload Spam
-The control plane reloads all beads from disk frequently (visible as "Loaded N bead(s)" messages in logs). This should be event-driven, not polling.
+### Task Tracker Limits
+- **Claim race.** GitHub has no compare-and-swap. `ClaimTask` re-reads before writing, but two Loom instances claiming inside one round trip can both win; the later write sticks.
+- **Staleness.** Another instance's changes show up after at most `tasks.cache_ttl` (30s). `loomctl project reload-tasks <id>` drops the cache now.
+- **Rate limits.** Each project costs one paginated issue list per cache window. Many projects on one token can hit GitHub's hourly limit; raise `cache_ttl` if they do.
+- **No `github_repo`, no tasks.** The github backend refuses to attach a project without `github_repo` (or a `repo` option) and `$GITHUB_TOKEN`. Bootstrap records only `github_url` in the project context, so a bootstrapped project's kickoff task isn't filed until `github_repo` is set.
+- **Alias gaps.** `/api/v1/tasks/*` is a path-rewrite alias onto the bead handlers. `/api/v1/beads/auto-file` and `/api/v1/beads/workflow` have no working `/tasks/...` form, and `PUT`/`DELETE` on a single task return 405 (only GET and PATCH are handled), which breaks `loomctl task update` and `task delete`.
 
 ---
 
@@ -508,7 +543,7 @@ The control plane reloads all beads from disk frequently (visible as "Loaded N b
 - Interfaces defined where consumed, not where implemented
 
 ### Naming
-- Beads use IDs like `bd-042` (sequential) or `loom-a3xkf` (random suffix)
+- Tasks use IDs like `loom-123`: `<prefix>-<tracker number>`
 - Agents use IDs like `agent-1771534515-Engineering Manager (Default)`
 - Providers use slug IDs like `tokenhub`, `sparky-local`
 
@@ -548,10 +583,10 @@ This file lives outside the repo and is never committed.
 
 ---
 
-*Generated: February 2026, by Loom.*
+*Generated: February 2026, by Loom. Task backends section added December 2026.*
 *This document should be regenerated when significant architectural changes occur.*
 
-## Refactoring Progress (bd-270) - FINAL STATUS
+## Refactoring Progress (legacy bead bd-270) - FINAL STATUS
 
 ### Phase 1: Getter/Setter Methods (COMPLETED)
 - Date: 2026-03-01

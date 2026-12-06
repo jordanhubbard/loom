@@ -84,8 +84,8 @@ func (a *SelfAuditActivity) runCommand(ctx context.Context, name string, args []
 }
 
 type BeadCreator interface {
-	CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error)
-	GetBeadsByProject(projectID string) ([]*models.Bead, error)
+	CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error)
+	GetBeadsByProject(projectID string) ([]*models.Task, error)
 }
 
 func (a *SelfAuditActivity) FileBeadsForFindings(ctx context.Context, beadCreator BeadCreator, findings []Finding, projectID string) ([]string, error) {
@@ -110,9 +110,9 @@ func (a *SelfAuditActivity) FileBeadsForFindings(ctx context.Context, beadCreato
 		}
 
 		desc := a.findingToDescription(f)
-		priority := models.BeadPriorityP1
+		priority := models.TaskPriorityP1
 		if f.Severity == SeverityWarning {
-			priority = models.BeadPriorityP2
+			priority = models.TaskPriorityP2
 		}
 
 		bead, err := beadCreator.CreateBead(title, desc, priority, "bug", projectID)
