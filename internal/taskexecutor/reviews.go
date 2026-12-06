@@ -27,14 +27,10 @@ var priorityWeight = map[models.BeadPriority]float64{
 	models.BeadPriorityP3: 1.0,
 }
 
-// Expected iteration budgets per priority. P0 beads are inherently harder
-// and get a larger iteration budget before penalizing efficiency.
-var iterationBudget = map[models.BeadPriority]float64{
-	models.BeadPriorityP0: 100,
-	models.BeadPriorityP1: 60,
-	models.BeadPriorityP2: 30,
-	models.BeadPriorityP3: 15,
-}
+// turnsForFullCredit is how many runs a bead may take before efficiency
+// credit starts dropping. One run is ideal; two is fine. Beyond that the
+// work is bouncing.
+const turnsForFullCredit = 2.0
 
 // AgentReview is the outcome of a single performance review cycle.
 type AgentReview struct {
@@ -46,7 +42,8 @@ type AgentReview struct {
 	BeadsAttempted int       `json:"beads_attempted"`
 	BeadsClosed    int       `json:"beads_closed"`
 	BeadsBlocked   int       `json:"beads_blocked"`
-	AssistCredits  float64   `json:"assist_credits"`
+	OnTimeRate     float64   `json:"on_time_rate"` // closed-on-time / closed-with-deadline
+	Handoffs       int       `json:"handoffs"`     // times beads this agent closed changed hands
 	Efficiency     float64   `json:"efficiency"`
 	ReviewedAt     time.Time `json:"reviewed_at"`
 	Action         string    `json:"action"`
@@ -167,12 +164,17 @@ func (rm *ReviewManager) RunReviewCycle(ctx context.Context) {
 }
 
 // reviewAgent scores a single agent over the review window.
-// The scoring system has four components:
+// The scoring rewards shipping, and nothing else:
 //
-//  1. Weighted completion: closed beads weighted by priority (P0=4x, P1=2.5x, P2=1.5x, P3=1x)
-//  2. Block penalty: blocked beads weighted by priority (penalizes blocking high-priority work more)
-//  3. Efficiency: per-bead iteration count vs budget for that priority (within budget = 1.0, over = <1.0)
-//  4. Assist credits: beads where this agent was consulted, reviewed code, or participated in meetings
+//  1. Completion (60%): closed beads weighted by priority, against everything
+//     the agent owned (closed + blocked + still open).
+//  2. Turns (25%): how many runs each closed bead took. One or two runs gets
+//     full credit; work that bounces between runs or agents loses it.
+//  3. On time (15%): share of closed beads with a deadline that landed before
+//     it. Beads without a deadline don't count against anyone.
+//
+// There is no credit for meetings, consultations, or reviewing other agents'
+// work. Those only matter if they get something shipped.
 func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent) *AgentReview {
 	allBeads, err := rm.beadManager.ListBeads(map[string]interface{}{
 		"project_id": ag.ProjectID,
@@ -191,18 +193,16 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 		weightedBlocked float64
 		efficiencySum   float64
 		efficiencyCount int
-		assistCredits   float64
+		withDeadline    int
+		onTime          int
+		handoffs        int
 	)
 
 	for _, b := range allBeads {
 		if b == nil || b.UpdatedAt.Before(windowStart) {
 			continue
 		}
-
-		owned := isOwnedBy(b, ag)
-		assisted := isAssistedBy(b, ag)
-
-		if !owned && !assisted {
+		if !isOwnedBy(b, ag) {
 			continue
 		}
 
@@ -211,36 +211,32 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 			pw = 1.0
 		}
 
-		if owned {
-			attempted++
-			switch b.Status {
-			case models.BeadStatusClosed:
-				closed++
-				weightedClosed += pw
+		attempted++
+		switch b.Status {
+		case models.BeadStatusClosed:
+			closed++
+			weightedClosed += pw
 
-				// Efficiency: how many iterations vs the budget for this priority
-				var iters int
-				fmt.Sscanf(b.Context["dispatch_count"], "%d", &iters)
-				if iters > 0 {
-					budget := iterationBudget[b.Priority]
-					if budget == 0 {
-						budget = 30
-					}
-					eff := math.Min(1.0, budget/float64(iters))
-					efficiencySum += eff
-					efficiencyCount++
-				}
-
-			case models.BeadStatusBlocked:
-				blocked++
-				weightedBlocked += pw
+			turns := 1.0
+			if b.Context != nil {
+				turns += float64(atoiSafe(b.Context[ctxRuns]) + atoiSafe(b.Context["dispatch_count"]))
+				h := atoiSafe(b.Context[ctxHandoffs])
+				handoffs += h
+				turns += float64(h)
 			}
-		}
+			efficiencySum += math.Min(1.0, turnsForFullCredit/turns)
+			efficiencyCount++
 
-		if assisted {
-			// Assist credit: 0.5x the priority weight for consultations,
-			// code reviews, meeting participation
-			assistCredits += pw * 0.5
+			if b.DueDate != nil {
+				withDeadline++
+				if b.Context == nil || b.Context[ctxDeliveredLate] != "true" {
+					onTime++
+				}
+			}
+
+		case models.BeadStatusBlocked:
+			blocked++
+			weightedBlocked += pw
 		}
 	}
 
@@ -248,38 +244,30 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 		return nil
 	}
 
-	// Efficiency score: average across all closed beads (1.0 = within budget)
 	efficiency := 1.0
 	if efficiencyCount > 0 {
 		efficiency = efficiencySum / float64(efficiencyCount)
 	}
+	onTimeRate := 1.0
+	if withDeadline > 0 {
+		onTimeRate = float64(onTime) / float64(withDeadline)
+	}
 
-	// Composite score (0-100 scale):
-	//   Completion component (60%): weighted closed / (weighted closed + weighted blocked + remaining)
-	//   Efficiency component (20%): average efficiency * 20
-	//   Assist component (20%): assist credits / attempted, capped at 20
-	weightedAttempted := weightedClosed + weightedBlocked
-	remainingWeight := float64(attempted-closed-blocked) * 1.0
-	weightedAttempted += remainingWeight
-
+	weightedAttempted := weightedClosed + weightedBlocked + float64(attempted-closed-blocked)
 	completionScore := 0.0
 	if weightedAttempted > 0 {
 		completionScore = (weightedClosed / weightedAttempted) * 60.0
 	}
-	efficiencyScore := efficiency * 20.0
-	assistScore := 0.0
-	if attempted > 0 {
-		assistScore = math.Min(20.0, (assistCredits/float64(attempted))*20.0)
-	}
-
-	totalScore := completionScore + efficiencyScore + assistScore
+	efficiencyScore := efficiency * 25.0
+	onTimeScore := onTimeRate * 15.0
+	totalScore := completionScore + efficiencyScore + onTimeScore
 
 	grade := scoreToGrade(totalScore)
 
-	breakdown := fmt.Sprintf("attempted=%d closed=%d(wt=%.1f) blocked=%d(wt=%.1f) assists=%.1f eff=%.0f%% | completion=%.1f/60 efficiency=%.1f/20 assists=%.1f/20 → total=%.1f/100",
+	breakdown := fmt.Sprintf("owned=%d closed=%d(wt=%.1f) blocked=%d(wt=%.1f) handoffs=%d eff=%.0f%% on_time=%d/%d | completion=%.1f/60 turns=%.1f/25 on_time=%.1f/15 → total=%.1f/100",
 		attempted, closed, weightedClosed, blocked, weightedBlocked,
-		assistCredits, efficiency*100,
-		completionScore, efficiencyScore, assistScore, totalScore)
+		handoffs, efficiency*100, onTime, withDeadline,
+		completionScore, efficiencyScore, onTimeScore, totalScore)
 
 	review := &AgentReview{
 		AgentID:        ag.ID,
@@ -290,7 +278,8 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 		BeadsAttempted: attempted,
 		BeadsClosed:    closed,
 		BeadsBlocked:   blocked,
-		AssistCredits:  assistCredits,
+		OnTimeRate:     onTimeRate,
+		Handoffs:       handoffs,
 		Efficiency:     efficiency,
 		ReviewedAt:     time.Now().UTC(),
 		Breakdown:      breakdown,
@@ -314,47 +303,23 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 }
 
 func isOwnedBy(b *models.Bead, ag *models.Agent) bool {
-	if b.AssignedTo == ag.ID {
-		return true
-	}
-	if ag.Name != "" && strings.Contains(b.AssignedTo, ag.Name) {
-		return true
-	}
-	if b.Context != nil && b.Context["last_assigned_to"] == ag.ID {
-		return true
-	}
-	return false
-}
-
-// isAssistedBy checks whether this agent contributed to a bead they don't own:
-// code review, consultation, meeting participation, or voting.
-func isAssistedBy(b *models.Bead, ag *models.Agent) bool {
-	if b.Context == nil {
-		return false
-	}
-	for key, val := range b.Context {
-		switch {
-		case key == "reviewed_by" && containsAgent(val, ag):
-			return true
-		case key == "consulted_agents" && containsAgent(val, ag):
-			return true
-		case key == "meeting_participants" && containsAgent(val, ag):
-			return true
-		case key == "voters" && containsAgent(val, ag):
+	if b.Context != nil {
+		// Whoever delivered it gets the credit; otherwise the current owner
+		// carries it.
+		if by := b.Context[ctxDeliveredBy]; by != "" {
+			return by == ag.ID
+		}
+		if owner := b.Context[ctxOwnerAgent]; owner != "" {
+			return owner == ag.ID
+		}
+		if b.Context["last_assigned_to"] == ag.ID {
 			return true
 		}
 	}
-	return false
-}
-
-func containsAgent(csv string, ag *models.Agent) bool {
-	if strings.Contains(csv, ag.ID) {
+	if b.AssignedTo == ag.ID {
 		return true
 	}
-	if ag.Name != "" && strings.Contains(csv, ag.Name) {
-		return true
-	}
-	return false
+	return ag.Name != "" && strings.Contains(b.AssignedTo, ag.Name)
 }
 
 // scoreToGrade converts a 0-100 composite score to a letter grade.

@@ -181,10 +181,11 @@ func (a *Activities) resolveStuckBeads() int {
 			reason = "loop detected"
 		}
 
-		triageAgent := a.findDefaultTriageAgent(b.ProjectID)
+		// Block it but leave ownership alone. Reassigning stuck work to the
+		// CTO just moved the same wall in front of a different agent.
 		updates := map[string]interface{}{
 			"status":      models.BeadStatusBlocked,
-			"assigned_to": triageAgent,
+			"assigned_to": "",
 			"context": map[string]string{
 				"ralph_blocked_at":     time.Now().UTC().Format(time.RFC3339),
 				"ralph_blocked_reason": fmt.Sprintf("auto-blocked by Ralph: %s", reason),
@@ -195,41 +196,10 @@ func (a *Activities) resolveStuckBeads() int {
 			log.Printf("[Ralph] Failed to auto-block stuck bead %s: %v", b.ID, err)
 			continue
 		}
-		log.Printf("[Ralph] Auto-blocked stuck bead %s: %s (reassigned to %s)", b.ID, reason, triageAgent)
+		log.Printf("[Ralph] Auto-blocked stuck bead %s: %s", b.ID, reason)
 		resolved++
 	}
 	return resolved
-}
-
-func (a *Activities) findDefaultTriageAgent(projectID string) string {
-	if a.agentMgr == nil {
-		return ""
-	}
-	agents := a.agentMgr.ListAgentsByProject(projectID)
-	if len(agents) == 0 {
-		agents = a.agentMgr.ListAgents()
-	}
-	var fallback string
-	for _, ag := range agents {
-		role := strings.TrimSpace(strings.ToLower(ag.Role))
-		role = strings.ReplaceAll(role, "_", "-")
-		role = strings.ReplaceAll(role, " ", "-")
-		if role == "cto" || role == "chief-technology-officer" {
-			return ag.ID
-		}
-		if role == "engineering-manager" && fallback == "" {
-			fallback = ag.ID
-		}
-	}
-	if fallback != "" {
-		return fallback
-	}
-	for _, ag := range agents {
-		if ag.ProjectID == projectID || ag.ProjectID == "" {
-			return ag.ID
-		}
-	}
-	return ""
 }
 
 func min(a, b int) int {

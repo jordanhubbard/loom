@@ -1,155 +1,50 @@
 id: "wf-feature-default"
 name: "Feature Development Workflow"
-description: "Default workflow for new features and enhancements"
+description: "Build the smallest useful version, land it, iterate — one owner"
 workflow_type: "feature"
 is_default: true
 
+# One node. Whoever picks the bead up owns it from investigation to push.
+# There are no approval, review, or QA hand-offs: those turned every bead
+# into a relay race and most beads never finished. Verification is the
+# owner's job, and integration is the real test.
 nodes:
-  - node_key: "ceo_review"
-    node_type: "approval"
-    role_required: "CEO"
-    persona_hint: "default/ceo"
-    max_attempts: 1
-    timeout_minutes: 240
-    instructions: |
-      Review this feature request:
-      1. Assess strategic value and priority
-      2. Verify alignment with product vision
-      3. Approve with specifications or reject
-
-  - node_key: "pm_plan"
-    node_type: "task"
-    role_required: "Product Manager"
-    persona_hint: "default/product-manager"
-    max_attempts: 2
-    timeout_minutes: 120
-    instructions: |
-      Create implementation plan:
-      1. Break down feature into tasks
-      2. Define acceptance criteria
-      3. Estimate complexity and risk
-      4. Create detailed specification
-
-  - node_key: "pm_approve"
-    node_type: "approval"
-    role_required: "Product Manager"
-    persona_hint: "default/product-manager"
-    max_attempts: 1
-    timeout_minutes: 60
-    instructions: |
-      Review implementation plan:
-      1. Verify completeness
-      2. Assess feasibility
-      3. Approve plan or request revisions
-
-  - node_key: "implement"
+  - node_key: "deliver"
     node_type: "task"
     role_required: "Engineering Manager"
     persona_hint: "default/engineering-manager"
     max_attempts: 3
     timeout_minutes: 240
     instructions: |
-      Implement the feature:
-      1. Write code according to specification
-      2. Add tests
-      3. Ensure code quality
-      4. Create commit with changes
-
-  - node_key: "commit_and_push"
-    node_type: "commit"
-    role_required: "Engineering Manager"
-    persona_hint: "default/engineering-manager"
-    max_attempts: 2
-    timeout_minutes: 15
-    instructions: |
-      Commit and push the implementation:
-      1. Stage all changes
-      2. Create descriptive commit message
-      3. Push to remote repository
-
-  - node_key: "qa_verify"
-    node_type: "verify"
-    role_required: "QA Engineer"
-    persona_hint: "default/qa-engineer"
-    max_attempts: 2
-    timeout_minutes: 60
-    instructions: |
-      Verify the feature implementation:
-      1. Test against acceptance criteria
-      2. Perform regression testing
-      3. Document any issues found
-      4. Approve or reject with findings
-
+      Build this feature end to end:
+      1. Decide the smallest version that's useful. Write it down in your first commit message.
+      2. Implement it. Add tests for the behavior you added.
+      3. Build and run the tests.
+      4. Commit with the bead ID, push, close the bead.
+      5. If more remains, file ONE follow-up bead with exactly what's left.
+      No plan-approval step. Ambiguity is yours to resolve: pick, note why, move on.
 edges:
-  # Start → pm_plan (skip CEO for autonomous operation)
+  # Start → deliver. One owner, one node.
   - from_node_key: ""
-    to_node_key: "pm_plan"
+    to_node_key: "deliver"
     condition: "success"
     priority: 100
 
-  # Keep CEO review node for future use, but don't route to it by default
-  # ceo_review → pm_plan (on approval)
-  # - from_node_key: "ceo_review"
-  #   to_node_key: "pm_plan"
-  #   condition: "approved"
-  #   priority: 100
-
-  # ceo_review → end (on rejection)
-  # - from_node_key: "ceo_review"
-  #   to_node_key: ""
-  #   condition: "rejected"
-  #   priority: 100
-
-  # pm_plan → pm_approve (on success)
-  - from_node_key: "pm_plan"
-    to_node_key: "pm_approve"
-    condition: "success"
-    priority: 100
-
-  # pm_approve → implement (on approval)
-  - from_node_key: "pm_approve"
-    to_node_key: "implement"
-    condition: "approved"
-    priority: 100
-
-  # pm_approve → pm_plan (on rejection - revise plan)
-  - from_node_key: "pm_approve"
-    to_node_key: "pm_plan"
-    condition: "rejected"
-    priority: 100
-
-  # implement → commit_and_push (on success)
-  - from_node_key: "implement"
-    to_node_key: "commit_and_push"
-    condition: "success"
-    priority: 100
-
-  # implement → pm_plan (on failure - need new approach)
-  - from_node_key: "implement"
-    to_node_key: "pm_plan"
-    condition: "failure"
-    priority: 100
-
-  # commit_and_push → qa_verify (on success)
-  - from_node_key: "commit_and_push"
-    to_node_key: "qa_verify"
-    condition: "success"
-    priority: 100
-
-  # commit_and_push → implement (on failure)
-  - from_node_key: "commit_and_push"
-    to_node_key: "implement"
-    condition: "failure"
-    priority: 100
-
-  # qa_verify → end (on approval - complete!)
-  - from_node_key: "qa_verify"
+  # Landed → done. Integration with everyone else's work is the test that
+  # matters; if it breaks there, a new bug bead comes back to the owner.
+  - from_node_key: "deliver"
     to_node_key: ""
-    condition: "approved"
+    condition: "success"
     priority: 100
 
-  # qa_verify → implement (on rejection - fix issues)
-  - from_node_key: "qa_verify"
-    to_node_key: "implement"
+  # Didn't land → same node, same owner, with the conversation intact.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
+    condition: "failure"
+    priority: 100
+
+  # Sent back for refinement (the exception, not the rule) → same owner.
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
     condition: "rejected"
     priority: 100

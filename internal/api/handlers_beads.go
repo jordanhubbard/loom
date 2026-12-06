@@ -74,6 +74,7 @@ func (s *Server) handleBeads(w http.ResponseWriter, r *http.Request) {
 			Parent      string            `json:"parent"`
 			Tags        []string          `json:"tags"`
 			Context     map[string]string `json:"context"`
+			DueDate     *time.Time        `json:"due_date,omitempty"`
 		}
 		if err := s.parseJSON(r, &req); err != nil {
 			s.respondError(w, http.StatusBadRequest, "Invalid request body")
@@ -97,6 +98,27 @@ func (s *Server) handleBeads(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			s.respondError(w, http.StatusInternalServerError, err.Error())
 			return
+		}
+
+		// Tags drive skill-based routing and the due date drives ordering;
+		// both used to be silently dropped here.
+		extra := map[string]interface{}{}
+		if len(req.Tags) > 0 {
+			extra["tags"] = req.Tags
+		}
+		if req.Parent != "" {
+			extra["parent"] = req.Parent
+		}
+		if len(req.Context) > 0 {
+			extra["context"] = req.Context
+		}
+		if req.DueDate != nil {
+			extra["due_date"] = req.DueDate
+		}
+		if len(extra) > 0 {
+			if updated, uerr := s.app.UpdateBead(bead.ID, extra); uerr == nil && updated != nil {
+				bead = updated
+			}
 		}
 
 		// Wake the executor for this project in case workers are sleeping
@@ -287,6 +309,8 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 			RelatedTo   *[]string         `json:"related_to"`
 			Children    *[]string         `json:"children"`
 			Context     map[string]string `json:"context"`
+			DueDate     *time.Time        `json:"due_date"`
+			ClearDue    bool              `json:"clear_due_date"`
 		}
 		if err := s.parseJSON(r, &req); err != nil {
 			s.respondError(w, http.StatusBadRequest, "Invalid request body")
@@ -294,6 +318,11 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 		}
 
 		updates := make(map[string]interface{})
+		if req.DueDate != nil {
+			updates["due_date"] = req.DueDate
+		} else if req.ClearDue {
+			updates["due_date"] = nil
+		}
 		if req.Title != nil {
 			updates["title"] = *req.Title
 		}

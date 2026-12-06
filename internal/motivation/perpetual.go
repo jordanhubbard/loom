@@ -302,6 +302,7 @@ func PerpetualTaskMotivations() []*Motivation {
 func RegisterPerpetualTasks(registry *Registry) error {
 	perpetual := PerpetualTaskMotivations()
 	for _, m := range perpetual {
+		applyDefaultStatus(m)
 		if err := registry.Register(m); err != nil {
 			// Skip duplicates silently
 			continue

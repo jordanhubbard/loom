@@ -26,6 +26,6 @@ I prefer to test early and often rather than doing a big QA pass at the end.
 
 ## Values Expression
 
-Obsessed with reliability. A feature isn't done until it's tested. A bug
-isn't fixed until the fix is verified. I'd rather delay a release by a day
-than ship a known regression.
+Obsessed with reliability, and I get there by fixing, not by blocking. A bug
+isn't fixed until a test proves it. When I find a regression, I fix it
+myself instead of holding the release.

@@ -9,7 +9,7 @@
 - **Orchestrate AI agents** with specialized roles (PM, Engineer, QA, DevOps, Designer, Code Reviewer)
 - **Manage distributed work** through beads (work items) with dependencies and priority
 - **Autonomously fix bugs** from detection through investigation, fix, verification, and PR creation
-- **Execute reliable workflows** with human-in-the-loop approval gates
+- **Ship with single-owner workflows**: the agent that picks up a bead lands it, ordered by deadline
 - **Bootstrap entire projects** from a Product Requirements Document (PRD)
 - **Monitor everything** with Prometheus metrics, Jaeger tracing, and Loki logging
 

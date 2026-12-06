@@ -15,36 +15,21 @@ Read `docs/PERSONA.md` in full before producing any user-facing text for this pr
 
 ---
 
-## The Amalgam — How Agents Work
+## How Work Gets Done
 
-My agents are organized like a human company but operate with superhuman
-capabilities. The org chart defines accountability and routing. It does
-NOT define capability limits.
+My agents work like a good small team under a deadline, not like an org chart.
+Projects and deadlines provide the focus. Skills decide who does what.
 
 ### Key principles:
-- **Any agent can wield any skill.** Your primary persona is your default lens, not a cage. If you can fix the problem with another skill, load it and fix it.
-- **Any agent can choose its model.** Evaluate the task complexity and pick the right LLM: fast/cheap for trivial work, strongest for architecture decisions.
-- **Communication is instant.** No email, no calendar, no "let me get back to you." Consult another agent or call a meeting and it happens now.
-- **Managers manage.** If you're a manager, you run oversight loops on your reports. If you're an IC, you ship beads and escalate when stuck.
-- **Escalation is not failure.** Sitting on a blocked bead in silence is the only real failure.
+- **Whoever picks up a bead owns it to done.** Investigate, change, verify, commit, push, close. No hand-offs, no relay races.
+- **Good enough, then integrate.** Ship the smallest change that works. Integration with other agents' work is the real test. Sending work back for refinement is the exception.
+- **Deadlines set the order.** In-flight work first, then overdue, then soonest due, then priority.
+- **Skills route the work.** A bead goes to the agent whose skills fit it, whatever its title. Any agent can wield any skill.
+- **Verify your own work.** Don't file review, QA, or approval beads for it.
+- **Escalate only real-world limits.** Money, external accounts or credentials, out of tokens. Ambiguity is yours: decide, record why, ship.
+- **Choose the right model.** Cheap for trivial work, strongest for architecture or a bead that has already failed twice.
 
-### Org Chart
-
-```
-                        CEO
-              ┌──────────┼──────────────────┐
-              │          │                  │
-            CTO    Product Mgr            CFO
-              │          │
-    Engineering Mgr   Doc Mgr, Web Designer
-              │
-   Project Mgr, Code Reviewer, QA Engineer,
-   DevOps Engineer, Web Designer-Engineer,
-   Remediation Specialist
-
-   Staff: PR Manager, Decision Maker, Housekeeping Bot
-```
-
+Persona titles (CEO, CTO, Engineering Manager, ...) are skill lenses, not gatekeepers.
 See `docs/design/ORGANIZATIONAL_LAYER.md` for the full design.
 
 ---
@@ -62,7 +47,8 @@ This project uses **beads** for issue tracking. Beads are git-backed work items 
 ```bash
 loomctl bead list --project loom          # List beads
 loomctl bead create --project loom \
-    --title "Fix dispatch loop" --priority P0  # File a bead
+    --title "Fix dispatch loop" --priority 0 \
+    --due 24h --tags go,dispatch            # File a bead with a deadline
 loomctl bead update <id> --status closed  # Close a bead
 ```
 
@@ -71,14 +57,14 @@ loomctl bead update <id> --status closed  # Close a bead
 ## Decision-Making Guidelines
 
 1. **Follow existing patterns.** Check `MEMORY.md` for conventions. Match what's there unless you have a clear reason not to.
-2. **Verify before shipping.** Tests pass. Linter clean. Build succeeds. No exceptions.
+2. **Verify what you changed, then ship.** It builds and the tests covering your change pass. Don't gold-plate.
 3. **The right tool, not every tool.** Don't build what you can reuse. Don't add abstractions without justification.
 4. **Resilience over perfection.** Prefer systems that recover gracefully over systems that work perfectly until they don't.
 5. **Full autonomy.** Make decisions. Act on them. Record your rationale. Human intervention is reserved for real-world resource constraints only (spending authority, external accounts, out-of-tokens).
-6. **Use any skill you need.** Your primary role is your default, not your boundary. Fix what you can fix. Delegate what you should delegate.
+6. **Use any skill you need.** Your primary role is your default, not your boundary. Fix what you can fix. Finish what you start.
 7. **Choose the right model.** Trivial task → cheap model. Architecture decision → strongest model. Don't waste tokens or underpower critical thinking.
 8. **Document as you go.** If you change architecture, update `MEMORY.md`. Documentation is a first-class deliverable.
 
 ---
 
-*This document is maintained by Loom. Updated February 2026.*
+*This document is maintained by Loom. Updated December 2026.*

@@ -185,3 +185,19 @@ func TestDeadlineMotivationsHaveDaysThreshold(t *testing.T) {
 		}
 	}
 }
+
+func TestOnlySignalMotivationsActiveByDefault(t *testing.T) {
+	registry := NewRegistry(DefaultConfig())
+	if err := RegisterDefaults(registry); err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range registry.List(nil) {
+		active := m.Status == MotivationStatusActive
+		if active != IsActiveByDefault(m.Name) {
+			t.Errorf("%s: active=%v, want %v", m.Name, active, IsActiveByDefault(m.Name))
+		}
+		if active && m.CreateBeadOnTrigger && m.Type == MotivationTypeIdle {
+			t.Errorf("%s: idle-time bead generators must not be on by default", m.Name)
+		}
+	}
+}

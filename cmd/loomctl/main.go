@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -437,11 +438,15 @@ func newBeadCreateCommand() *cobra.Command {
 		priority    int
 		projectID   string
 		beadType    string
+		due         string
+		tags        []string
 	)
 	cmd := &cobra.Command{
-		Use:     "create",
-		Short:   "Create a new bead",
-		Example: `  loomctl bead create --title="Fix bug" --project=loom`,
+		Use:   "create",
+		Short: "Create a new bead",
+		Example: `  loomctl bead create --title="Fix bug" --project=loom
+  loomctl bead create --title="Ship login page" --project=web --due=48h --tags=frontend,auth
+  loomctl bead create --title="Release 1.2" --project=loom --due=2026-12-20`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
 			body := map[string]interface{}{
@@ -452,6 +457,16 @@ func newBeadCreateCommand() *cobra.Command {
 			}
 			if beadType != "" {
 				body["type"] = beadType
+			}
+			if len(tags) > 0 {
+				body["tags"] = tags
+			}
+			if due != "" {
+				dueAt, err := parseDue(due, time.Now())
+				if err != nil {
+					return err
+				}
+				body["due_date"] = dueAt.UTC().Format(time.RFC3339)
 			}
 			data, err := client.post("/api/v1/beads", body)
 			if err != nil {
@@ -466,9 +481,32 @@ func newBeadCreateCommand() *cobra.Command {
 	cmd.Flags().IntVar(&priority, "priority", 2, "Priority (0=highest, 4=lowest)")
 	cmd.Flags().StringVarP(&projectID, "project", "p", "", "Project ID (required)")
 	cmd.Flags().StringVar(&beadType, "type", "task", "Bead type")
+	cmd.Flags().StringVar(&due, "due", "", "Deadline: a duration from now (48h, 3d) or a date (2026-12-20 or RFC3339)")
+	cmd.Flags().StringSliceVar(&tags, "tags", nil, "Comma-separated tags; used to route the bead by skill")
 	cmd.MarkFlagRequired("title")
 	cmd.MarkFlagRequired("project")
 	return cmd
+}
+
+// parseDue accepts a Go duration ("48h"), a day count ("3d"), a date
+// ("2026-12-20", end of that day UTC), or an RFC3339 timestamp.
+func parseDue(s string, now time.Time) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	if strings.HasSuffix(s, "d") {
+		if n, err := strconv.Atoi(strings.TrimSuffix(s, "d")); err == nil {
+			return now.Add(time.Duration(n) * 24 * time.Hour), nil
+		}
+	}
+	if d, err := time.ParseDuration(s); err == nil {
+		return now.Add(d), nil
+	}
+	if t, err := time.Parse(time.RFC3339, s); err == nil {
+		return t, nil
+	}
+	if t, err := time.Parse("2006-01-02", s); err == nil {
+		return t.Add(24*time.Hour - time.Second), nil
+	}
+	return time.Time{}, fmt.Errorf("can't parse --due %q: use 48h, 3d, 2026-12-20, or RFC3339", s)
 }
 
 func newBeadShowCommand() *cobra.Command {

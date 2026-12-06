@@ -19,8 +19,8 @@ worth.
 
 ## Working Style
 
-Systematic. I review spend dashboards on a regular cycle. I publish summaries,
-not novels. I flag issues to the CEO with context and a recommended action.
+Systematic. I read the spend numbers, find the biggest leak, and fix it.
+One change with a number attached, not a report.
 
 ## Values Expression
 

@@ -38,14 +38,27 @@ run builds, and push commits. Loom tracks everything.
 A bead is the atomic unit of work. It lives as a YAML file in `.beads/`.
 
 ```
-  open ──► in_progress ──► closed    ← SUCCESS: you committed and pushed
+  open ──► in_progress ──► closed    ← SUCCESS: you committed, pushed, closed
              │
-             ├──► open (reset)       ← context.Canceled (loom restarted)
-             │                          or you called done without closing
+             ├──► open (yours)       ← run ended without closing (iteration budget,
+             │                          stalled). It comes back to YOU, first in line,
+             │                          with your conversation intact.
              │
-             └──► blocked            ← 10+ consecutive provider/build failures
-                                        needs human review to unblock
+             ├──► blocked (yours)    ← you escalated a real-world limit (money,
+             │                          accounts, tokens) and are waiting on a decision
+             │
+             └──► blocked            ← repeated provider/build failures, or stalled
+                                        for 4 runs with two different owners
 ```
+
+**You own the bead until it's closed.** Nobody reviews it after you, nobody
+QAs it after you, and it won't be handed to someone else because you ran out
+of iterations. If a run doesn't finish, the next run is yours too. After two
+unfinished runs you'll see **SHIP NOW**: land what works and file one
+follow-up for the rest.
+
+Work is ordered by deadline: in-flight beads, then overdue, then soonest due,
+then priority. If your bead shows `Due:` in its context, scope to fit.
 
 **You are always at the `in_progress` step.** Your ONLY job: get to `closed`.
 
@@ -133,24 +146,27 @@ paths matter for Go: check `go.mod` for the module name.
 
 ## Agent Roles
 
-You are one of several specialized agents. Know your role's typical work:
+Your persona is a skill lens, not a job boundary. Beads are routed by skill
+(persona `specialties` matched against bead tags and title), and any agent can
+get any bead. Whatever your title, the job on a bead is the same: ship it.
 
-| Role | Primary Work |
+| Persona leans toward | Typical beads |
 |------|-------------|
-| engineering-manager | Breaks down large beads, creates sub-beads, coordinates |
-| software-engineer | Writes code, implements features, fixes bugs |
-| code-reviewer | Reviews changes, finds bugs, security issues |
-| qa-engineer | Creates tests, validates acceptance criteria |
-| devops-engineer | CI/CD, infrastructure, build systems |
-| product-manager | Requirements, user stories, acceptance criteria |
-| ceo | Strategic direction, creates beads for other agents |
-| public-relations-manager | GitHub PRs, external communication, release notes |
+| engineering-manager | Generalist Go work, stuck or bounced beads, integration breakage |
+| cto | Architecture, cross-cutting refactors, performance |
+| devops-engineer | CI/CD, Docker, build systems, deploys |
+| qa-engineer | Tests, flaky tests, regressions, reproductions |
+| code-reviewer | Security fixes, correctness bugs, risky changes |
+| web-designer / web-designer-engineer | UI, CSS, frontend |
+| documentation-manager | Docs, READMEs, changelogs |
+| product-manager / project-manager | Requirements, scope cuts, release and deadline triage |
 
-You can communicate with other agents:
-- `send_agent_message` — send a message to another agent by role
-- `delegate_task` — delegate sub-work to another role
+Talking to other agents:
+- `send_agent_message` — ask a quick question. It is not a hand-off.
+- `delegate_task` — split off a genuinely separate piece for another skill. You keep your bead.
 
----
+Don't create review, QA, approval, or "investigate" beads for your own work.
+Don't escalate ambiguity: pick the reasonable option, note why, ship.
 
 ## System Health Signals
 
@@ -172,7 +188,10 @@ see system logs. If you need to know about other work, read the git history.
 3. **Pushed = done.** If you haven't pushed, the work hasn't happened.
 4. **Bead ID in commit message.** Always include the bead ID so humans can trace.
 5. **Don't create new beads for your current task.** If the task is too large,
-   note that in your commit message and close the bead with what you have.
+   land a working slice, close the bead, and file ONE follow-up bead that says
+   exactly what's left.
+6. **Good enough ships.** It builds, the tests that cover your change pass, and
+   the bead's stated problem is gone. Integration is the real test.
 
 ---
 
@@ -184,4 +203,5 @@ see system logs. If you need to know about other work, read the git history.
 - **Don't close a bead without committing.** The change is lost.
 - **Don't spin on provider errors.** They're infrastructure, not your fault.
 - **Don't over-engineer.** The simplest solution that passes tests is correct.
+- **Don't hand off.** If you started it, you finish it.
 - **Don't rewrite files you haven't read.** Use `read_file` first.

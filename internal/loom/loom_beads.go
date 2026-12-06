@@ -618,11 +618,27 @@ func (a *Loom) CreateStimulusBead(mot *motivation.Motivation, triggerData map[st
 	if projectID == "" {
 		projectID = a.config.GetSelfProjectID()
 	}
-	bead, err := a.CreateBead(title, description, models.BeadPriority(mot.Priority), "task", projectID)
+	bead, err := a.CreateBead(title, description, motivationBeadPriority(mot.Priority), "task", projectID)
 	if err != nil {
 		return "", fmt.Errorf("failed to create stimulus bead: %w", err)
 	}
 	return bead.ID, nil
+}
+
+// motivationBeadPriority maps a motivation's 0-100 importance onto bead
+// priorities. Casting it directly produced "P70" beads that sorted after
+// everything and confused every report.
+func motivationBeadPriority(p int) models.BeadPriority {
+	switch {
+	case p >= 90:
+		return models.BeadPriorityP0
+	case p >= 75:
+		return models.BeadPriorityP1
+	case p >= 50:
+		return models.BeadPriorityP2
+	default:
+		return models.BeadPriorityP3
+	}
 }
 
 // beadUrgencyLevel returns the urgency level for a bead with the given days remaining.

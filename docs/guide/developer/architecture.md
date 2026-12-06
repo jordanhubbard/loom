@@ -37,7 +37,7 @@ Loom is a comprehensive agent orchestration platform that:
 - **Agent**: An autonomous actor with a defined role and persona
 - **Persona**: Instructions, guidelines, and behavioral rules for an agent
 - **Status**: `idle`, `working`, `paused`, `complete`
-- **Role**: Org chart position (CEO, CFO, Engineer, etc.)
+- **Role**: Persona title (CEO, CTO, QA Engineer, ...). A skill lens for routing, not a gate: any agent can take any bead
 
 ### 2. Bead System
 

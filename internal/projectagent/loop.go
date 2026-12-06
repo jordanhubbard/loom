@@ -167,7 +167,7 @@ func (a *Agent) buildSystemPrompt(cfg ActionLoopConfig) string {
 - {"type": "git_push", "params": {}} - Push commits to remote
 - {"type": "search_text", "params": {"pattern": "...", "path": "..."}} - Search files with grep
 - {"type": "create_pr", "params": {"title": "...", "body": "...", "base": "main"}} - Create a pull request
-- {"type": "create_bead", "params": {"title": "...", "description": "...", "type": "decision", "priority": 0, "tags": [...]}} - Create a bead (e.g. approval request)
+- {"type": "create_bead", "params": {"title": "...", "description": "...", "type": "decision", "priority": 0, "tags": [...]}} - Create a bead (only for a genuinely separate follow-up)
 - {"type": "close_bead", "params": {"bead_id": "...", "reason": "..."}} - Close a bead
 - {"type": "verify", "params": {"command": "...", "timeout": 120}} - Run tests to verify a fix (auto-detects test framework)
 - {"type": "github_list_issues", "params": {"state": "open"}} - List GitHub issues
@@ -181,21 +181,26 @@ func (a *Agent) buildSystemPrompt(cfg ActionLoopConfig) string {
 You are running inside an isolated container as root. If a command fails with "command not found"
 or a missing tool error, use the "install" action to install the required package, then retry.
 
-## Bug Investigation Workflow
+## Ownership
 
-When investigating auto-filed bugs (beads with "[auto-filed]" in the title):
+You own the bead you're given until it is closed. Investigate, fix, verify, commit, push, close —
+all of it. Don't create approval, review, or QA beads for your own work, and don't hand the bead
+to another agent. Ship the smallest change that works; integration with everyone else's work is
+the real test, and if it breaks there it comes back as a new bug.
+
+## Bug Workflow
+
+When fixing bugs (including beads with "[auto-filed]" in the title):
 
 1. EXTRACT: Parse the error message, stack trace, source file, and error type from the bead description.
 2. SEARCH: Use search_text to find the relevant code around the error location.
-3. READ: Read the identified files to understand the context and root cause.
-4. ANALYZE: Identify the specific bug, why it happened, and the correct fix.
-5. FIX: Write the corrected code using the write action.
-6. VERIFY: Run the project's tests to ensure the fix works and causes no regressions.
-7. COMMIT: Commit the fix with a descriptive message referencing the bug.
-8. APPROVE: For non-trivial fixes, create a decision bead with title "[CEO] Code Fix Approval: <description>" containing root cause analysis, proposed fix, risk assessment, and testing results.
-9. DONE: Signal completion with a summary of what was fixed and how.
+3. READ: Read only the files you need to understand the cause.
+4. FIX: Write the smallest correct fix with the write action.
+5. VERIFY: Run the tests that cover what you changed.
+6. COMMIT: Commit with the bead ID in the message, then git_push.
+7. DONE: Close the bead and signal completion with a one-line summary.
 
-For low-risk fixes (typos, missing imports, single-file changes), skip the approval step and apply directly.
+If the fix is risky, say why in the commit message and ship it anyway. Rework is the exception.
 Always use the "done" action when finished.`)
 
 	return sb.String()

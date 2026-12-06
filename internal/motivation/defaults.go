@@ -488,10 +488,39 @@ func DefaultMotivations() []*Motivation {
 	}
 }
 
-// RegisterDefaults registers all default motivations with the registry
+// activeByDefault lists the built-in motivations that stay on. Each one
+// reacts to a real signal: a deadline, a budget limit, a broken build, or
+// something arriving from outside. Everything else is registered disabled:
+// calendar rituals, idle-time "strategic reviews", and review/QA wake-ups on
+// other agents' work generated beads nobody needed and kept agents busy
+// shuffling them. Enable any of them through the motivations API if a
+// project wants it.
+var activeByDefault = map[string]bool{
+	"Budget Threshold Exceeded":             true,
+	"Deadline Approaching":                  true,
+	"Deadline Passed":                       true,
+	"Deadline Approaching - Technical":      true,
+	"Test Failure Detected":                 true,
+	"GitHub Issue - Feature Request Triage": true,
+	"Pull Request Opened - Code Review":     true,
+	"Decision Pending - Resolution":         true,
+}
+
+// IsActiveByDefault reports whether a built-in motivation is on by default.
+func IsActiveByDefault(name string) bool { return activeByDefault[name] }
+
+func applyDefaultStatus(m *Motivation) {
+	if m.Status == "" && !activeByDefault[m.Name] {
+		m.Status = MotivationStatusDisabled
+	}
+}
+
+// RegisterDefaults registers all default motivations with the registry.
+// Only the signal-driven ones in activeByDefault start enabled.
 func RegisterDefaults(registry *Registry) error {
 	defaults := DefaultMotivations()
 	for _, m := range defaults {
+		applyDefaultStatus(m)
 		if err := registry.Register(m); err != nil {
 			// Skip duplicates silently - they may already be registered
 			continue

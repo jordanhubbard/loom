@@ -451,6 +451,21 @@ func (m *Manager) UpdateBead(id string, updates map[string]interface{}) error {
 	if children, ok := updates["children"].([]string); ok {
 		bead.Children = children
 	}
+	if raw, ok := updates["due_date"]; ok {
+		switch due := raw.(type) {
+		case *time.Time:
+			bead.DueDate = due
+		case time.Time:
+			if due.IsZero() {
+				bead.DueDate = nil
+			} else {
+				d := due
+				bead.DueDate = &d
+			}
+		case nil:
+			bead.DueDate = nil
+		}
+	}
 	if ctxUpdates, ok := updates["context"].(map[string]string); ok {
 		if bead.Context == nil {
 			bead.Context = make(map[string]string)

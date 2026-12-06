@@ -67,17 +67,17 @@ Loom is a lightweight AI coding agent orchestration system that manages workflow
   - Autonomous PRD expansion with best practices
   - Automatic epic and story breakdown
   - Agent work assignment and orchestration
-  - CEO review and approval workflows
+  - Each bead owned end to end by the agent that picks it up
 
 - **🤖 Multi-Agent Orchestration**: Specialized AI agents working in harmony
-  - Project Managers, Engineers, QA, DevOps, Designers
-  - Parallel task execution with dependency management
-  - Autonomous decision-making within defined guardrails
+  - Work routed by skill and ordered by deadline, not by org chart
+  - Whoever picks up a bead owns it to done: no review or QA hand-offs
+  - Good enough ships; integration with other agents' work is the test
 
 - **🔄 Workflow Engine**: Temporal-based reliable execution
   - Durable workflows that survive failures
   - Complex multi-step processes
-  - Human-in-the-loop approval gates
+  - Single-owner default workflows; humans only for real-world limits
 
 - **📊 Git-Backed Issue Tracking**: Beads system for persistent work tracking
   - Issues survive context compaction
@@ -85,9 +85,9 @@ Loom is a lightweight AI coding agent orchestration system that manages workflow
   - Cross-session context recovery
 
 - **🎯 Intelligent Routing**: Smart work assignment
-  - Role-based bead matching
-  - Workflow-based task progression
-  - Priority and tag-based filtering
+  - Skill-based bead matching (persona specialties vs bead tags)
+  - Deadline-first ordering: in-flight, overdue, soonest due, then priority
+  - Unfinished beads return to the same owner
   - LLM routing delegated to [TokenHub](https://github.com/jordanhubbard/tokenhub)
 
 ## Documentation
@@ -114,7 +114,7 @@ make docs-serve   # http://localhost:8000
 - 🤖 **Agent Orchestration**: Spawn and manage AI agents with different personas
 - 🔄 **Workflow Management**: Temporal-based workflow orchestration for reliable task execution
 - 📊 **Work Graph**: Track dependencies and relationships between work items (beads)
-- 🔐 **Decision Framework**: Approval workflows for agent decisions
+- 🔐 **Decision Framework**: Escalation for real-world limits (money, accounts, tokens) only
 - 🔏 **API Auth & RBAC**: JWT bearer tokens, API keys, and role-based permissions
 - 📡 **Real-time Events**: Server-Sent Events (SSE) for live status updates
 - 🔔 **Activity Feed & Notifications**: Team activity tracking with intelligent user notifications
@@ -136,12 +136,12 @@ make docs-serve   # http://localhost:8000
 Default personas are available under `./personas/`:
 
 - `personas/loom` — Loom-specific system persona(s)
-- `personas/default/ceo` — Human CEO decision maker (tie-breaks / approvals)
+- `personas/default/ceo` — Player-coach: cuts scope, makes calls, ships
 - `personas/default/project-manager` — Plans work, files beads, drives delivery
 - `personas/default/product-manager` — Identifies feature gaps and writes PRDs for epics
-- `personas/default/engineering-manager` — Reviews technical direction and feasibility
-- `personas/default/code-reviewer` — Reviews patches for correctness and quality
-- `personas/default/qa-engineer` — Testing strategy and verification
+- `personas/default/engineering-manager` — Generalist who finishes stuck and bounced beads
+- `personas/default/code-reviewer` — Correctness and security fixes; reviews its own work, not as a gate
+- `personas/default/qa-engineer` — Tests, flaky tests, regressions; fixes what it finds
 - `personas/default/devops-engineer` — Deployment/ops and infrastructure guidance
 - `personas/default/documentation-manager` — Keeps docs accurate per doc policy
 - `personas/default/decision-maker` — Resolves routine decisions (non-CEO)

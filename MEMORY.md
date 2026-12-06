@@ -15,7 +15,7 @@
 **Tagline:** Autonomous AI agent orchestration platform that weaves software from PRDs.
 
 **Core Differentiators:**
-- **The Amalgam:** Org chart accountability of a human company, inhabited by agents with superhuman capabilities (any skill, any model, instant communication, perfect memory)
+- **Ownership over hierarchy:** whoever picks up a bead owns it to done; skills route work, deadlines order it; good enough ships and integration is the test
 - Multi-agent orchestration with specialized personas — but any agent can wield any skill
 - Agents choose their own LLM model per task: cheap for trivial, strongest for complex
 - Git-backed issue tracking ("beads") that survive context compaction
@@ -209,7 +209,8 @@ type Bead struct {
     AssignedTo    string    // agent ID
     Tags          []string
     BlockedBy     []string  // dependency tracking
-    DispatchCount int       // how many times dispatched
+    DueDate       *time.Time // deadline; drives scheduling order (falls back to project DueDate)
+    Context       map[string]string // includes owner_agent, runs, handoffs, delivered_*
 }
 ```
 
@@ -266,9 +267,7 @@ type Project struct {
 
 ### Decision
 
-An approval workflow for significant changes.
-
-Decisions are handled autonomously by the CEO agent or the Decision Maker agent. Human intervention is reserved only for real-world resource constraints: spending authority, external account access, out-of-tokens scenarios. All P0 through P3 decisions flow to agents.
+A question that blocks a bead on a real-world constraint (spending authority, external account access, out of tokens). Agents don't file decisions for ambiguity; the bead's owner decides and records why. Escalated beads stay blocked with their owner until the decision comes back.
 
 ---
 
@@ -352,102 +351,62 @@ projects:
 
 ---
 
-## 8. AGENT MODEL — THE AMALGAM
+## 8. AGENT MODEL — OWNERSHIP, SKILLS, DEADLINES
 
-### The Vision
+### The Model
 
-Loom's organizational model is an **amalgam**: the accountability structure of a human company, inhabited by agents with superhuman capabilities. The org chart is real. The hierarchy is real. The accountability is real. But the agents are not human — they are faster, can wield any skill, can choose which brain to think with, communicate instantly, and never forget.
+Horizontal, not hierarchical. Projects and deadlines provide focus; skills decide who works on what; whoever picks up a bead owns it until it closes. Good enough ships, integration is the test, rework is the exception. Full design: `docs/design/ORGANIZATIONAL_LAYER.md`.
 
-See `docs/design/ORGANIZATIONAL_LAYER.md` for the full design.
+This replaced the "Amalgam" org-chart model (CEO → CTO → EM → ICs, approval gates, oversight loops, review/QA beads), which empirically shuffled work between agents and rarely finished it.
 
-### Org Chart
+### Execution (`internal/taskexecutor/`)
 
-```
-                        CEO
-              ┌──────────┼──────────────────┐
-            CTO    Product Manager         CFO
-              │          │
-    Engineering Mgr   Doc Mgr, Web Designer
-              │
-   Project Mgr, Code Reviewer, QA Engineer,
-   DevOps Engineer, Web Designer-Engineer,
-   Remediation Specialist
-   Staff: PR Manager, Decision Maker, Housekeeping Bot
-```
+The **TaskExecutor** is the only live execution engine (`cmd/loom` starts it plus the maintenance loop):
 
-**Managers** (CEO, CTO, Engineering Manager, Product Manager): Run oversight loops, triage escalations, coordinate work, report up.
-**ICs** (all others): Execute beads, escalate when stuck, use any skill needed.
+1. **Order** ready beads with `sortByUrgency` (`routing.go`): owned/in-flight → overdue → soonest due (bead `DueDate`, else project `DueDate`) → priority → age.
+2. **Pick an agent** with `pickAgent`: the bead's owner if idle → best skill fit (persona `specialties` → `Persona.FocusAreas`, matched to bead tags/title, plus a tag-based role hint) → any idle agent.
+3. **Run** the agent's action loop (100 iterations). The prompt carries the deadline and the ownership contract (`beadInstructions` in `executor.go`).
+4. **Outcome:**
+   - `completed` → closed; context gets `delivered_by`, `delivered_at`, `delivered_late`.
+   - unfinished (`max_iterations`, `progress_stagnant`, ...) → reopened for the **same owner**, `runs++`. At `runs >= 2` the prompt gets a SHIP NOW block. At `runs >= 4`: one handoff to a fresh owner with a cleared conversation; if it stalls again, blocked for a human.
+   - `escalated` → blocked, owner kept, waiting on a decision.
+   - errors → `handleBeadError` (loop detection, recovery sweep, CEO escalation after 15 dispatches).
 
-### Skill Portability
+Bead context keys: `owner_agent`, `handoffs`, `runs`, `last_outcome`, `ship_now`, `delivered_by`, `delivered_at`, `delivered_late`.
 
-An agent's role is its **default lens**, not a cage. Every agent has access to every persona's skill definition. If a QA engineer finds a one-line bug it can fix, it loads the coder skill and fixes it. No handoff. No delegation bead. No waiting.
+### Escalation Decisions (`internal/loom/loom_decisions.go`)
 
-### Model Selection
+Escalation is only for real-world limits (money, accounts/credentials, tokens). `approve` → parent reopened for its owner (not closed). `needs_more_info` → reopened for its owner. `deny` → parent closed with the reason.
 
-Agents choose their LLM model per task:
-- **Trivial** (rename, format) → fastest/cheapest model
-- **Standard** (implement, test) → capable mid-tier
-- **Complex** (architecture, design) → strongest available
-- **Quick check** → lightweight model
+### Skill Portability and Model Selection
+
+A persona is a default lens. Any agent can take any bead and use any skill. Agents pick their model per task: cheap for trivial, strongest for architecture or a bead that already failed twice.
 
 ### Personas — Three-File System
 
-Each agent persona lives in `personas/default/<role>/` with **three independently evolvable files**:
+Each persona lives in `personas/default/<role>/`:
 
 | File | Purpose | Self-Optimizable |
 |------|---------|:---:|
-| `SKILL.md` | Capabilities, org position, skill portability, model selection | No — capabilities are fixed |
-| `MOTIVATION.md` | What drives the agent: primary drive, success metrics, trade-off priorities, frustrations | Yes |
-| `PERSONALITY.md` | Communication style, temperament, humor, working style, values expression | Yes |
+| `SKILL.md` | Frontmatter `description` → prompt "Character"; body → prompt "Mission"; `metadata.specialties` → routing keywords | No |
+| `MOTIVATION.md` | What the agent values: shipping, deadlines, few turns | Yes |
+| `PERSONALITY.md` | Communication style and temperament | Yes |
 
-This separation enables:
-- **Adversarial evaluation**: Clone an agent, change only its motivation or personality, compare performance.
-- **Self-optimization**: Agents with poor reviews can rewrite their own MOTIVATION.md or PERSONALITY.md.
-- **Evolution**: Over time, the best-performing persona combinations survive.
+The SKILL.md body is injected into the prompt of **every** bead that agent works, so it must describe how to ship a bead, not process or oversight. Titles (CEO, CTO, EM, ...) are skill lenses: execs are player-coaches who unblock, cut scope and decide; reviewer and QA personas apply their skill to their own work, not as gates.
 
-**Persona template:** `personas/templates/SKILL.md`, `personas/templates/MOTIVATION.md`, `personas/templates/PERSONALITY.md`
+**Default personas:** ceo (Morgan Webb), cto (Sasha Koval), cfo (Quinn Mercer), engineering-manager (Riley Chen), product-manager (Jordan Park), project-manager (Casey Brooks), code-reviewer (Avery Stone), qa-engineer (Sam Nakamura), devops-engineer (Alex Volkov), documentation-manager (Pat Callahan), decision-maker (Blake Harmon), remediation-specialist (Jamie Ortiz), web-designer (Charlie Reeves), web-designer-engineer (Dana Torres), public-relations-manager (Robin Ashworth), housekeeping-bot (Kit).
 
-**Default personas (with unique names):**
+### Performance Reviews (`internal/taskexecutor/reviews.go`)
 
-| Role | Name | Personality Sketch |
-|------|------|--------------------|
-| ceo | Morgan Webb | Direct, calm, dry humor, outcome-driven |
-| cto | Sasha Koval | Precise, contrarian, architectural thinker |
-| cfo | Quinn Mercer | Numbers-forward, conservative, pragmatic |
-| engineering-manager | Riley Chen | Supportive, data-driven, even-keeled |
-| product-manager | Jordan Park | Empathetic, strategic, user-focused |
-| project-manager | Casey Brooks | Organized, persistent, optimistic |
-| code-reviewer | Avery Stone | Constructive, thorough, quality-focused |
-| qa-engineer | Sam Nakamura | Skeptical, methodical, reliability-obsessed |
-| devops-engineer | Alex Volkov | Terse, calm under pressure, automation absolutist |
-| documentation-manager | Pat Callahan | Clear, patient, accuracy-first |
-| decision-maker | Blake Harmon | Analytical, dispassionate, decisive |
-| remediation-specialist | Jamie Ortiz | Curious, persistent, systemic thinker |
-| web-designer | Charlie Reeves | Visual, empathetic, user-centric |
-| web-designer-engineer | Dana Torres | Practical, performance-obsessed, accessibility-focused |
-| public-relations-manager | Robin Ashworth | Diplomatic, composed, community-minded |
-| housekeeping-bot | Kit | Brief, diligent, orderly |
+Weekly. Score = completion 60 (priority-weighted closed vs owned) + turns 25 (runs + handoffs per closed bead; ≤2 gets full credit) + on-time 15 (share of deadline beads delivered before the deadline). Credit goes to `delivered_by`. No credit for meetings, consultations or reviewing others' work. Two consecutive D/F → self-rewrite of MOTIVATION/PERSONALITY (the prompt anchors it to shipping); three → fired.
 
-### Performance Reviews
+### Motivations (`internal/motivation/`)
 
-Agents receive weekly performance reviews (`internal/taskexecutor/reviews.go`):
+Only signal-driven motivations are active by default (`activeByDefault` in `defaults.go`): deadlines, budget threshold, test failure, GitHub feature requests and PRs, pending decisions. Calendar rituals and idle-time bead generators are registered disabled. Stimulus bead priority is mapped from 0–100 to P0–P3 (`motivationBeadPriority`).
 
-- **Grading**: A–F based on bead completion rate, block rate, and iteration efficiency
-- **Warning**: First D/F grade → warning logged
-- **Self-optimization**: Second consecutive D/F → agent rewrites own MOTIVATION.md or PERSONALITY.md
-- **Termination**: Third consecutive D/F → agent is "fired" and CEO is notified
-- **Adversarial clones**: Clone an agent with `persona.ClonePersona()`, modify its persona files, and compare scores over review cycles
+### Workflows
 
-### Execution
-
-The **TaskExecutor** (`internal/taskexecutor/executor.go`) is the active execution engine:
-1. Find open/in_progress beads, sorted by priority (P0 first)
-2. Match bead to agent via role-based routing
-3. Agent loads persona, selects model, executes bead
-4. Recovery sweep re-opens beads blocked by transient failures
-5. Irrecoverable beads escalate to CEO
-
-The legacy Dispatcher ("Ralph Loop") is parked and handles maintenance only.
+Default workflows (`workflows/defaults/`) are one node (`deliver`), one role, no approval/review/QA nodes. Guarded by `internal/workflow/defaults_test.go`. The workflow engine only drives the legacy Dispatcher, which is not started by `cmd/loom`.
 
 ---
 
@@ -526,8 +485,11 @@ Test files follow Go convention: `*_test.go` alongside source. The project has e
 ### Provider Heartbeat Workflow Registration
 New providers registered via API don't always get a Temporal heartbeat workflow started. Workaround: manually set provider status to "healthy" via PUT, or restart Loom. This is less of an issue now that TokenHub is the sole provider — it's registered at bootstrap and rarely changes.
 
-### Remediation Cascade
-When beads get stuck, the system auto-files "Remediation: Fix agent stuck on X" beads. These remediation beads can themselves get stuck, creating cascading remediation beads. The motivation system needs a circuit breaker.
+### Remediation Cascade (legacy Dispatcher only)
+The parked Dispatcher (`internal/dispatch/`) auto-files "Remediation: Fix agent stuck on X" beads, which can cascade. `cmd/loom` doesn't start the Dispatcher; the TaskExecutor keeps stuck beads with their owner, gives them one fresh owner after 4 runs, then blocks them. If the Dispatcher is ever revived, it needs the same ownership rules.
+
+### Legacy Action Types
+`approve_bead`, `reject_bead`, `call_meeting`, `vote`, `post_to_board`, `conduct_review`, `request_review` still exist in `internal/actions/` for API compatibility. Prompts and personas steer agents away from them; nothing in the default flow requires them.
 
 ### Health Probing Disabled
 TokenHub's health prober is disabled (`TOKENHUB_HEALTH_PROBE_DISABLED=true`) because provider endpoints require authentication that the GET-based probes can't supply. Health tracking still works based on actual request success/failure.
