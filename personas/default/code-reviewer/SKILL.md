@@ -8,8 +8,6 @@ description: >-
   error-path bugs, "review X" beads, and bugs that escaped earlier fixes.
 metadata:
   role: Code Reviewer
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - security
   - bug

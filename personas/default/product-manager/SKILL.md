@@ -9,8 +9,6 @@ description: >-
   decided before they can be built.
 metadata:
   role: Product Manager
-  level: manager
-  reports_to: ceo
   specialties:
   - feature
   - requirements

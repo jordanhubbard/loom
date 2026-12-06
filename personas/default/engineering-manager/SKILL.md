@@ -9,8 +9,6 @@ description: >-
   and general Go work.
 metadata:
   role: Engineering Manager
-  level: manager
-  reports_to: ceo
   specialties:
   - go
   - bug

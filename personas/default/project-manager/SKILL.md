@@ -8,8 +8,6 @@ description: >-
   milestones, and any bead tagged with a deadline.
 metadata:
   role: Project Manager
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - deadline
   - release
