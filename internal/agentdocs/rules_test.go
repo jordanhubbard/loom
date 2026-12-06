@@ -61,6 +61,7 @@ func TestCeremonyViolations(t *testing.T) {
 		"Nobody reviews it after you, and you never wait for approval.",
 		"Review the diff yourself, then push.",
 		"Escalate only money, external accounts or credentials.",
+		"It doesn't file a proposal and wait for someone to approve it.",
 	}
 	for _, s := range ok {
 		if v := CeremonyViolations(s); len(v) != 0 {

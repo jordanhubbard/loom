@@ -101,35 +101,23 @@ name: "Bug Fix Workflow"
 workflow_type: "bug"
 
 nodes:
-  - node_key: "investigate"
-    node_type: "task"
-    role_required: "QA"
-    max_attempts: 3
-
-  - node_key: "pm_review"
-    node_type: "approval"
-    role_required: "Product Manager"
-
-  - node_key: "apply_fix"
+  - node_key: "deliver"
     node_type: "task"
     role_required: "Engineering Manager"
+    max_attempts: 3
 
 edges:
   - from_node_key: ""
-    to_node_key: "investigate"
+    to_node_key: "deliver"
     condition: "success"
 
-  - from_node_key: "investigate"
-    to_node_key: "pm_review"
+  - from_node_key: "deliver"
+    to_node_key: ""
     condition: "success"
 
-  - from_node_key: "pm_review"
-    to_node_key: "apply_fix"
-    condition: "approved"
-
-  - from_node_key: "pm_review"
-    to_node_key: "investigate"
-    condition: "rejected"
+  - from_node_key: "deliver"
+    to_node_key: "deliver"
+    condition: "failure"
 ```
 
 ### Database Schema
