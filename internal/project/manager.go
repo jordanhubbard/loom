@@ -33,23 +33,18 @@ func (m *Manager) Clear() {
 }
 
 // CreateProject creates a new project with an auto-generated ID (proj-N).
-func (m *Manager) CreateProject(name, gitRepo, branch, beadsPath string, context map[string]string) (*models.Project, error) {
+func (m *Manager) CreateProject(name, gitRepo, branch string, context map[string]string) (*models.Project, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	// Generate project ID
 	projectID := fmt.Sprintf("proj-%d", projectCounter.Add(1))
 
-	if beadsPath == "" {
-		beadsPath = ".beads"
-	}
-
 	project := &models.Project{
 		ID:          projectID,
 		Name:        name,
 		GitRepo:     gitRepo,
 		Branch:      branch,
-		BeadsPath:   beadsPath,
 		Context:     context,
 		Status:      models.ProjectStatusOpen,
 		IsPerpetual: false,
@@ -67,7 +62,7 @@ func (m *Manager) CreateProject(name, gitRepo, branch, beadsPath string, context
 
 // CreateProjectWithID creates a new project with an explicit ID.
 // Returns an error if the ID is already in use.
-func (m *Manager) CreateProjectWithID(id, name, gitRepo, branch, beadsPath string, context map[string]string) (*models.Project, error) {
+func (m *Manager) CreateProjectWithID(id, name, gitRepo, branch string, context map[string]string) (*models.Project, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -77,16 +72,11 @@ func (m *Manager) CreateProjectWithID(id, name, gitRepo, branch, beadsPath strin
 	if _, exists := m.projects[id]; exists {
 		return nil, fmt.Errorf("project ID %q already in use", id)
 	}
-	if beadsPath == "" {
-		beadsPath = ".beads"
-	}
-
 	project := &models.Project{
 		ID:          id,
 		Name:        name,
 		GitRepo:     gitRepo,
 		Branch:      branch,
-		BeadsPath:   beadsPath,
 		Context:     context,
 		Status:      models.ProjectStatusOpen,
 		IsPerpetual: false,
@@ -147,8 +137,14 @@ func (m *Manager) UpdateProject(id string, updates map[string]interface{}) error
 	if branch, ok := updates["branch"].(string); ok {
 		project.Branch = branch
 	}
-	if beadsPath, ok := updates["beads_path"].(string); ok {
-		project.BeadsPath = beadsPath
+	if backend, ok := updates["task_backend"].(string); ok {
+		project.TaskBackend = backend
+	}
+	if prefix, ok := updates["task_prefix"].(string); ok {
+		project.TaskPrefix = prefix
+	}
+	if opts, ok := updates["task_backend_options"].(map[string]string); ok {
+		project.TaskBackendOptions = opts
 	}
 	if context, ok := updates["context"].(map[string]string); ok {
 		project.Context = context

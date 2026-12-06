@@ -160,7 +160,7 @@ func (s *Server) handleCloseProject(w http.ResponseWriter, r *http.Request, id s
 			req.AuthorID,
 			[]string{"yes", "no"},
 			"no",
-			models.BeadPriorityP1,
+			models.TaskPriorityP1,
 			id,
 		)
 		if err != nil {
@@ -308,7 +308,7 @@ func (s *Server) handleProjectBeadsReset(w http.ResponseWriter, r *http.Request,
 		return
 	}
 
-	count, err := s.app.ReloadProjectBeads(r.Context(), id)
+	count, err := s.app.ReloadProjectTasks(r.Context(), id)
 	if err != nil {
 		if strings.Contains(err.Error(), "project not found") || strings.Contains(err.Error(), "no beads path") {
 			s.respondError(w, http.StatusNotFound, err.Error())
@@ -348,7 +348,7 @@ func (s *Server) handleBootstrapProject(w http.ResponseWriter, r *http.Request) 
 		"./templates",
 		workspaceDir,
 		s.app.GetGitOpsManager(),
-		s.config.Beads.Backend,
+		s.app.TaskService(),
 	)
 
 	// Ensure workspace directory exists

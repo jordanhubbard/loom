@@ -41,8 +41,8 @@ LIST_BEADS status=closed type=engineering
 For each completed feature, QA creates a testing bead:
 
 ```
-CREATE_BEAD "QA: Test new payment API" -p 1 -t qa --parent bd-eng-1234
-CLAIM_BEAD bd-qa-5678
+CREATE_BEAD "QA: Test new payment API" -p 1 -t qa --parent web-1234
+CLAIM_BEAD web-5678
 ```
 
 ### 3. Develop Test Scenarios
@@ -75,7 +75,7 @@ Based on test results:
 
 **If tests pass:**
 ```
-COMPLETE_BEAD bd-qa-5678 "All payment API tests passing"
+COMPLETE_BEAD web-5678 "All payment API tests passing"
 MESSAGE_AGENT project-manager "QA sign-off complete for payment API"
 ```
 
@@ -92,7 +92,7 @@ After bugs are fixed, retest:
 
 ```
 RERUN_TESTS tests/qa/payment/
-COMPLETE_BEAD bd-qa-5678 "All tests pass after bug fix"
+COMPLETE_BEAD web-5678 "All tests pass after bug fix"
 APPROVE_RELEASE "QA sign-off complete"
 ```
 

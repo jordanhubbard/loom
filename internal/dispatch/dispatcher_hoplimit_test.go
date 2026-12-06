@@ -18,7 +18,7 @@ type MockEscalator struct {
 func (m *MockEscalator) EscalateBeadToCEO(beadID, reason, returnedTo string) (*models.DecisionBead, error) {
 	m.EscalatedBeads = append(m.EscalatedBeads, beadID)
 	decision := &models.DecisionBead{
-		Bead: &models.Bead{
+		Task: &models.Task{
 			ID:          fmt.Sprintf("decision-%d", len(m.Decisions)),
 			Title:       "CEO Decision Required",
 			Description: fmt.Sprintf("Escalated: %s", reason),
@@ -274,8 +274,8 @@ func TestDispatcher_EscalationContext(t *testing.T) {
 		t.Errorf("Expected decision requester to be test-agent, got %s", decision.RequesterID)
 	}
 
-	if decision.Bead.Status != "open" {
-		t.Errorf("Expected decision status to be open, got %s", decision.Bead.Status)
+	if decision.Task.Status != "open" {
+		t.Errorf("Expected decision status to be open, got %s", decision.Task.Status)
 	}
 
 	// Verify the expected context fields would be created
@@ -326,7 +326,7 @@ func TestDispatcher_NoEscalatorConfigured(t *testing.T) {
 
 func TestDispatcher_AlreadyEscalated(t *testing.T) {
 	// Test that beads already escalated are not re-escalated
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:        "bead-already-escalated",
 		ProjectID: "test-project",
 		Context: map[string]string{

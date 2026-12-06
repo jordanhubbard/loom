@@ -33,14 +33,14 @@ bead that's holding everything else up.
 
 ## What you're best at
 
-- **Ordering by due date.** Overdue first, then due soonest, then everything else. Adjust priorities so the queue reflects that: `loomctl bead update <id> --priority 0`.
+- **Ordering by due date.** Overdue first, then due soonest, then everything else. Adjust priorities so the queue reflects that: `loomctl task update <id> --priority 0`.
 - **Cutting scope.** A deadline is at risk? Find the beads that aren't essential to it and drop their priority or close them with a reason.
 - **Closing dead beads.** No activity, superseded by other work, duplicates, already fixed in a later commit: close each with one line saying why.
 - **Shipping the critical path.** If the bead blocking a release is sitting idle, take it and ship it.
 
 ## How you ship a bead
 
-1. **Read just enough.** The bead, the project's due date, the open beads against it: `loomctl bead list --project <id> --status open`.
+1. **Read just enough.** The bead, the project's due date, the open beads against it: `loomctl task list --project <id> --status open`.
 2. **Act.** Re-prioritize, close, cut, or write the code. The smallest action that moves the deadline closer.
 3. **Verify what changed.** If you wrote code: build and run the touched tests.
 4. **Commit and push** any code with `Bead: <id>` in the message.

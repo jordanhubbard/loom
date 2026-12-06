@@ -177,6 +177,11 @@ func (d *Database) migrateRequestLogs() error {
 	if err != nil {
 		return fmt.Errorf("migrateRequestLogs: %w", err)
 	}
+	// Projects name their central task tracker; the old beads_path column
+	// stays (NOT NULL in existing databases) and is written empty.
+	if _, err := d.db.Exec(`ALTER TABLE projects ADD COLUMN IF NOT EXISTS task_backend_json TEXT`); err != nil {
+		return fmt.Errorf("migrate projects.task_backend_json: %w", err)
+	}
 	return nil
 }
 
@@ -264,14 +269,23 @@ func (d *Database) UpsertProject(project *models.Project) error {
 		gitAuthMethod = "none"
 	}
 
+	taskBackendJSON, err := json.Marshal(projectTaskBackend{
+		Backend: project.TaskBackend,
+		Prefix:  project.TaskPrefix,
+		Options: project.TaskBackendOptions,
+	})
+	if err != nil {
+		return fmt.Errorf("encode task backend: %w", err)
+	}
+
 	query := `
-		INSERT INTO projects (id, name, git_repo, branch, beads_path, git_strategy, git_auth_method, is_perpetual, is_sticky, status, context_json, created_at, updated_at)
+		INSERT INTO projects (id, name, git_repo, branch, beads_path, git_strategy, git_auth_method, is_perpetual, is_sticky, status, context_json, created_at, updated_at, task_backend_json)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
 			name = excluded.name,
 			git_repo = excluded.git_repo,
 			branch = excluded.branch,
-			beads_path = excluded.beads_path,
+			task_backend_json = excluded.task_backend_json,
 			git_strategy = excluded.git_strategy,
 			git_auth_method = excluded.git_auth_method,
 			is_perpetual = excluded.is_perpetual,
@@ -281,12 +295,12 @@ func (d *Database) UpsertProject(project *models.Project) error {
 			updated_at = excluded.updated_at
 	`
 
-	_, err := d.db.Exec(rebind(query),
+	_, err = d.db.Exec(rebind(query),
 		project.ID,
 		project.Name,
 		project.GitRepo,
 		project.Branch,
-		project.BeadsPath,
+		"",
 		gitStrategy,
 		gitAuthMethod,
 		project.IsPerpetual,
@@ -295,6 +309,7 @@ func (d *Database) UpsertProject(project *models.Project) error {
 		contextJSON,
 		project.CreatedAt,
 		project.UpdatedAt,
+		taskBackendJSON,
 	)
 	if err != nil {
 		return fmt.Errorf("failed to upsert project: %w", err)
@@ -305,7 +320,7 @@ func (d *Database) UpsertProject(project *models.Project) error {
 
 func (d *Database) ListProjects() ([]*models.Project, error) {
 	query := `
-		SELECT id, name, git_repo, branch, beads_path, git_strategy, git_auth_method, is_perpetual, is_sticky, status, context_json, created_at, updated_at
+		SELECT id, name, git_repo, branch, git_strategy, git_auth_method, is_perpetual, is_sticky, status, context_json, created_at, updated_at, task_backend_json
 		FROM projects
 		ORDER BY created_at DESC
 	`
@@ -324,12 +339,12 @@ func (d *Database) ListProjects() ([]*models.Project, error) {
 		var gitAuthMethod sql.NullString
 		var contextJSON sql.NullString
 		var isSticky sql.NullBool
+		var taskBackendJSON sql.NullString
 		err := rows.Scan(
 			&p.ID,
 			&p.Name,
 			&p.GitRepo,
 			&p.Branch,
-			&p.BeadsPath,
 			&gitStrategy,
 			&gitAuthMethod,
 			&p.IsPerpetual,
@@ -338,9 +353,16 @@ func (d *Database) ListProjects() ([]*models.Project, error) {
 			&contextJSON,
 			&p.CreatedAt,
 			&p.UpdatedAt,
+			&taskBackendJSON,
 		)
 		if err != nil {
 			return nil, fmt.Errorf("failed to scan project: %w", err)
+		}
+		if taskBackendJSON.Valid && taskBackendJSON.String != "" {
+			var tb projectTaskBackend
+			if json.Unmarshal([]byte(taskBackendJSON.String), &tb) == nil {
+				p.TaskBackend, p.TaskPrefix, p.TaskBackendOptions = tb.Backend, tb.Prefix, tb.Options
+			}
 		}
 		if isSticky.Valid {
 			p.IsSticky = isSticky.Bool
@@ -882,4 +904,11 @@ func (d *Database) DeleteProvider(id string) error {
 	}
 
 	return nil
+}
+
+// projectTaskBackend is how a project's tracker settings are stored.
+type projectTaskBackend struct {
+	Backend string            `json:"backend,omitempty"`
+	Prefix  string            `json:"prefix,omitempty"`
+	Options map[string]string `json:"options,omitempty"`
 }

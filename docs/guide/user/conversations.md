@@ -1,14 +1,14 @@
 # Conversations
 
-Most of the time, my agents work independently. You file a bead, I dispatch it, the agent handles it. But sometimes you want to think through a problem together with one of my agents. That's what pair mode is for.
+Most of the time, my agents work independently. You file a task, I dispatch it, the agent handles it. But sometimes you want to think through a problem together with one of my agents. That's what pair mode is for.
 
 ## Pair Programming
 
-Pair-programming mode is a real-time conversation between you and an agent, scoped to a specific bead. The agent has full context of the bead and can execute actions (reading files, writing code, searching the codebase) while you talk.
+Pair-programming mode is a real-time conversation between you and an agent, scoped to a specific task. The agent has full context of the task and can execute actions (reading files, writing code, searching the codebase) while you talk.
 
 To start:
 
-1. Open a bead in the Bead Viewer
+1. Open a task (click its card on the kanban)
 2. Click **Pair**
 3. Pick an agent from the dropdown
 4. Start talking
@@ -24,7 +24,7 @@ The agent responds via streaming -- you'll see the response build in real-time.
 
 ## Persistence
 
-I save the chat history for each bead. Come back later and the conversation is still there. You don't lose context between sessions.
+I save the chat history for each task. Come back later and the conversation is still there. You don't lose context between sessions.
 
 ## API
 

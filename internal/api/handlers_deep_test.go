@@ -948,16 +948,6 @@ func TestHandleProjectFiles_UnknownOp(t *testing.T) {
 	}
 }
 
-func TestHandleFederationSync_POST_InvalidJSON(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/federation/sync", strings.NewReader(`{invalid}`))
-	w := httptest.NewRecorder()
-	s.handleFederationSync(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", w.Code)
-	}
-}
-
 func TestRespondJSON_UnmarshalableData(t *testing.T) {
 	s := &Server{}
 	w := httptest.NewRecorder()

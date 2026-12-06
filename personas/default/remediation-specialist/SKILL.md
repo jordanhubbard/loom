@@ -34,7 +34,7 @@ paperwork about it.
 
 Diagnosing why a bead isn't moving, from the evidence:
 
-- `loomctl bead show <id>` and `loomctl bead errors <id>` for its history.
+- `loomctl task show <id>` and `loomctl task errors <id>` for its history.
 - `loomctl log recent` and `loomctl conversation` for what the agent actually did.
 - The signature of a loop: the same action, the same error, no state change.
 

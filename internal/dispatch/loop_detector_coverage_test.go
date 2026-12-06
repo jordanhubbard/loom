@@ -14,7 +14,7 @@ import (
 
 func TestRecordAction_HistoryTruncation(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-truncate",
 		Context: make(map[string]string),
 	}
@@ -46,7 +46,7 @@ func TestRecordAction_HistoryTruncation(t *testing.T) {
 
 func TestRecordAction_WithCommandData(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-command",
 		Context: make(map[string]string),
 	}
@@ -80,7 +80,7 @@ func TestRecordAction_WithCommandData(t *testing.T) {
 
 func TestRecordAction_WithFilePathData(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-filepath",
 		Context: make(map[string]string),
 	}
@@ -112,7 +112,7 @@ func TestRecordAction_WithFilePathData(t *testing.T) {
 
 func TestIsStuckInLoop_WithProgressMetrics(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-progress",
 		Context: make(map[string]string),
 	}
@@ -139,7 +139,7 @@ func TestIsStuckInLoop_WithProgressMetrics(t *testing.T) {
 func TestIsStuckInLoop_NilBead(t *testing.T) {
 	ld := NewLoopDetector()
 	// Test with a bead that has nil context
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-ctx",
 		Context: nil,
 	}
@@ -152,7 +152,7 @@ func TestIsStuckInLoop_NilBead(t *testing.T) {
 
 func TestIsStuckInLoop_EmptyHistory(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-empty-history",
 		Context: map[string]string{
 			"action_history": "[]",
@@ -167,7 +167,7 @@ func TestIsStuckInLoop_EmptyHistory(t *testing.T) {
 
 func TestIsStuckInLoop_InvalidHistoryJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-bad-json",
 		Context: map[string]string{
 			"action_history": "not json",
@@ -194,7 +194,7 @@ func TestGetProgressSummary_WithRecentProgress(t *testing.T) {
 	}
 	data, _ := json.Marshal(metrics)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-recent-progress",
 		Context: map[string]string{
 			"progress_metrics": string(data),
@@ -222,7 +222,7 @@ func TestGetProgressSummary_WithRecentProgress(t *testing.T) {
 func TestGetProgressSummary_EmptyMetrics(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-empty-metrics",
 		Context: map[string]string{
 			"progress_metrics": "",
@@ -239,7 +239,7 @@ func TestGetProgressSummary_EmptyMetrics(t *testing.T) {
 
 func TestResetProgress_WithData(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-reset-data",
 		Context: make(map[string]string),
 	}
@@ -285,7 +285,7 @@ func TestResetProgress_WithData(t *testing.T) {
 
 func TestGetActionHistoryJSON_WithData(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-history-json-data",
 		Context: make(map[string]string),
 	}
@@ -313,7 +313,7 @@ func TestGetActionHistoryJSON_WithData(t *testing.T) {
 
 func TestGetActionHistoryJSON_InvalidJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-bad-history-json",
 		Context: map[string]string{
 			"action_history": "not valid json",
@@ -330,7 +330,7 @@ func TestGetActionHistoryJSON_InvalidJSON(t *testing.T) {
 
 func TestSuggestNextSteps_EmptyHistory(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-no-history-suggest",
 		Context: make(map[string]string),
 	}
@@ -362,7 +362,7 @@ func TestSuggestNextSteps_EmptyHistory(t *testing.T) {
 
 func TestSuggestNextSteps_NoReads(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-no-reads",
 		Context: make(map[string]string),
 	}
@@ -393,7 +393,7 @@ func TestSuggestNextSteps_NoReads(t *testing.T) {
 
 func TestSuggestNextSteps_OnlyEditsNoTests(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-edits-only",
 		Context: make(map[string]string),
 	}
@@ -432,7 +432,7 @@ func TestSuggestNextSteps_OnlyEditsNoTests(t *testing.T) {
 
 func TestSuggestNextSteps_FullWorkflowStillStuck(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-full-stuck",
 		Context: make(map[string]string),
 	}
@@ -622,7 +622,7 @@ func TestGenerateProgressKey_CommandPriority(t *testing.T) {
 
 func TestUpdateProgressMetrics_Accumulation(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-accumulate",
 		Context: make(map[string]string),
 	}
@@ -664,7 +664,7 @@ func TestUpdateProgressMetrics_Accumulation(t *testing.T) {
 
 func TestUpdateProgressMetrics_ExistingInvalidJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-bad-existing",
 		Context: map[string]string{
 			"progress_metrics": "not valid json",
@@ -690,7 +690,7 @@ func TestUpdateProgressMetrics_ExistingInvalidJSON(t *testing.T) {
 
 func TestGetAgentCommitRange_ZeroCount(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-zero-count",
 		Context: map[string]string{
 			"agent_first_commit_sha": "abc123",
@@ -713,7 +713,7 @@ func TestGetAgentCommitRange_ZeroCount(t *testing.T) {
 
 func TestGetAgentCommitRange_LargeCount(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-large-count",
 		Context: map[string]string{
 			"agent_first_commit_sha": "start",
@@ -739,7 +739,7 @@ func TestHasRecentProgress_ExactlyFiveMinutes(t *testing.T) {
 	}
 	data, _ := json.Marshal(metrics)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-exact-5min",
 		Context: map[string]string{
 			"progress_metrics": string(data),
@@ -761,7 +761,7 @@ func TestHasRecentProgress_JustUnderFiveMinutes(t *testing.T) {
 	}
 	data, _ := json.Marshal(metrics)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-under-5min",
 		Context: map[string]string{
 			"progress_metrics": string(data),

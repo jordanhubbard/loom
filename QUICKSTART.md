@@ -77,9 +77,11 @@ curl -X POST http://localhost:8080/api/v1/projects \
         "name": "My App",
         "git_repo": "git@github.com:youruser/yourrepo.git",
         "branch": "main",
-        "beads_path": ".beads"
+        "github_repo": "youruser/yourrepo"
     }'
 ```
+
+I keep no task store of my own. A project's tasks are the GitHub issues of its `github_repo`, so set `GITHUB_TOKEN` in `.env` to a token with issues read/write on that repository before you start me. To use a different tracker, see [Task Backends](docs/guide/developer/task-backends.md).
 
 ### Add the Deploy Key
 
@@ -102,19 +104,18 @@ Open http://localhost:8080 and click **CEO Dashboard**. This is your command cen
 
 The CEO Dashboard shows:
 - Agent status and system health
-- Open beads across all projects
+- Open tasks across all projects
 - The **Ask Loom** prompt for directing agents
 
-### File Your First Beads
+### File Your First Tasks
 
-Use the **Ask Loom** prompt to give instructions, or create beads directly:
+Use the **Ask Loom** prompt to give instructions, or create tasks directly:
 
 ```bash
-# Install the beads CLI (optional but recommended)
-# See: https://github.com/steveyegge/beads
+loomctl task create --project <project-id> --title "Set up CI/CD pipeline" --due 48h --tags infra,ci
 
-# Or create beads via the API:
-curl -X POST http://localhost:8080/api/v1/beads \
+# Or through the API:
+curl -X POST http://localhost:8080/api/v1/tasks \
     -H 'Content-Type: application/json' \
     -d '{
         "title": "Set up CI/CD pipeline",
@@ -136,9 +137,9 @@ curl -X POST http://localhost:8080/api/v1/beads \
 
 ## 5. Watch Agents Work
 
-Once you have a healthy provider and open beads, Loom's agents automatically:
+Once you have a healthy provider and open tasks, Loom's agents automatically:
 
-1. **Claim** beads matching their expertise
+1. **Claim** tasks matching their expertise
 2. **Read** your codebase to understand context
 3. **Execute** actions (read files, search code, write changes, run tests)
 4. **Iterate** through a multi-turn action loop (up to 15 turns per dispatch)
@@ -155,7 +156,7 @@ make logs
 ```
 
 The agents work autonomously. Each agent has a persona (Engineering Manager,
-Code Reviewer, DevOps Engineer, etc.) that determines what beads it picks up
+Code Reviewer, DevOps Engineer, etc.) that determines what tasks it picks up
 and how it approaches the work.
 
 ## What's Next

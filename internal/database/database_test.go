@@ -308,7 +308,6 @@ func makeTestProject(id, name string) *models.Project {
 		Name:        name,
 		GitRepo:     "https://github.com/test/" + name,
 		Branch:      "main",
-		BeadsPath:   ".beads",
 		GitStrategy: models.GitStrategyDirect,
 		Status:      models.ProjectStatusOpen,
 		Context:     map[string]string{"env": "test"},
@@ -483,6 +482,9 @@ func TestListProjects_FieldIntegrity(t *testing.T) {
 	p.IsPerpetual = true
 	p.IsSticky = true
 	p.Status = models.ProjectStatusReopened
+	p.TaskBackend = "memory"
+	p.TaskPrefix = "ft"
+	p.TaskBackendOptions = map[string]string{"repo": "test/FieldTest"}
 	if err := db.UpsertProject(p); err != nil {
 		t.Fatalf("UpsertProject failed: %v", err)
 	}
@@ -508,8 +510,14 @@ func TestListProjects_FieldIntegrity(t *testing.T) {
 	if got.Branch != "main" {
 		t.Errorf("Branch = %q, want %q", got.Branch, "main")
 	}
-	if got.BeadsPath != ".beads" {
-		t.Errorf("BeadsPath = %q, want %q", got.BeadsPath, ".beads")
+	if got.TaskBackend != "memory" {
+		t.Errorf("TaskBackend = %q, want %q", got.TaskBackend, "memory")
+	}
+	if got.TaskPrefix != "ft" {
+		t.Errorf("TaskPrefix = %q, want %q", got.TaskPrefix, "ft")
+	}
+	if got.TaskBackendOptions["repo"] != "test/FieldTest" {
+		t.Errorf("TaskBackendOptions = %v, want repo=test/FieldTest", got.TaskBackendOptions)
 	}
 	if got.GitStrategy != models.GitStrategyBranch {
 		t.Errorf("GitStrategy = %q, want %q", got.GitStrategy, models.GitStrategyBranch)

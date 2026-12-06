@@ -17,7 +17,7 @@ func TestDispatcher_getOrCreateConversationSession(t *testing.T) {
 	}
 
 	// Test bead without conversation session
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:        "bead-test-123",
 		ProjectID: "proj-test-456",
 		Context:   make(map[string]string),
@@ -90,7 +90,7 @@ func TestDispatcher_getOrCreateConversationSession(t *testing.T) {
 
 	t.Run("Create new session when expired", func(t *testing.T) {
 		// Create an expired session
-		expiredBead := &models.Bead{
+		expiredBead := &models.Task{
 			ID:        "bead-expired-789",
 			ProjectID: "proj-test-456",
 			Context:   make(map[string]string),
@@ -143,7 +143,7 @@ func TestDispatcher_getOrCreateConversationSession(t *testing.T) {
 
 	t.Run("Handle missing session gracefully", func(t *testing.T) {
 		// Create bead with non-existent session ID
-		missingBead := &models.Bead{
+		missingBead := &models.Task{
 			ID:        "bead-missing-999",
 			ProjectID: "proj-test-456",
 			Context: map[string]string{
@@ -172,7 +172,7 @@ func TestDispatcher_getOrCreateConversationSession(t *testing.T) {
 			db: nil,
 		}
 
-		bead := &models.Bead{
+		bead := &models.Task{
 			ID:        "bead-no-db",
 			ProjectID: "proj-test",
 		}
@@ -197,7 +197,7 @@ func TestDispatcher_ConversationSessionWithMetadata(t *testing.T) {
 	}
 
 	// Create bead with agent/provider context
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:        "bead-with-metadata",
 		ProjectID: "proj-test",
 		Context: map[string]string{
@@ -235,7 +235,7 @@ func TestDispatcher_ConversationSessionIntegration(t *testing.T) {
 	_ = ctx // For future use
 
 	// Simulate first dispatch
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:        "bead-integration-test",
 		ProjectID: "proj-test",
 		Context:   make(map[string]string),

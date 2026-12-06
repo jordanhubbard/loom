@@ -136,7 +136,7 @@ POST /api/v1/repl
 # Returns a response from the CEO persona
 ```
 
-### Work Submission (Non-Bead Prompts) ✅
+### Work Submission (Prompts Without a Task) ✅
 ```bash
 # Submit ad-hoc work to an agent
 POST /api/v1/work
@@ -176,24 +176,30 @@ POST /api/v1/projects/git/commit
 POST /api/v1/projects/git/push
 ```
 
-### Beads (Work Items) ✅
+### Tasks (Work Items) ✅
+
+Tasks live in the project's tracker (GitHub Issues by default); these calls go through my task service to it. `/api/v1/beads` is an alias for every path here.
+
 ```bash
-# List beads
-GET /api/v1/beads?project_id=loom-self&status=open
+# List tasks
+GET /api/v1/tasks?project_id=loom-self&status=open
 
-# Create bead
-POST /api/v1/beads
+# Create a task (files an issue on GitHub-backed projects)
+POST /api/v1/tasks
 
-# Update bead
-PATCH /api/v1/beads/{id}
+# Update a task
+PATCH /api/v1/tasks/{id}
 
-# Claim bead (assign to agent)
-POST /api/v1/beads/{id}/claim
+# Claim a task (assign to an agent, mark in_progress)
+POST /api/v1/tasks/{id}/claim
+
+# Drop my cached tasks for a project and re-read the tracker
+POST /api/v1/projects/{id}/beads/reset
 ```
 
 ### Decisions ✅
 ```bash
-# List decision beads
+# List decisions
 GET /api/v1/decisions
 
 # Make a decision
@@ -231,8 +237,8 @@ GET /api/v1/analytics/export
 The web UI is a **single-page application** that uses **100% API calls** for all functionality:
 
 ### UI Sections (All API-Backed)
-1. **Project Viewer** - `/api/v1/projects`, `/api/v1/beads`, `/api/v1/agents`
-2. **Kanban Board** - `/api/v1/beads` with filtering
+1. **Project Viewer** - `/api/v1/projects`, `/api/v1/tasks`, `/api/v1/agents`
+2. **Kanban Board** - `/api/v1/beads` (the alias; same handler as `/api/v1/tasks`) with filtering
 3. **Providers** - `/api/v1/providers` (registration, health checks)
 4. **Agents** - `/api/v1/agents` (spawning, monitoring)
 5. **Personas** - `/api/v1/personas` (viewing, live editing)
@@ -334,7 +340,7 @@ curl -X POST http://localhost:8080/api/v1/agents \
 ### 5. Submit Direct Work
 
 ```bash
-# Submit work directly without creating a bead
+# Submit work directly without creating a task
 curl -X POST http://localhost:8080/api/v1/work \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \

@@ -5,7 +5,7 @@ Complete reference for all entities (data structures) in the Loom system.
 ## Table of Contents
 
 1. [Agent](#agent)
-2. [Bead](#bead)
+2. [Task](#task)
 3. [Provider](#provider)
 4. [Project](#project)
 5. [Decision](#decision)
@@ -34,7 +34,7 @@ An autonomous AI entity with a specific role and behavioral instructions.
 | `status` | string | Current status: `idle`, `working`, `paused`, `complete` |
 | `description` | string | What this agent does |
 | `capabilities` | string | JSON array of capabilities |
-| `current_bead_id` | UUID | Currently assigned bead (if working) |
+| `current_bead` | string | ID of the task the agent is working on |
 | `messages` | string | Message log (JSON) |
 | `created_at` | timestamp | Creation time |
 | `updated_at` | timestamp | Last update time |
@@ -46,7 +46,7 @@ An autonomous AI entity with a specific role and behavioral instructions.
 │idle │ ─── provider_down ──→ ┌────────┐
 └──┬──┘                        │paused  │
    │                           └──┬─────┘
-   │ assign_bead                  │ provider_up
+   │ assign_task                  │ provider_up
    │                              │
    ▼                              ▼
 ┌─────────┐                    ┌─────┐
@@ -68,8 +68,8 @@ The agent ID is generated as `agent-{unix_timestamp}-{display_name}`.
 1. **Creation**: Agent created when assigned to a project
 2. **Initial State**: `paused` (waiting for provider)
 3. **Provider Activation**: Transitions to `idle` when provider becomes healthy
-4. **Work Assignment**: Receives bead, transitions to `working`
-5. **Completion**: Bead processed, transitions to `idle`
+4. **Work Assignment**: Claims a task, transitions to `working`
+5. **Completion**: Task done, transitions to `idle`
 6. **Pause**: On provider health issue
 
 ### Example
@@ -91,86 +91,87 @@ The agent ID is generated as `agent-{unix_timestamp}-{display_name}`.
 
 ---
 
-## Bead
+## Task
 
-A discrete unit of work (task, story, decision request) in the system.
+A unit of work. Historically called a bead; `/api/v1/beads` and `loomctl bead` still work as aliases.
+
+A task is virtual: `models.Task` (`pkg/models/models.go`) carries what I need to schedule work, and the project's task backend decides where it lives. I keep no task table of my own. The default backend is GitHub Issues; see [Task backends](../developer/task-backends.md).
 
 ### Model Definition
 
-**Database Table**: `beads`  
-**File Storage**: `.beads/beads/*.yaml`
+**Go type**: `models.Task`
+**Storage**: the project's central tracker (`tasks.backend`, or the project's `task_backend`)
 
 **Fields**:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Unique identifier (required) |
-| `type` | string | Work type: `feature`, `bugfix`, `test`, `decision`, `analysis`, `review` |
+| `id` | string | `<prefix>-<n>`, e.g. `loom-123`. The backend assigns it. |
+| `type` | string | `task`, `bug`, `feature`, `decision`, `epic`, ... (default `task`) |
 | `title` | string | Short description |
 | `description` | string | Detailed work description |
-| `project_id` | UUID | Associated project |
-| `assigned_to` | UUID | Agent assignment (null = unassigned) |
-| `status` | string | `open`, `in_progress`, `blocked`, `done` |
-| `priority` | int | 1-5 (5 = highest) |
-| `parent_id` | string | Parent bead ID (for sub-tasks) |
-| `blocked_by` | []string | IDs of blocking beads |
-| `blocks` | []string | IDs of beads this blocks |
-| `children_ids` | []string | Sub-task IDs |
-| `created_at` | timestamp | Creation time |
-| `updated_at` | timestamp | Last update time |
-| `completed_at` | timestamp | Completion time |
+| `status` | string | `open`, `in_progress`, `blocked`, `closed` |
+| `priority` | int | 0–3 (P0 = most urgent). GitHub stores it as a `P0`–`P3` label; none means P2. |
+| `project_id` | string | Owning project |
+| `assigned_to` | string | Owning agent ID (empty = unassigned) |
+| `due_date` | timestamp | Deadline. Overdue work goes first. |
+| `tags` | []string | Skill tags; I route by them |
+| `parent` | string | Parent task ID |
+| `children` | []string | Child task IDs |
+| `blocked_by` | []string | Tasks that must close first |
+| `blocks` | []string | Tasks waiting on this one |
+| `related_to` | []string | Related task IDs |
+| `context` | map[string]string | My bookkeeping: dispatch counts, loop state, `change_url`, ... |
+| `milestone_id` | string | Associated milestone |
+| `estimated_time` | int | Estimated minutes |
+| `created_at`, `updated_at`, `closed_at` | timestamp | Set by the backend |
 
 ### Status Transitions
 
 ```
-┌──────┐
-│open  │ ─── assign ──→ ┌─────────────┐
-└──────┘                │in_progress  │
-   ▲                    └──┬──────────┘
-   │                       │ complete
-   │ unblock               │
-   │                       ▼
-┌──────────┐            ┌─────┐
-│blocked   │            │done │
-└──────────┘            └─────┘
+┌──────┐  claim   ┌─────────────┐  close   ┌───────┐
+│open  │ ───────→ │in_progress  │ ───────→ │closed │
+└──────┘          └──┬──────────┘          └───────┘
+   ▲                 │ blocker added /
+   │ last blocker    │ stuck in a loop
+   │ removed         ▼
+   │              ┌──────────┐
+   └───────────── │blocked   │
+                  └──────────┘
 ```
 
 ### Dependencies
 
-**Blocking Logic**:
-- A bead can't transition to `in_progress` if any `blocked_by` beads are not `done`
-- When a bead completes, dependent beads become available
-- Circular dependencies are detected at load time
+Implemented in `tasks.Service` (`internal/tasks/service.go`), not in the backend:
 
-**Hierarchy**:
-- Parent/child relationships for sub-tasks
-- Parent completion doesn't require all children done
-- Children inherit some priority from parent
+- A task is ready when it is `open` or `in_progress` and every `blocked_by` task is closed. A blocker I can't find counts as closed.
+- Adding a `blocks` edge to an in-progress task marks it `blocked`. Removing its last blocker reopens it.
+- `parent` / `children` and `related_to` are bookkeeping; they don't gate dispatch.
+- Dependencies stay within one tracker.
 
-### Example YAML
+### Example
 
-```yaml
-id: bd-001-feature-auth
-type: feature
-title: Implement OAuth Integration
-description: |
-  Add OAuth 2.0 support for GitHub and Google login.
-  Must support token refresh and logout.
-project_id: proj-app
-assigned_to: agent-engineering-001
-status: in_progress
-priority: 4
-blocked_by:
-  - bd-001-deps-oauth-lib
-blocks:
-  - bd-002-feature-user-settings
-parent_id: null
-children_ids:
-  - bd-001-sub-github-oauth
-  - bd-001-sub-google-oauth
-created_at: "2026-01-20T08:00:00Z"
-updated_at: "2026-01-20T09:30:00Z"
+```json
+{
+  "id": "app-42",
+  "type": "feature",
+  "title": "Implement OAuth integration",
+  "description": "Add OAuth 2.0 for GitHub and Google login, with token refresh and logout.",
+  "project_id": "app",
+  "assigned_to": "agent-engineering-001",
+  "status": "in_progress",
+  "priority": 1,
+  "tags": ["backend", "auth"],
+  "due_date": "2026-12-20T23:59:59Z",
+  "blocked_by": ["app-41"],
+  "blocks": ["app-43"],
+  "context": {"dispatch_count": "3"},
+  "created_at": "2026-12-01T08:00:00Z",
+  "updated_at": "2026-12-02T09:30:00Z"
+}
 ```
+
+On GitHub this is issue #42: open, labels `loom:in-progress`, `P1`, `backend`, `auth`, and the remaining fields in a hidden `<!-- loom:meta {...} -->` line at the end of the body.
 
 ### Type Conventions
 
@@ -258,7 +259,7 @@ An LLM service endpoint. In practice, this is TokenHub -- I delegate all model r
 
 ## Project
 
-A container for beads, agents, and related work.
+A repository, its agents, and the tracker that holds its tasks.
 
 ### Model Definition
 
@@ -274,7 +275,11 @@ A container for beads, agents, and related work.
 | `description` | string | Project purpose |
 | `git_repo` | string | Git repository URL |
 | `branch` | string | Git branch to track |
-| `beads_path` | string | Path to beads (relative to repo) |
+| `github_repo` | string | `owner/repo`; the GitHub backend's issue tracker |
+| `task_backend` | string | Overrides `tasks.backend` for this project |
+| `task_backend_options` | map | Overrides `tasks.backends.<name>` options |
+| `task_prefix` | string | Task ID prefix (default: project ID) |
+| `due_date` | timestamp | Project deadline |
 | `is_sticky` | bool | Auto-register on startup |
 | `is_perpetual` | bool | Never closes, continuous operation |
 | `status` | string | `active`, `archived`, `suspended` |
@@ -284,10 +289,10 @@ A container for beads, agents, and related work.
 ### Lifecycle
 
 1. **Creation**: Defined in config.yaml or created via UI
-2. **Initialization**: Beads loaded from git
+2. **Initialization**: Repository cloned, task backend attached, open tasks read from the tracker
 3. **Operation**: Agents assigned, work dispatched
-4. **Completion**: When all beads done (unless perpetual)
-5. **Archive**: Marked complete, beads no longer processed
+4. **Completion**: When every task is closed (unless perpetual)
+5. **Archive**: Marked complete, tasks no longer dispatched
 
 ### Example
 
@@ -296,8 +301,9 @@ id: loom
 name: Loom
 description: Agent orchestration and workflow engine
 git_repo: https://github.com/jordanhubbard/loom
+github_repo: jordanhubbard/loom
 branch: main
-beads_path: .beads
+task_prefix: loom
 is_sticky: true
 is_perpetual: true
 created_at: "2026-01-20T07:00:00Z"
@@ -372,8 +378,7 @@ Instructions, guidelines, and behavioral rules for agent roles.
 
 ### Model Definition
 
-**File Storage**: `personas/*/name.md`  
-**Categories**: `personas/default/` (standard roles), `personas/loom/` (system roles)
+**Location**: `personas/default/<role>/SKILL.md`
 
 **Structure**:
 
@@ -445,7 +450,7 @@ A multi-step process definition used by the workflow engine.
 └────┬────┘
      │
      ├─── 1 to Many ──→ ┌──────┐
-     │                  │Bead  │
+     │                  │Task  │
      │                  └──────┘
      │
      └─── 1 to Many ──→ ┌───────┐
@@ -456,7 +461,7 @@ A multi-step process definition used by the workflow engine.
                             │
                             ▼
                         ┌──────┐
-                        │Bead  │
+                        │Task  │
                         └──────┘
 
 ┌──────────┐
@@ -527,7 +532,7 @@ Activities are created from these EventBus events:
 Activities with the same `aggregation_key` within a 5-minute window are grouped:
 - Aggregation key format: `{event_type}.{date-hour}.{project_id}.{actor_id}`
 - `aggregation_count` tracks number of similar events
-- Example: 5 bead creations → 1 activity with `aggregation_count: 5`
+- Example: 5 task creations → 1 activity with `aggregation_count: 5`
 
 ### Visibility
 
@@ -595,8 +600,8 @@ type Notification struct {
 ### Notification Rules
 
 Users receive notifications for:
-1. **Direct Assignment**: Bead or decision assigned to them
-2. **Critical Priority**: P0 beads created
+1. **Direct Assignment**: Task or decision assigned to them
+2. **Critical Priority**: P0 tasks created
 3. **Decision Required**: Decision requires their input
 4. **System Alerts**: Provider failures, workflow errors
 
@@ -633,22 +638,19 @@ Users can configure:
 
 All entities are persisted to:
 
-1. **SQLite Database** (`loom.db`)
-   - Primary storage for agents, beads, providers, projects, decisions
-   - Transactional consistency
-   - Auto-backup capability
+1. **PostgreSQL**
+   - Agents, providers, projects, decisions, workflows, activity
 
-2. **YAML Files** (Beads)
-   - `.beads/beads/*.yaml` in each project repo
-   - Source of truth for work definitions
-   - Versioned in git
+2. **The project's task tracker** (GitHub Issues by default)
+   - The only store for tasks, shared by every Loom instance
+   - I cache open tasks in memory for `tasks.cache_ttl` (default 30s); the cache is disposable
 
 ## Entity Lifecycle Summary
 
 | Entity | Created | Modified | Deleted | Persisted |
 |--------|---------|----------|---------|-----------|
 | Agent | On project assignment | Status changes | On project delete | Database |
-| Bead | On project load | Status/assignment changes | Manual | Database + YAML |
+| Task | Agents, API, `loomctl task create` | Status/assignment changes | Closed, not deleted | Task tracker |
 | Provider | UI/API/config | Health status | UI/API | Database |
 | Project | config.yaml/UI | Config changes | UI | Database |
 | Decision | Agent escalation | Response | Auto-cleanup | Database |

@@ -51,7 +51,7 @@ func (ld *LoopDetector) SetRepeatThreshold(threshold int) {
 }
 
 // RecordAction adds an action to the bead's dispatch history
-func (ld *LoopDetector) RecordAction(bead *models.Bead, action ActionRecord) error {
+func (ld *LoopDetector) RecordAction(bead *models.Task, action ActionRecord) error {
 	if bead.Context == nil {
 		bead.Context = make(map[string]string)
 	}
@@ -88,7 +88,7 @@ func (ld *LoopDetector) RecordAction(bead *models.Bead, action ActionRecord) err
 }
 
 // IsStuckInLoop checks if the bead is stuck in a non-productive loop
-func (ld *LoopDetector) IsStuckInLoop(bead *models.Bead) (bool, string) {
+func (ld *LoopDetector) IsStuckInLoop(bead *models.Task) (bool, string) {
 	// CRITICAL: Check for repeated infrastructure errors FIRST
 	// These are hard failures that will never succeed
 	if stuck, reason := ld.checkRepeatedErrors(bead); stuck {
@@ -119,7 +119,7 @@ func (ld *LoopDetector) IsStuckInLoop(bead *models.Bead) (bool, string) {
 
 // checkRepeatedErrors detects repeated infrastructure errors
 // This catches authentication failures, provider errors, and other hard failures
-func (ld *LoopDetector) checkRepeatedErrors(bead *models.Bead) (bool, string) {
+func (ld *LoopDetector) checkRepeatedErrors(bead *models.Task) (bool, string) {
 	if bead.Context == nil {
 		return false, ""
 	}
@@ -237,7 +237,7 @@ type ErrorRecord struct {
 }
 
 // getErrorHistory retrieves error history from bead context
-func (ld *LoopDetector) getErrorHistory(bead *models.Bead) []ErrorRecord {
+func (ld *LoopDetector) getErrorHistory(bead *models.Task) []ErrorRecord {
 	if bead.Context == nil {
 		return []ErrorRecord{}
 	}
@@ -257,7 +257,7 @@ func (ld *LoopDetector) getErrorHistory(bead *models.Bead) []ErrorRecord {
 }
 
 // saveErrorHistory saves error history to bead context
-func (ld *LoopDetector) saveErrorHistory(bead *models.Bead, history []ErrorRecord) {
+func (ld *LoopDetector) saveErrorHistory(bead *models.Task, history []ErrorRecord) {
 	if bead.Context == nil {
 		bead.Context = make(map[string]string)
 	}
@@ -286,7 +286,7 @@ func findSubstring(s, substr string) bool {
 }
 
 // getActionHistory retrieves the action history from bead context
-func (ld *LoopDetector) getActionHistory(bead *models.Bead) ([]ActionRecord, error) {
+func (ld *LoopDetector) getActionHistory(bead *models.Task) ([]ActionRecord, error) {
 	if bead.Context == nil {
 		return []ActionRecord{}, nil
 	}
@@ -373,7 +373,7 @@ func (ld *LoopDetector) findRepeatedPattern(history []ActionRecord) (string, int
 }
 
 // hasRecentProgress checks if there has been any progress recently
-func (ld *LoopDetector) hasRecentProgress(bead *models.Bead) bool {
+func (ld *LoopDetector) hasRecentProgress(bead *models.Task) bool {
 	if bead.Context == nil {
 		return false
 	}
@@ -400,7 +400,7 @@ func (ld *LoopDetector) hasRecentProgress(bead *models.Bead) bool {
 }
 
 // updateProgressMetrics updates progress tracking based on action
-func (ld *LoopDetector) updateProgressMetrics(bead *models.Bead, action ActionRecord) {
+func (ld *LoopDetector) updateProgressMetrics(bead *models.Task, action ActionRecord) {
 	if bead.Context == nil {
 		bead.Context = make(map[string]string)
 	}
@@ -445,7 +445,7 @@ func (ld *LoopDetector) updateProgressMetrics(bead *models.Bead, action ActionRe
 }
 
 // GetProgressSummary returns a human-readable progress summary
-func (ld *LoopDetector) GetProgressSummary(bead *models.Bead) string {
+func (ld *LoopDetector) GetProgressSummary(bead *models.Task) string {
 	if bead.Context == nil {
 		return "No progress data"
 	}
@@ -471,7 +471,7 @@ func (ld *LoopDetector) GetProgressSummary(bead *models.Bead) string {
 }
 
 // ResetProgress clears progress tracking for a bead
-func (ld *LoopDetector) ResetProgress(bead *models.Bead) {
+func (ld *LoopDetector) ResetProgress(bead *models.Task) {
 	if bead.Context != nil {
 		delete(bead.Context, "action_history")
 		delete(bead.Context, "progress_metrics")
@@ -481,7 +481,7 @@ func (ld *LoopDetector) ResetProgress(bead *models.Bead) {
 // GetAgentCommitRange returns the first and last commit SHAs for the current
 // agent's dispatch cycle by reading the dispatch_count and commit metadata
 // from bead context.
-func (ld *LoopDetector) GetAgentCommitRange(bead *models.Bead) (firstSHA, lastSHA string, count int) {
+func (ld *LoopDetector) GetAgentCommitRange(bead *models.Task) (firstSHA, lastSHA string, count int) {
 	if bead == nil || bead.Context == nil {
 		return "", "", 0
 	}
@@ -498,7 +498,7 @@ func (ld *LoopDetector) GetAgentCommitRange(bead *models.Bead) (firstSHA, lastSH
 }
 
 // GetActionHistoryJSON returns the action history as JSON string
-func (ld *LoopDetector) GetActionHistoryJSON(bead *models.Bead) string {
+func (ld *LoopDetector) GetActionHistoryJSON(bead *models.Task) string {
 	history, err := ld.getActionHistory(bead)
 	if err != nil || len(history) == 0 {
 		return "[]"
@@ -513,7 +513,7 @@ func (ld *LoopDetector) GetActionHistoryJSON(bead *models.Bead) string {
 }
 
 // SuggestNextSteps analyzes the situation and suggests actions for the CEO/human
-func (ld *LoopDetector) SuggestNextSteps(bead *models.Bead, loopReason string) []string {
+func (ld *LoopDetector) SuggestNextSteps(bead *models.Task, loopReason string) []string {
 	suggestions := []string{}
 
 	history, err := ld.getActionHistory(bead)

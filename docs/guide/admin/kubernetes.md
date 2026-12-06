@@ -74,6 +74,18 @@ kubectl create secret generic loom-postgresql-secret \
   --from-literal=password=your-db-password
 ```
 
+Known gap: `deploy/k8s/base/loom.yaml` doesn't pass `GITHUB_TOKEN` to the Loom container yet, and my default task backend (GitHub Issues) won't attach a project without it. Until the manifest does, add it yourself:
+
+```bash
+kubectl create secret generic loom-github \
+  --namespace loom \
+  --from-literal=token=ghp_your_token
+
+# then in the loom container's env:
+#   - name: GITHUB_TOKEN
+#     valueFrom: { secretKeyRef: { name: loom-github, key: token } }
+```
+
 ## Scaling
 
 ```bash

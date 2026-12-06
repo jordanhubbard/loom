@@ -27,14 +27,11 @@ Software development follows the same ancient pattern. A project manager plans t
 Just as a master weaver operates a loom to coordinate multiple threads into unified fabric, Loom orchestrates multiple AI agents—each with specialized expertise—to weave complete software from a simple Product Requirements Document (PRD). You provide the thread of an idea. Loom weaves it into reality.
 
 Give Loom a PRD, and watch as:
-- A **Project Manager** expands your requirements with best practices
-- An **Engineering Manager** builds the core architecture
-- **QA Engineers** write comprehensive tests
-- **DevOps Engineers** configure infrastructure
-- **Designers** craft the user interface
-- A **Code Reviewer** ensures quality throughout
+- One agent takes the kickoff task: it writes the PRD, ships the first working slice, and files a task for each remaining MVP feature
+- Each of those tasks goes to the agent whose skills fit it: backend, frontend, infrastructure, docs
+- Whoever picks up a task builds it, tests it, and lands it
 
-All working autonomously, in parallel, coordinated by Loom's workflow engine. From PRD to working MVP in hours, not weeks.
+All working autonomously, in parallel, ordered by deadline. From PRD to working MVP in hours, not weeks.
 
 This is the craft of software, elevated by the ancient wisdom of the loom.
 
@@ -42,13 +39,13 @@ This is the craft of software, elevated by the ancient wisdom of the loom.
 
 ## Quick Start
 
-New to Loom? See **[QUICKSTART.md](QUICKSTART.md)** to get running in 10 minutes: start the server, connect to TokenHub, add your first project, and file beads from the CEO dashboard.
+New to Loom? See **[QUICKSTART.md](QUICKSTART.md)** to get running in 10 minutes: start the server, connect to TokenHub, add your first project, and file tasks from the CEO dashboard.
 
 ### UI Ports
 
 Once Loom is running, access the various interfaces:
 
-- **Loom Main UI**: http://localhost:8080 — Main dashboard, beads, agents, projects
+- **Loom Main UI**: http://localhost:8080 — Main dashboard, tasks, agents, projects
 - **TokenHub**: http://localhost:8090 — LLM proxy dashboard, token flow monitoring, provider management
 - **Grafana Dashboards**: http://localhost:3000 — Metrics visualization and monitoring (admin/admin)
 - **Prometheus**: http://localhost:9090 — Metrics queries and alerts
@@ -63,15 +60,13 @@ Loom is a lightweight AI coding agent orchestration system that manages workflow
 
 **Core Capabilities:**
 
-- **🚀 Project Bootstrap**: Create complete projects from a PRD
-  - Autonomous PRD expansion with best practices
-  - Automatic epic and story breakdown
-  - Agent work assignment and orchestration
-  - Each bead owned end to end by the agent that picks it up
+- **🚀 Project Bootstrap**: Create complete projects from a short description or PRD
+  - One kickoff task with one owner: PRD, first working slice, then the remaining MVP tasks
+  - Each task owned end to end by the agent that picks it up
 
 - **🤖 Multi-Agent Orchestration**: Specialized AI agents working in harmony
   - Work routed by skill and ordered by deadline, not by org chart
-  - Whoever picks up a bead owns it to done: no review or QA hand-offs
+  - Whoever picks up a task owns it to done: no review or QA hand-offs
   - Good enough ships; integration with other agents' work is the test
 
 - **🔄 Workflow Engine**: Temporal-based reliable execution
@@ -79,15 +74,16 @@ Loom is a lightweight AI coding agent orchestration system that manages workflow
   - Complex multi-step processes
   - Single-owner default workflows; humans only for real-world limits
 
-- **📊 Git-Backed Issue Tracking**: Beads system for persistent work tracking
-  - Issues survive context compaction
-  - Dependency tracking (blockers, blocked-by)
-  - Cross-session context recovery
+- **📊 Tasks in Your Tracker**: I keep no task store of my own
+  - A task is a record in a central tracker that every Loom instance shares; GitHub Issues is the default
+  - Task `loom-123` is issue #123; status and priority are labels, and a PR that says `Closes #123` closes it
+  - Dependency tracking (blockers, blocked-by) and deadlines carried on the task
+  - Other trackers plug in as backends: [Task Backends](docs/guide/developer/task-backends.md)
 
 - **🎯 Intelligent Routing**: Smart work assignment
-  - Skill-based bead matching (persona specialties vs bead tags)
+  - Skill-based task matching (persona specialties vs task tags)
   - Deadline-first ordering: in-flight, overdue, soonest due, then priority
-  - Unfinished beads return to the same owner
+  - Unfinished tasks return to the same owner
   - LLM routing delegated to [TokenHub](https://github.com/jordanhubbard/tokenhub)
 
 ## Documentation
@@ -98,9 +94,9 @@ Full documentation is available at **[jordanhubbard.github.io/loom](https://jord
 
 | Guide | Audience | Content |
 |---|---|---|
-| [User Guide](docs/guide/user/index.md) | End users | Dashboard, projects, beads, agents, workflows, decisions |
+| [User Guide](docs/guide/user/index.md) | End users | Dashboard, projects, tasks, agents, workflows, decisions |
 | [Admin Guide](docs/guide/admin/index.md) | Operators | Configuration, TokenHub integration, deployment, security, observability |
-| [Developer Guide](docs/guide/developer/index.md) | Contributors | Architecture, API, microservices, agent actions, plugins |
+| [Developer Guide](docs/guide/developer/index.md) | Contributors | Architecture, API, task backends, microservices, agent actions, plugins |
 | [Reference](docs/guide/reference/api-endpoints.md) | All | API endpoints, entities, config options |
 
 Build documentation locally:
@@ -113,7 +109,7 @@ make docs-serve   # http://localhost:8000
 
 - 🤖 **Agent Orchestration**: Spawn and manage AI agents with different personas
 - 🔄 **Workflow Management**: Temporal-based workflow orchestration for reliable task execution
-- 📊 **Work Graph**: Track dependencies and relationships between work items (beads)
+- 📊 **Work Graph**: Track dependencies and relationships between tasks
 - 🔐 **Decision Framework**: Escalation for real-world limits (money, accounts, tokens) only
 - 🔏 **API Auth & RBAC**: JWT bearer tokens, API keys, and role-based permissions
 - 📡 **Real-time Events**: Server-Sent Events (SSE) for live status updates
@@ -122,8 +118,8 @@ make docs-serve   # http://localhost:8000
 - 🔒 **Secure**: Encrypted secret storage and secure credential management
 - 📈 **Analytics & Cost Tracking**: Real-time usage monitoring, cost tracking, and spending alerts
 - 🔍 **Usage Pattern Analysis**: Multi-dimensional pattern clustering, anomaly detection, and cost optimization recommendations
-- 🔁 **Multi-Turn Action Loop**: Agents iterate with LLM feedback — read, write, search, and close beads autonomously
-- 💬 **Pair-Programming Mode**: Interactive real-time chat with agents scoped to specific beads
+- 🔁 **Multi-Turn Action Loop**: Agents iterate with LLM feedback — read, write, search, and close tasks autonomously
+- 💬 **Pair-Programming Mode**: Interactive real-time chat with agents scoped to specific tasks
 - ⚡ **TokenHub Integration**: Single LLM provider — all model routing, failover, and provider management delegated to [TokenHub](https://github.com/jordanhubbard/tokenhub)
 - 📊 **OpenTelemetry Observability**: Full-stack observability with distributed tracing, metrics, and visualization
   - Jaeger for distributed tracing with span-level detail
@@ -135,16 +131,20 @@ make docs-serve   # http://localhost:8000
 
 Default personas are available under `./personas/`:
 
-- `personas/loom` — Loom-specific system persona(s)
 - `personas/default/ceo` — Player-coach: cuts scope, makes calls, ships
-- `personas/default/project-manager` — Plans work, files beads, drives delivery
+- `personas/default/project-manager` — Plans work, files tasks, drives delivery
 - `personas/default/product-manager` — Identifies feature gaps and writes PRDs for epics
-- `personas/default/engineering-manager` — Generalist who finishes stuck and bounced beads
+- `personas/default/engineering-manager` — Generalist who finishes stuck and bounced tasks
 - `personas/default/code-reviewer` — Correctness and security fixes; reviews its own work, not as a gate
 - `personas/default/qa-engineer` — Tests, flaky tests, regressions; fixes what it finds
 - `personas/default/devops-engineer` — Deployment/ops and infrastructure guidance
 - `personas/default/documentation-manager` — Keeps docs accurate per doc policy
 - `personas/default/decision-maker` — Resolves routine decisions (non-CEO)
 - `personas/default/web-designer` — UX/UI guidance
-- `person
-... (truncated)
+- `personas/default/web-designer-engineer` — Ships web UI tasks end to end
+- `personas/default/cto` — Architecture-heavy tasks: cross-package refactors, interfaces, data models
+- `personas/default/cfo` — Cost and efficiency: token spend, model-tier routing, retry storms
+- `personas/default/remediation-specialist` — Fixes the root cause of stuck work
+- `personas/default/public-relations-manager` — Release notes, announcements, issue responses
+- `personas/default/housekeeping-bot` — Small cleanups: lint, dead code, dependency bumps
+

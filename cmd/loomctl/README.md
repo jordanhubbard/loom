@@ -22,26 +22,35 @@ Or use the `--server` flag with each command.
 
 ## Commands
 
-### Beads
+### Tasks
+
+A task lives in its project's tracker (GitHub Issues by default); its ID is `<prefix>-<number>`. `loomctl task ...` still works as an alias for `loomctl task ...`.
 
 ```bash
-# List all beads
-loomctl bead list
+# List open tasks
+loomctl task list
 
-# List beads with filters
-loomctl bead list --project=loom-self
-loomctl bead list --status=open
-loomctl bead list --assigned-to=agent-123
+# Filter
+loomctl task list --project=loom-self
+loomctl task list --status=open
+loomctl task list --assigned-to=agent-123
 
-# Show bead details
-loomctl bead show loom-001
+# Show one task
+loomctl task show loom-1
 
-# Create a new bead
-loomctl bead create --title="Fix bug" --project=loom-self
-loomctl bead create --title="Add feature" --description="Detailed description" --priority=0 --project=loom-self
+# Create a task
+loomctl task create --title="Fix bug" --project=loom-self
+loomctl task create --title="Ship login page" --project=web --priority=0 --due=48h --tags=frontend,auth
 
-# Claim a bead
-loomctl bead claim loom-001 --agent=agent-123
+# Claim, update, unblock, redispatch
+loomctl task claim loom-1 --agent=agent-123
+loomctl task update loom-1 --status=closed
+loomctl task unblock loom-1 --reason="dependency landed"
+loomctl task poke loom-1 --reason="agent stalled"
+
+# Move tasks from a legacy .beads/ directory into the tracker
+loomctl task import-beads --project=loom            # dry run
+loomctl task import-beads --project=loom --execute
 ```
 
 ### Workflows
@@ -54,7 +63,7 @@ loomctl workflow list
 loomctl workflow show wf-ui-default
 
 # Start a workflow
-loomctl workflow start --workflow=wf-ui-default --bead=loom-001 --project=loom-self
+loomctl workflow start --workflow=wf-ui-default --bead=loom-1 --project=loom-self
 ```
 
 ### Agents
@@ -75,6 +84,10 @@ loomctl project list
 
 # Show project details
 loomctl project show loom-self
+
+# Drop my cached tasks for a project and re-read them from the tracker
+# (reset-beads is the old name and still works)
+loomctl project reload-tasks loom-self
 ```
 
 ## Output Formats
@@ -82,14 +95,14 @@ loomctl project show loom-self
 Use `--output` or `-o` to change output format:
 
 ```bash
-# Table output (default)
-loomctl bead list
+# JSON output (default)
+loomctl task list
 
-# JSON output
-loomctl bead list --output json
+# Table output
+loomctl task list --output table
 
-# Show single bead as JSON
-loomctl bead show loom-001 -o json
+# Show one task as JSON
+loomctl task show loom-1 -o json
 ```
 
 ## Examples
@@ -97,14 +110,14 @@ loomctl bead show loom-001 -o json
 ### Daily Workflow
 
 ```bash
-# Check open beads
-loomctl bead list --status=open
+# Check open tasks
+loomctl task list --status=open
 
-# Show specific bead
-loomctl bead show loom-005
+# Show one task
+loomctl task show loom-5
 
-# Create a new bug fix bead
-loomctl bead create \
+# File a bug fix
+loomctl task create \
   --title="Fix authentication timeout" \
   --description="Users experiencing timeout on login" \
   --priority=0 \
@@ -121,11 +134,11 @@ loomctl project show loom-self
 
 ```bash
 # Use remote server
-loomctl --server=https://loom.example.com bead list
+loomctl --server=https://loom.example.com task list
 
 # Or set environment variable
 export LOOM_SERVER=https://loom.example.com
-loomctl bead list
+loomctl task list
 ```
 
 ## Priority Levels

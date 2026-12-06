@@ -78,8 +78,6 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-      args:
-        GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     image: loom:latest
     container_name: loom
     restart: unless-stopped
@@ -96,7 +94,7 @@ services:
       - "3307:3307"
     environment:
       - LOOM_PASSWORD=${LOOM_PASSWORD:-}            # optional: web UI password; blank = no password
-      - GITHUB_TOKEN=${GITHUB_TOKEN:-}              # optional: enables GitHub repo access and CI monitor
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}              # needed by the default task tracker (GitHub Issues), repo access and CI monitor
       - GITLAB_TOKEN=${GITLAB_TOKEN:-}              # optional: enables GitLab repo access
       - TZ=UTC
       - NATS_URL=nats://nats:4222
@@ -314,8 +312,6 @@ services:
       context: .
       dockerfile: Dockerfile
       target: builder
-      args:
-        GITHUB_TOKEN: ${GITHUB_TOKEN:-}
     container_name: loom-test
     networks:
       - loom-network

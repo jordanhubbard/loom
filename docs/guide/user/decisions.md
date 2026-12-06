@@ -2,7 +2,7 @@
 
 Sometimes I need a human. Not because I can't decide -- I handle routine decisions on my own all day -- but because some choices carry enough weight that you should be the one making them.
 
-When one of my agents hits something ambiguous, risky, or politically sensitive, it creates a **decision bead** and I put it in front of you.
+When one of my agents hits something ambiguous, risky, or politically sensitive, it creates a **decision task** and I put it in front of you.
 
 ## Reviewing Decisions
 

@@ -59,12 +59,15 @@ Triggers automated code review workflow.
 **Event Type:** `pull_request`
 
 **Actions Handled:**
-- `opened` - PR created → Create review bead, assign to code-reviewer
-- `reopened` - PR reopened → Create review bead
+
+I file a review task only for PRs from outside contributors. PRs from my own agents (`bead/` and `agent/` branches) were verified by the agent that owns the task, so I skip them.
+
+- `opened` - PR created → Create review task, assign to code-reviewer
+- `reopened` - PR reopened → Create review task
 - `synchronize` - New commits pushed → Trigger re-review
-- `ready_for_review` - Draft converted to ready → Create review bead
-- `review_requested` - Review explicitly requested → Create review bead
-- `closed` - PR closed/merged → Update review bead status
+- `ready_for_review` - Draft converted to ready → Create review task
+- `review_requested` - Review explicitly requested → Create review task
+- `closed` - PR closed/merged → Update review task status
 
 **Payload Example:**
 ```json
@@ -94,7 +97,7 @@ Triggers automated code review workflow.
 ```
 
 **Loom Response:**
-- Creates `pr-review` type bead
+- Creates a `pr-review` task in the project's tracker
 - Publishes `external.github_pr` event to event bus
 - Triggers code review workflow
 - Assigns to code-reviewer agent
@@ -205,7 +208,7 @@ Verify HMAC-SHA256 Signature
 Parse Event Type (X-GitHub-Event header)
     ↓
 Process Event
-    ├─→ Create Review Bead (PR events)
+    ├─→ Create Review Task (outside contributors only)
     ├─→ Store External Event (all events)
     └─→ Publish to Event Bus
          ↓
@@ -313,7 +316,7 @@ Loom logs all webhook events:
 
 ```
 [INFO] Received GitHub webhook: type=pull_request action=opened repo=owner/repo
-[INFO] Created review bead: bead-abc123 for PR #123
+[INFO] Created review task: myrepo-124 for PR #123
 ```
 
 ### Metrics
@@ -365,19 +368,18 @@ curl http://localhost:8080/api/v1/events?type=external.github_pr
    - Don't modify request body before verification
    - Use raw body bytes for HMAC computation
 
-### Review Beads Not Created
+### Review Tasks Not Created
 
 1. **Check event action**
-   - Only specific actions trigger bead creation
+   - Only specific actions create a task
    - See "Actions Handled" for each event type
 
 2. **Check project mapping**
-   - Repository must map to valid project
-   - See `getOrCreateProjectForRepo()` logic
+   - I use the repository name as the project ID (`getOrCreateProjectForRepo()`), so a project with that ID must exist
+   - That project needs a working task backend: for GitHub, `github_repo` set and `$GITHUB_TOKEN` with issues read/write
 
-3. **Check beads manager**
-   - Verify beads manager is initialized
-   - Check database connectivity
+3. **Check the task backend**
+   - `docker logs loom | grep 'no task tracker'` shows projects whose backend failed to attach, with the reason
 
 ## Advanced Configuration
 

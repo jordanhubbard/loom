@@ -24,6 +24,7 @@ import (
 	"github.com/jordanhubbard/loom/internal/hotreload"
 	"github.com/jordanhubbard/loom/internal/keymanager"
 	"github.com/jordanhubbard/loom/internal/loom"
+	_ "github.com/jordanhubbard/loom/internal/tasks/github" // default task backend
 	"github.com/jordanhubbard/loom/internal/telemetry"
 	"github.com/jordanhubbard/loom/pkg/config"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"

@@ -6,9 +6,9 @@ I keep track of everything. Not because I'm nosy, but because you can't improve 
 
 The Analytics tab shows you:
 
-- **Change velocity** -- How many beads are getting closed per day, per week, per sprint. Is work flowing or stalling?
+- **Change velocity** -- How many tasks are getting closed per day, per week, per sprint. Is work flowing or stalling?
 - **Cost tracking** -- How many tokens I'm burning, what that costs per provider, and whether the trend is up or down
-- **Agent performance** -- Iterations per bead, success rates, how long things take. Which agents are efficient? Which ones struggle?
+- **Agent performance** -- Iterations per task, success rates, how long things take. Which agents are efficient? Which ones struggle?
 - **Workflow metrics** -- Throughput, latency, completion rates. Are my workflows well-designed or do they have bottlenecks?
 
 ## API
@@ -28,7 +28,7 @@ curl http://localhost:8080/api/v1/providers/stats
 
 For the deep analysis, I ship with pre-configured Grafana dashboards at `http://localhost:3000` (default: admin/admin):
 
-- **Loom Overview** -- System health, bead throughput, agent utilization
+- **Loom Overview** -- System health, task throughput, agent utilization
 - **Provider Metrics** -- Token usage, latency, error rates per provider
 - **Agent Performance** -- Iteration counts, execution times, success rates
 
@@ -40,13 +40,13 @@ Everything I report is backed by OpenTelemetry. Here's what I export:
 
 | Metric | Type | What It Tells You |
 |---|---|---|
-| `loom.beads.total` | UpDownCounter | Total beads in the system |
-| `loom.beads.completed` | Counter | Beads I've finished |
-| `loom.beads.active` | UpDownCounter | Beads currently being worked |
+| `loom.beads.total` | UpDownCounter | Total tasks in the system |
+| `loom.beads.completed` | Counter | Tasks I've finished |
+| `loom.beads.active` | UpDownCounter | Tasks currently being worked |
 | `loom.agent.iterations` | Counter | How many action loop turns I've run |
 | `loom.workflows.started` | Counter | Workflows kicked off |
 | `loom.workflows.completed` | Counter | Workflows finished |
 | `loom.dispatch.latency` | Histogram | How long dispatch takes (ms) |
-| `loom.agent.execution_time` | Histogram | How long agents spend on beads (ms) |
+| `loom.agent.execution_time` | Histogram | How long agents spend on tasks (ms) |
 
 If you're building your own dashboards, these are the metrics to query.

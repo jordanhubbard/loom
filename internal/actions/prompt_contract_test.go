@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jordanhubbard/loom/internal/agentdocs"
 )
 
 // The action catalog in ActionPrompt is the contract between the LLM and the
@@ -167,13 +169,25 @@ func TestPromptsDoNotHardcodeIterationBudget(t *testing.T) {
 	// The iteration budget is set by whoever runs the loop (TaskExecutor: 100,
 	// WorkerManager: config, default 15). A number in a shared prompt is wrong
 	// for at least one caller. Callers that know the budget append it.
-	re := regexp.MustCompile(`(?i)you have ~?\d+ iterations`)
 	for name, prompt := range map[string]string{
 		"ActionPrompt":     ActionPrompt,
 		"SimpleJSONPrompt": SimpleJSONPrompt,
 	} {
-		if m := re.FindString(prompt); m != "" {
+		if m := agentdocs.HardcodedIterationBudget(prompt); m != "" {
 			t.Errorf("%s hardcodes an iteration budget (%q)", name, m)
+		}
+	}
+}
+
+// Ownership, not ceremony: the action prompts never tell an agent to file
+// review tasks, wait for approval or hand its work off.
+func TestPromptsAddNoCeremony(t *testing.T) {
+	for name, prompt := range map[string]string{
+		"ActionPrompt":     ActionPrompt,
+		"SimpleJSONPrompt": SimpleJSONPrompt,
+	} {
+		for _, v := range agentdocs.CeremonyViolations(prompt) {
+			t.Errorf("%s adds ceremony: %q", name, v)
 		}
 	}
 }

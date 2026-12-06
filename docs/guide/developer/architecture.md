@@ -1,6 +1,6 @@
 # Loom Architecture Guide
 
-**Last Updated**: February 2026
+**Last Updated**: December 2026
 
 This document describes the architecture of Loom, the Agent Orchestration System for managing distributed AI workflows.
 
@@ -8,7 +8,7 @@ This document describes the architecture of Loom, the Agent Orchestration System
 
 Loom is a comprehensive agent orchestration platform that:
 - Coordinates multiple AI agents with different roles (personas)
-- Manages work items (beads) through a distributed workflow engine
+- Schedules work items (tasks) that live in a central tracker, GitHub Issues by default
 - Integrates with external LLM providers for agent execution
 - Persists all state to a PostgreSQL database
 - Provides a real-time web UI for monitoring and control
@@ -37,32 +37,39 @@ Loom is a comprehensive agent orchestration platform that:
 - **Agent**: An autonomous actor with a defined role and persona
 - **Persona**: Instructions, guidelines, and behavioral rules for an agent
 - **Status**: `idle`, `working`, `paused`, `complete`
-- **Role**: Persona title (CEO, CTO, QA Engineer, ...). A skill lens for routing, not a gate: any agent can take any bead
+- **Role**: Persona title (CEO, CTO, QA Engineer, ...). A skill lens for routing, not a gate: any agent can take any task
 
-### 2. Bead System
+### 2. Task System
 
-**Purpose**: Work item management with dependency tracking
+**Purpose**: Virtual tasks in a central tracker, with my scheduling semantics on top
 
 **Key Files**:
-- `internal/beads/manager.go`
-- `pkg/models/bead.go`
+- `internal/tasks/backend.go`: the `Backend` interface (Create/Get/List/Update), optional `ChangeLinker` and `CloseReferencer`
+- `internal/tasks/registry.go`: `tasks.Register(name, factory)`
+- `internal/tasks/service.go`: `tasks.Service`, the only thing the rest of me talks to about tasks
+- `internal/tasks/github/`: the default backend (GitHub Issues)
+- `pkg/models/models.go`: `models.Task`
 
 **Concepts**:
-- **Bead**: A unit of work (like a GitHub issue)
+- **Task**: A unit of work (formerly "bead"). It carries status, priority, owner (`assigned_to`), deadline (`due_date`), tags, dependencies and a context map. Where it lives is the backend's business.
+- **Backend**: A central tracker every Loom instance shares. Local stores (files in a repo, per-machine databases) are not backends. `memory` exists for tests only.
+- **Service**: Routes each project to its backend, caches open tasks (`tasks.cache_ttl`, default 30s) and implements claim, ready and dependency semantics.
 - **Priority**: P0 (critical) through P3 (low)
-- **Status**: `open`, `in_progress`, `closed`, `blocked`
-- **Dependencies**: Beads can block/be-blocked-by other beads
+- **Status**: `open`, `in_progress`, `blocked`, `closed`
+- **Dependencies**: Tasks can block and be blocked by other tasks in the same tracker
+
+See [Task backends](task-backends.md).
 
 ### 3. Task Executor
 
-**Purpose**: Claim beads and execute agent work loops
+**Purpose**: Claim tasks and execute agent work loops
 
 **Key Files**:
 - `internal/taskexecutor/executor.go`
 
 **Concepts**:
 - Direct executor, no external workflow engine
-- One goroutine per project, claims open beads and runs the agent loop
+- One goroutine per project, claims open tasks and runs the agent loop
 - Tracks error history for loop detection and auto-blocking
 
 ### 4. Ralph Loop (Maintenance)
@@ -76,8 +83,8 @@ Loom is a comprehensive agent orchestration platform that:
 
 **Phases**:
 1. Reset stuck/zombie agents
-2. Auto-block beads stuck in error loops
-3. Auto-recover provider-blocked beads
+2. Auto-block tasks stuck in error loops
+3. Auto-recover provider-blocked tasks
 
 ### 5. EventBus
 
@@ -105,7 +112,7 @@ Loom is a comprehensive agent orchestration platform that:
 
 ### 7. Dispatcher
 
-**Purpose**: Match ready beads to available agents
+**Purpose**: Match ready tasks to available agents
 
 **Key Files**:
 - `internal/dispatch/dispatcher.go`
@@ -134,7 +141,7 @@ Agent Worker (internal/agent/)
     ↓
 Action Loop → LLM (TokenHub)
     ↓
-Git commit / Bead close
+Git commit or PR / task close in the tracker
 ```
 
 ## Deployment
@@ -144,6 +151,7 @@ flowchart LR
     UI[Web UI] --> API[Control Plane API]
     API --> TE[Task Executor]
     API --> PG[(PostgreSQL)]
+    API --> TR[(Task tracker<br/>GitHub Issues)]
     TE --> A1[Agent Worker 1]
     TE --> A2[Agent Worker 2]
     A1 --> TH[TokenHub]
@@ -159,7 +167,7 @@ The Docker Compose stack includes:
 
 ## State Persistence
 
-All state is persisted to PostgreSQL:
-1. **Agents, Beads, Projects, Providers** — Core application tables
+Tasks live in each project's tracker. Everything else is persisted to PostgreSQL:
+1. **Agents, Projects, Providers** — Core application tables
 2. **Logs** — Structured log entries
 3. **Config KV** — Runtime configuration overrides

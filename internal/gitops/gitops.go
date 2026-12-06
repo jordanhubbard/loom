@@ -639,22 +639,6 @@ func (m *Manager) GetProjectWorkDir(projectID string) string {
 	return filepath.Join(m.baseWorkDir, projectID, "main")
 }
 
-// LoadBeadsFromProject loads beads from a project's cloned repository
-func (m *Manager) LoadBeadsFromProject(project *models.Project) ([]models.Bead, error) {
-	workDir := m.GetProjectWorkDir(project.ID)
-	beadsDir := filepath.Join(workDir, project.BeadsPath, "beads")
-
-	// Check if beads directory exists
-	if _, err := os.Stat(beadsDir); os.IsNotExist(err) {
-		return nil, nil // No beads directory, return empty
-	}
-
-	// This would integrate with the existing bead loading logic
-	// For now, return placeholder - actual implementation would use
-	// the existing LoadBeadsFromFilesystem function
-	return nil, nil
-}
-
 // configureAuth configures git authentication for a command
 func (m *Manager) configureAuth(cmd *exec.Cmd, project *models.Project) error {
 	switch project.GitAuthMethod {

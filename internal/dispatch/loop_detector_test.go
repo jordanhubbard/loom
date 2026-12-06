@@ -49,7 +49,7 @@ func TestSetRepeatThreshold(t *testing.T) {
 
 func TestRecordAction(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-test-123",
 		Context: make(map[string]string),
 	}
@@ -90,7 +90,7 @@ func TestRecordAction(t *testing.T) {
 
 func TestRecordMultipleActions(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-test-multiple",
 		Context: make(map[string]string),
 	}
@@ -119,7 +119,7 @@ func TestRecordMultipleActions(t *testing.T) {
 
 func TestIsStuckInLoop_NoHistory(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-no-history",
 		Context: make(map[string]string),
 	}
@@ -132,7 +132,7 @@ func TestIsStuckInLoop_NoHistory(t *testing.T) {
 
 func TestIsStuckInLoop_InsufficientHistory(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-insufficient",
 		Context: make(map[string]string),
 	}
@@ -159,7 +159,7 @@ func TestIsStuckInLoop_InsufficientHistory(t *testing.T) {
 
 func TestIsStuckInLoop_RepeatedActionWithoutProgress(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-stuck",
 		Context: make(map[string]string),
 	}
@@ -202,7 +202,7 @@ func TestIsStuckInLoop_RepeatedActionWithoutProgress(t *testing.T) {
 
 func TestIsStuckInLoop_RepeatedActionWithProgress(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-productive",
 		Context: make(map[string]string),
 	}
@@ -229,7 +229,7 @@ func TestIsStuckInLoop_RepeatedActionWithProgress(t *testing.T) {
 
 func TestIsStuckInLoop_VariedActions(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-varied",
 		Context: make(map[string]string),
 	}
@@ -256,7 +256,7 @@ func TestIsStuckInLoop_VariedActions(t *testing.T) {
 
 func TestProgressMetricsUpdate(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-metrics",
 		Context: make(map[string]string),
 	}
@@ -298,7 +298,7 @@ func TestProgressMetricsUpdate(t *testing.T) {
 
 func TestGetProgressSummary(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-summary",
 		Context: make(map[string]string),
 	}
@@ -336,7 +336,7 @@ func TestGetProgressSummary(t *testing.T) {
 
 func TestResetProgress(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-reset",
 		Context: make(map[string]string),
 	}
@@ -446,7 +446,7 @@ func TestGenerateProgressKey(t *testing.T) {
 
 func TestHistoryLimit(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-history-limit",
 		Context: make(map[string]string),
 	}
@@ -478,7 +478,7 @@ func TestConcurrentActionRecording(t *testing.T) {
 	}
 
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-concurrent",
 		Context: make(map[string]string),
 	}
@@ -521,7 +521,7 @@ func TestConcurrentActionRecording(t *testing.T) {
 
 func TestGetActionHistoryJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-history-json",
 		Context: make(map[string]string),
 	}
@@ -560,7 +560,7 @@ func TestGetActionHistoryJSON(t *testing.T) {
 
 func TestSuggestNextSteps_NoHistory(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-no-history-suggestions",
 		Context: make(map[string]string),
 	}
@@ -576,7 +576,7 @@ func TestSuggestNextSteps_NoHistory(t *testing.T) {
 
 func TestSuggestNextSteps_OnlyReads(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-only-reads",
 		Context: make(map[string]string),
 	}
@@ -616,7 +616,7 @@ func TestSuggestNextSteps_OnlyReads(t *testing.T) {
 
 func TestSuggestNextSteps_SingleFile(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-single-file",
 		Context: make(map[string]string),
 	}
@@ -652,7 +652,7 @@ func TestSuggestNextSteps_SingleFile(t *testing.T) {
 
 func TestSuggestNextSteps_EditsNoTests(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-edits-no-tests",
 		Context: make(map[string]string),
 	}
@@ -688,7 +688,7 @@ func TestSuggestNextSteps_EditsNoTests(t *testing.T) {
 
 func TestSuggestNextSteps_ManyActionsStillStuck(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "bead-many-actions",
 		Context: make(map[string]string),
 	}

@@ -19,12 +19,12 @@ func TestAutoBugRouter_GetTagsLower(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected map[string]bool
 	}{
 		{
 			name: "mixed case tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{"Frontend", "AUTO-FILED", "Bug"},
 			},
 			expected: map[string]bool{
@@ -35,14 +35,14 @@ func TestAutoBugRouter_GetTagsLower(t *testing.T) {
 		},
 		{
 			name: "empty tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: []string{},
 			},
 			expected: map[string]bool{},
 		},
 		{
 			name: "nil tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Tags: nil,
 			},
 			expected: map[string]bool{},
@@ -69,61 +69,61 @@ func TestAutoBugRouter_HasPersonaHint(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected bool
 	}{
 		{
 			name: "has web-designer hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[web-designer] Fix CSS",
 			},
 			expected: true,
 		},
 		{
 			name: "has backend-engineer hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[backend-engineer] Fix API",
 			},
 			expected: true,
 		},
 		{
 			name: "has devops-engineer hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[devops-engineer] Fix deploy",
 			},
 			expected: true,
 		},
 		{
 			name: "has qa-engineer hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[qa-engineer] Test this",
 			},
 			expected: true,
 		},
 		{
 			name: "has ceo hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[ceo] Review strategy",
 			},
 			expected: true,
 		},
 		{
 			name: "has cfo hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[cfo] Budget review",
 			},
 			expected: true,
 		},
 		{
 			name: "no persona hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[auto-filed] Some bug",
 			},
 			expected: false,
 		},
 		{
 			name: "case sensitive - uppercase not matched",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[WEB-DESIGNER] Fix CSS",
 			},
 			expected: true, // title is lowercased before comparison
@@ -668,7 +668,7 @@ func TestAutoBugRouter_RoutingPriority(t *testing.T) {
 	router := NewAutoBugRouter()
 
 	// Build errors should take priority over backend errors
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] build failed with panic",
 		Description: "go build panicked during docker build",
 		Tags:        []string{"auto-filed"},
@@ -688,7 +688,7 @@ func TestAutoBugRouter_StylingFallback(t *testing.T) {
 	router := NewAutoBugRouter()
 
 	// CSS error that is auto-filed
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       "[auto-filed] CSS rendering issue",
 		Description: "The grid layout is not responsive",
 		Tags:        []string{"auto-filed", "css"},
@@ -716,26 +716,26 @@ func TestAutoBugRouter_IsAutoFiledBug_CaseInsensitive(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected bool
 	}{
 		{
 			name: "lowercase auto-filed in title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[auto-filed] bug",
 			},
 			expected: true,
 		},
 		{
 			name: "mixed case auto-filed in title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[Auto-Filed] bug",
 			},
 			expected: true,
 		},
 		{
 			name: "uppercase auto-filed in tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "bug",
 				Tags:  []string{"Auto-Filed"},
 			},

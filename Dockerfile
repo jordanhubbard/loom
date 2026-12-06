@@ -1,11 +1,9 @@
 # Build stage
 FROM golang:1.25-bookworm AS builder
 
-ARG GITHUB_TOKEN
-
-# Install build dependencies (libicu-dev for beads, gcc for bd CLI with Dolt support)
+# Build dependencies. Everything Loom ships is pure Go (CGO off).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git ca-certificates tzdata gcc g++ libicu-dev openssh-client wget \
+    git ca-certificates tzdata openssh-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Set working directory
@@ -17,24 +15,6 @@ COPY go.sum ./
 
 # Download dependencies
 RUN go mod download
-
-# Install bd CLI for bead operations (build from source with CGO for Dolt support)
-# Building from main branch to get latest Dolt support with CGO enabled
-RUN git clone --depth 1 https://github.com/steveyegge/beads.git /tmp/beads && \
-    cd /tmp/beads && \
-    CGO_ENABLED=1 go build -tags dolt -o /go/bin/bd ./cmd/bd && \
-    chmod +x /go/bin/bd && \
-    rm -rf /tmp/beads
-
-# Install Dolt binary for version-controlled beads backend
-RUN if [ -n "$GITHUB_TOKEN" ]; then \
-        AUTH_HEADER="Authorization: token ${GITHUB_TOKEN}"; \
-    fi; \
-    DOLT_VERSION=$(wget -qO- ${AUTH_HEADER:+--header="$AUTH_HEADER"} https://api.github.com/repos/dolthub/dolt/releases/latest | grep tag_name | cut -d '"' -f 4) && \
-    wget -q "https://github.com/dolthub/dolt/releases/download/${DOLT_VERSION}/dolt-linux-amd64.tar.gz" && \
-    tar -xzf dolt-linux-amd64.tar.gz && \
-    mv dolt-linux-amd64/bin/dolt /go/bin/dolt && \
-    rm -rf dolt-linux-amd64 dolt-linux-amd64.tar.gz
 
 # Copy source code
 COPY . .
@@ -57,12 +37,14 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     -o connectors-service \
     ./cmd/connectors-service
 
-# Runtime stage — Debian bookworm matches the builder stage (same libicu72 ABI)
+# Runtime stage
 FROM debian:bookworm-slim
 
-# Install runtime dependencies including git, openssh, wget, Docker CLI, and C++ libs for bd with CGO
+# Runtime dependencies: git and ssh for project clones, Docker CLI for
+# per-project containers. Tasks live in a central tracker (GitHub Issues by
+# default), so there is no local task database to run.
 RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    ca-certificates tzdata git openssh-client wget libstdc++6 libicu72 docker.io docker-compose \
+    ca-certificates tzdata git openssh-client wget docker.io docker-compose \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user and docker group for Docker socket access
@@ -81,12 +63,6 @@ COPY --from=builder /build/loom /app/loom
 COPY --from=builder /build/loom-project-agent /app/loom-project-agent
 COPY --from=builder /build/connectors-service /app/connectors-service
 
-# Copy bd CLI (v0.50.3 pre-built binary)
-COPY --from=builder /go/bin/bd /usr/local/bin/bd
-
-# Copy dolt binary for version-controlled beads backend
-COPY --from=builder /go/bin/dolt /usr/local/bin/dolt
-
 # Copy config file
 COPY --from=builder /build/config.yaml /app/config.yaml
 
@@ -99,10 +75,9 @@ COPY --from=builder /build/workflows /app/workflows
 # Copy web static files
 COPY --from=builder /build/web/static /app/web/static
 
-# Projects (including loom-self) will be cloned at runtime, not copied at build time
-# No more COPY .beads or .git - git-centric architecture
+# Projects (including loom-self) are cloned at runtime, not copied at build time.
 
-# Copy scripts (entrypoint + beads schema SQL)
+# Copy scripts (entrypoint, git askpass helper)
 COPY --from=builder /build/scripts /app/scripts
 RUN chmod +x /app/scripts/entrypoint.sh
 
@@ -115,7 +90,7 @@ RUN mkdir -p /home/loom/.ssh && \
     chown -R loom:loom /home/loom/.ssh && \
     chmod 700 /home/loom/.ssh
 
-# Create data directory for SQLite database and project clones
+# Create data directory for project clones and keys
 RUN mkdir -p /app/data/projects /app/data/keys && chown -R loom:loom /app/data
 
 # Change ownership
@@ -132,5 +107,5 @@ RUN git config --global user.name "Loom Agent" && \
 # Expose port (if needed in future)
 EXPOSE 8080
 
-# Set entrypoint (starts Dolt server, then loom)
+# Entrypoint keeps PID 1 reaping children and runs loom
 ENTRYPOINT ["/app/scripts/entrypoint.sh"]

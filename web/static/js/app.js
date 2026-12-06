@@ -1318,12 +1318,12 @@ async function showProjectSettingsModal(projectId) {
                     value: project.branch || 'main'
                 },
                 {
-                    id: 'beads_path',
-                    label: 'Beads Path',
+                    id: 'github_repo',
+                    label: 'GitHub repo (owner/name) — task tracker',
                     type: 'text',
                     required: false,
-                    value: project.beads_path || '.beads',
-                    placeholder: '.beads'
+                    value: project.github_repo || '',
+                    placeholder: 'owner/name'
                 },
                 {
                     id: 'status',
@@ -1368,7 +1368,7 @@ async function showProjectSettingsModal(projectId) {
             name: res.name,
             git_repo: res.git_repo,
             branch: res.branch,
-            beads_path: res.beads_path || '.beads',
+            github_repo: res.github_repo || '',
             status: res.status,
             is_perpetual: res.is_perpetual === 'true',
             is_sticky: res.is_sticky === 'true'
@@ -1644,7 +1644,7 @@ function projectFormFields(project = {}) {
         { id: 'name', label: 'Name', type: 'text', required: true, value: project.name || '' },
         { id: 'git_repo', label: 'Git repo', type: 'text', required: true, value: project.git_repo || '' },
         { id: 'branch', label: 'Branch', type: 'text', required: true, value: project.branch || 'main' },
-        { id: 'beads_path', label: 'Beads path', type: 'text', required: false, value: project.beads_path || '.beads' },
+        { id: 'github_repo', label: 'GitHub repo (owner/name) — task tracker', type: 'text', required: false, value: project.github_repo || '' },
         {
             id: 'is_perpetual',
             label: 'Perpetual project',
@@ -1689,7 +1689,7 @@ function buildProjectPayload(data) {
         name: (data.name || '').trim(),
         git_repo: (data.git_repo || '').trim(),
         branch: (data.branch || '').trim(),
-        beads_path: (data.beads_path || '').trim(),
+        github_repo: (data.github_repo || '').trim(),
         is_perpetual: parseBool(data.is_perpetual || 'false'),
         is_sticky: parseBool(data.is_sticky || 'false'),
         git_strategy: (data.git_strategy || 'direct').trim()
@@ -1698,7 +1698,7 @@ function buildProjectPayload(data) {
     if (!payload.name) delete payload.name;
     if (!payload.git_repo) delete payload.git_repo;
     if (!payload.branch) delete payload.branch;
-    if (!payload.beads_path) delete payload.beads_path;
+    if (!payload.github_repo) delete payload.github_repo;
 
     return payload;
 }

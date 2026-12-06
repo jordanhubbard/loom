@@ -19,7 +19,7 @@ func agentFacingDocs(t *testing.T) []string {
 	for _, pattern := range []string{
 		"AGENTS.md", "CLAUDE.md", "MEMORY.md",
 		"docs/LOOM_ARCHITECTURE.md", "docs/design/*.md",
-		"personas/default/*/*.md",
+		"personas/default/*/*.md", "internal/tasks/*/SKILL.md",
 	} {
 		matches, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {

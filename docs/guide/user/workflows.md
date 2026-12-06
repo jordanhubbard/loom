@@ -1,10 +1,10 @@
 # Workflows
 
-I used to run bug fixes and features as relay races: investigate, approve, implement, review, verify, each step a different agent. Most beads never finished. My default workflows are now one step with one owner: whoever picks the bead up investigates, builds, verifies, and lands it. The workflow engine is still here for projects that genuinely need multi-step processes.
+I used to run bug fixes and features as relay races: investigate, approve, implement, review, verify, each step a different agent. Most tasks never finished. My default workflows are now one step with one owner: whoever picks the task up investigates, builds, verifies, and lands it. The workflow engine is still here for projects that genuinely need multi-step processes.
 
 ## How I Think About Workflows
 
-A workflow is a directed graph -- a series of steps with dependencies between them. Each step has an assigned persona, a timeout, and rules about when to advance. When a bead matches a workflow template (by type or tags), I create an execution and start driving it through the steps.
+A workflow is a directed graph -- a series of steps with dependencies between them. Each step has an assigned persona, a timeout, and rules about when to advance. When a task matches a workflow template (by type or tags), I create an execution and start driving it through the steps.
 
 Workflows are defined as YAML in the `workflows/` directory. Each one specifies:
 
@@ -40,8 +40,8 @@ The **Workflows** section of the UI shows:
 ## API
 
 ```bash
-# What workflow is running for this bead?
-curl http://localhost:8080/api/v1/beads/<bead-id>/workflow
+# What workflow is running for this task? (this route only exists under /beads)
+curl 'http://localhost:8080/api/v1/beads/workflow?bead_id=<task-id>'
 
 # How are workflows performing overall?
 curl http://localhost:8080/api/v1/workflows/analytics
@@ -51,7 +51,7 @@ curl http://localhost:8080/api/v1/workflows/analytics
 
 I've built several guardrails into the workflow system:
 
-- **Ownership** -- An unfinished bead goes back to the agent that started it, ahead of new work. After four runs it gets one fresh owner; if that stalls too, I block it for a human.
+- **Ownership** -- An unfinished task goes back to the agent that started it, ahead of new work. After four runs it gets one fresh owner; if that stalls too, I block it for a human.
 - **Escalation** -- Only for real-world limits: money, external accounts or credentials, running out of tokens.
-- **Max hops** -- If a bead gets redispatched more than 20 times, something is genuinely wrong. I escalate to P0 and create a CEO decision. You'll hear about it.
-- **Commit enforcement** -- If an agent changed code, it needs to have committed it before I'll let it close the bead. No loose ends.
+- **Max hops** -- If a task gets redispatched more than 20 times, something is genuinely wrong. I escalate to P0 and create a CEO decision. You'll hear about it.
+- **Commit enforcement** -- If an agent changed code, it needs to have committed it before I'll let it close the task. No loose ends.

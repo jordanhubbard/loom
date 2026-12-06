@@ -136,7 +136,7 @@ func TestNormalizeRoleName_ExtraEdgeCases(t *testing.T) {
 // --- buildBeadDescription edge cases ---
 
 func TestBuildBeadDescription_EmptyFields(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "",
 		Title:       "",
 		Description: "",
@@ -151,7 +151,7 @@ func TestBuildBeadDescription_EmptyFields(t *testing.T) {
 }
 
 func TestBuildBeadDescription_SpecialChars(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "bead-special",
 		Title:       "Fix \"quoted\" & <escaped> issue",
 		Description: "Description with\nnewlines\tand\ttabs",
@@ -168,9 +168,9 @@ func TestBuildBeadDescription_SpecialChars(t *testing.T) {
 // --- buildBeadContext edge cases ---
 
 func TestBuildBeadContext_ProjectWithWorkDir(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:       "bead-workdir",
-		Priority: models.BeadPriorityP1,
+		Priority: models.TaskPriorityP1,
 		Type:     "task",
 	}
 	project := &models.Project{
@@ -197,9 +197,9 @@ func TestBuildBeadContext_ProjectWithWorkDirAndAgentsMD(t *testing.T) {
 		t.Fatalf("Failed to create AGENTS.md: %v", err)
 	}
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:       "bead-agents",
-		Priority: models.BeadPriorityP1,
+		Priority: models.TaskPriorityP1,
 		Type:     "task",
 	}
 	project := &models.Project{
@@ -218,9 +218,9 @@ func TestBuildBeadContext_ProjectWithWorkDirAndAgentsMD(t *testing.T) {
 }
 
 func TestBuildBeadContext_EmptyProject(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:       "bead-empty-proj",
-		Priority: models.BeadPriorityP2,
+		Priority: models.TaskPriorityP2,
 		Type:     "bug",
 	}
 	project := &models.Project{
@@ -238,7 +238,7 @@ func TestBuildBeadContext_EmptyProject(t *testing.T) {
 
 func TestBuildDispatchHistory_ExactlySixEntries(t *testing.T) {
 	// Test with exactly 5 entries + 1 new = 6, alternating
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-exact-6",
 		Context: map[string]string{
 			"dispatch_history": `["a1","a2","a1","a2","a1"]`,
@@ -259,7 +259,7 @@ func TestBuildDispatchHistory_ExactlySixEntries(t *testing.T) {
 
 func TestBuildDispatchHistory_ThreeUnique(t *testing.T) {
 	// Three unique agents in last 6 is NOT a two-agent loop
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-3unique",
 		Context: map[string]string{
 			"dispatch_history": `["a1","a2","a3","a1","a2"]`,
@@ -273,7 +273,7 @@ func TestBuildDispatchHistory_ThreeUnique(t *testing.T) {
 
 func TestBuildDispatchHistory_SameAgentRepeated(t *testing.T) {
 	// Same agent for all 6 - only 1 unique, not 2
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-same",
 		Context: map[string]string{
 			"dispatch_history": `["a1","a1","a1","a1","a1"]`,
@@ -287,7 +287,7 @@ func TestBuildDispatchHistory_SameAgentRepeated(t *testing.T) {
 
 func TestBuildDispatchHistory_NotAlternatingPattern(t *testing.T) {
 	// 2 unique agents but NOT alternating: a1,a1,a2,a2,a1
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-not-alternating",
 		Context: map[string]string{
 			"dispatch_history": `["a1","a1","a2","a2","a1"]`,
@@ -301,7 +301,7 @@ func TestBuildDispatchHistory_NotAlternatingPattern(t *testing.T) {
 }
 
 func TestBuildDispatchHistory_EmptyHistory(t *testing.T) {
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-empty-hist",
 		Context: map[string]string{
 			"dispatch_history": `[]`,
@@ -325,7 +325,7 @@ func TestBuildDispatchHistory_EmptyHistory(t *testing.T) {
 func TestHasTag_CaseVariations(t *testing.T) {
 	d := &Dispatcher{}
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Tags: []string{"REQUIRES-HUMAN-CONFIG", "Auto-Filed", "  Bug  "},
 	}
 
@@ -612,7 +612,7 @@ func TestBuildDispatchHistory_OverflowTruncation(t *testing.T) {
 	}
 	entriesJSON, _ := json.Marshal(entries)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-overflow",
 		Context: map[string]string{
 			"dispatch_history": string(entriesJSON),

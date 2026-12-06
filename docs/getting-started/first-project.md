@@ -17,6 +17,7 @@ Fill in:
 - **Name**: A human-readable name (e.g., "My Web App")
 - **Git URL**: The SSH clone URL (e.g., `git@github.com:youruser/myapp.git`)
 - **Branch**: The branch to work on (default: `main`)
+- **GitHub repo**: `owner/name` of the repository whose issues hold the project's tasks. I need `GITHUB_TOKEN` (in `.env`) with issues read/write on it.
 
 Or use the API:
 
@@ -26,7 +27,8 @@ curl -X POST http://localhost:8080/api/v1/projects \
     -d '{
         "name": "My Web App",
         "git_repo": "git@github.com:youruser/myapp.git",
-        "branch": "main"
+        "branch": "main",
+        "github_repo": "youruser/myapp"
     }'
 ```
 
@@ -65,12 +67,12 @@ curl -X POST http://localhost:8080/api/v1/agents \
     }'
 ```
 
-## 5. File Your First Bead
+## 5. File Your First Task
 
-Beads are Loom's work items. Create one to give your agents something to do:
+Tasks are my work items. They live in the project's tracker -- by default the GitHub issues of its `github_repo`. Create one to give my agents something to do:
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/beads \
+curl -X POST http://localhost:8080/api/v1/tasks \
     -H 'Content-Type: application/json' \
     -d '{
         "title": "Add README with project description",
@@ -83,14 +85,14 @@ curl -X POST http://localhost:8080/api/v1/beads \
 
 ## 6. Watch It Work
 
-The dispatcher will automatically assign the bead to a matching agent. Monitor progress:
+The dispatcher will automatically assign the task to a matching agent. Monitor progress:
 
-- **Web UI**: Watch the bead move through kanban columns (Open -> In Progress -> Done)
+- **Web UI**: Watch the task move through kanban columns (Open -> In Progress -> Done)
 - **Logs**: `make logs` to see agent activity
-- **API**: `curl http://localhost:8080/api/v1/beads?project_id=<id>` to check status
+- **API**: `loomctl task list --project <id>` to check status
 
 ## Next Steps
 
 - [User Guide](../guide/user/index.md) -- Learn all the UI features
-- [Beads](../guide/user/beads.md) -- Understand bead types, priorities, and workflows
+- [Tasks](../guide/user/beads.md) -- Task types, priorities, and where tasks live
 - [Agents & Personas](../guide/user/agents.md) -- Customize agent behavior

@@ -1,8 +1,8 @@
 # Loom System Architecture — Agent Reference
 
 > You are an AI agent running inside me, Loom. I inject this page into every
-> bead prompt, next to the bead's own instructions. It covers what those
-> instructions don't: where things live, how a bead moves, and how to get
+> task prompt, next to the task's own instructions. It covers what those
+> instructions don't: where things live, how a task moves, and how to get
 > out of the loops agents most often fall into.
 
 ## Where you are
@@ -13,10 +13,14 @@
 /workspace/LESSONS.md  lessons from past runs on this project
 ```
 
-You can't query my database, see other beads or read system logs. For what
+You can't query my database, see other tasks or read system logs. For what
 others have done, read the git history (`git_log`).
 
-## Bead lifecycle
+## Task lifecycle
+
+A task lives in the project's central tracker (GitHub Issues by default;
+`loom-123` is issue #123). Change its status through actions, never by
+editing the tracker's labels. `create_pr` adds the `Closes` line for you.
 
 ```
 open ──► in_progress ──► closed      you committed, pushed and closed
@@ -44,13 +48,13 @@ soonest due, then priority.
 4. **Endless reading.** Five reads and no change means you have enough. Make
    your best change; a partial change that compiles beats none.
 5. **Provider errors** (502, all providers failed). Not yours to fix. Stop
-   retrying and don't close the bead; I detect it and reset the bead.
-6. **Iteration 50 with no commit.** Re-read the bead. You're solving the
+   retrying and don't close the task; I detect it and reset the task.
+6. **Iteration 50 with no commit.** Re-read the task. You're solving the
    wrong problem or the whole problem at once.
 
 ## Invariants
 
-- One bead, one logical change.
+- One task, one logical change.
 - Commits build. Pushed means done; unpushed work didn't happen.
-- The bead ID goes in the commit message.
+- The task ID goes in the commit message.
 - Don't rewrite a file you haven't read, and don't assume tests exist: look.

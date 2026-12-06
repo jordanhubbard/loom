@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"strings"
 
@@ -269,12 +270,15 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 
 	case http.MethodPost:
 		var req struct {
-			Name      string            `json:"name"`
-			GitRepo   string            `json:"git_repo"`
-			Branch    string            `json:"branch"`
-			BeadsPath string            `json:"beads_path"`
-			Context   map[string]string `json:"context"`
-			IsSticky  *bool             `json:"is_sticky"`
+			Name        string            `json:"name"`
+			GitRepo     string            `json:"git_repo"`
+			GitHubRepo  string            `json:"github_repo"`
+			Branch      string            `json:"branch"`
+			TaskBackend string            `json:"task_backend"`
+			TaskPrefix  string            `json:"task_prefix"`
+			TaskOptions map[string]string `json:"task_backend_options"`
+			Context     map[string]string `json:"context"`
+			IsSticky    *bool             `json:"is_sticky"`
 		}
 		if err := s.parseJSON(r, &req); err != nil {
 			s.respondError(w, http.StatusBadRequest, "Invalid request body")
@@ -286,16 +290,32 @@ func (s *Server) handleProjects(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		project, err := s.app.CreateProject(req.Name, req.GitRepo, req.Branch, req.BeadsPath, req.Context)
+		project, err := s.app.CreateProject(req.Name, req.GitRepo, req.Branch, req.Context)
 		if err != nil {
 			s.respondError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
+		updates := map[string]interface{}{}
 		if req.IsSticky != nil {
-			updates := map[string]interface{}{"is_sticky": *req.IsSticky}
+			updates["is_sticky"] = *req.IsSticky
+		}
+		if req.GitHubRepo != "" {
+			updates["github_repo"] = req.GitHubRepo
+		}
+		if req.TaskBackend != "" {
+			updates["task_backend"] = req.TaskBackend
+		}
+		if req.TaskPrefix != "" {
+			updates["task_prefix"] = req.TaskPrefix
+		}
+		if req.TaskOptions != nil {
+			updates["task_backend_options"] = req.TaskOptions
+		}
+		if len(updates) > 0 {
 			if err := s.app.GetProjectManager().UpdateProject(project.ID, updates); err == nil {
 				s.app.PersistProject(project.ID)
 				project, _ = s.app.GetProjectManager().GetProject(project.ID)
+				s.reattachTasks(project)
 			}
 		}
 
@@ -342,7 +362,10 @@ func (s *Server) handleProject(w http.ResponseWriter, r *http.Request) {
 			Name          string            `json:"name"`
 			GitRepo       string            `json:"git_repo"`
 			Branch        string            `json:"branch"`
-			BeadsPath     string            `json:"beads_path"`
+			GitHubRepo    *string           `json:"github_repo"`
+			TaskBackend   *string           `json:"task_backend"`
+			TaskPrefix    *string           `json:"task_prefix"`
+			TaskOptions   map[string]string `json:"task_backend_options"`
 			Context       map[string]string `json:"context"`
 			Status        string            `json:"status"`
 			GitStrategy   *string           `json:"git_strategy"`
@@ -365,8 +388,17 @@ func (s *Server) handleProject(w http.ResponseWriter, r *http.Request) {
 		if req.Branch != "" {
 			updates["branch"] = req.Branch
 		}
-		if req.BeadsPath != "" {
-			updates["beads_path"] = req.BeadsPath
+		if req.GitHubRepo != nil {
+			updates["github_repo"] = *req.GitHubRepo
+		}
+		if req.TaskBackend != nil {
+			updates["task_backend"] = *req.TaskBackend
+		}
+		if req.TaskPrefix != nil {
+			updates["task_prefix"] = *req.TaskPrefix
+		}
+		if req.TaskOptions != nil {
+			updates["task_backend_options"] = req.TaskOptions
 		}
 		if req.Context != nil {
 			updates["context"] = req.Context
@@ -396,6 +428,7 @@ func (s *Server) handleProject(w http.ResponseWriter, r *http.Request) {
 		}
 		s.app.PersistProject(id)
 		project, _ := s.app.GetProjectManager().GetProject(id)
+		s.reattachTasks(project)
 		s.respondJSON(w, http.StatusOK, project)
 
 	case http.MethodDelete:
@@ -411,5 +444,17 @@ func (s *Server) handleProject(w http.ResponseWriter, r *http.Request) {
 
 	default:
 		s.respondError(w, http.StatusMethodNotAllowed, "Method not allowed")
+	}
+}
+
+// reattachTasks rebinds a project to its task tracker after its tracker
+// settings may have changed. A failure leaves the project without a tracker
+// and shows up in its readiness issues.
+func (s *Server) reattachTasks(p *models.Project) {
+	if p == nil || s.app == nil || s.app.TaskService() == nil {
+		return
+	}
+	if err := s.app.TaskService().AttachProject(p); err != nil {
+		log.Printf("[API] Project %s has no task tracker: %v", p.ID, err)
 	}
 }

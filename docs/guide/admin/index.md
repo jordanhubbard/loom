@@ -242,7 +242,8 @@ curl -X POST http://localhost:8080/api/v1/projects \
     "name": "My Project",
     "git_repo": "git@github.com:org/repo.git",
     "branch": "main",
-    "beads_path": ".beads",
+    "github_repo": "org/repo",
+    "task_prefix": "myproj",
     "git_auth_method": "ssh",
     "is_perpetual": false,
     "is_sticky": true,
@@ -260,11 +261,14 @@ projects:
     name: My Project
     git_repo: git@github.com:org/repo.git
     branch: main
-    beads_path: .beads
+    github_repo: org/repo        # tasks are this repo's GitHub issues
+    task_prefix: myproj          # task IDs look like myproj-42 (default: project ID)
     git_auth_method: ssh
     is_perpetual: false
     is_sticky: true
 ```
+
+I keep no task store of my own. A project's tasks live in a central tracker -- GitHub Issues in `github_repo` unless the project sets `task_backend` (and `task_backend_options`) or `config.yaml` changes `tasks.backend`. I need `$GITHUB_TOKEN` with issues read/write on that repository. See [Task Backends](../developer/task-backends.md).
 
 ### Bootstrapping a Project from a PRD
 
@@ -275,17 +279,23 @@ curl -X POST http://localhost:8080/api/v1/projects/bootstrap \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My New App",
-    "git_repo": "git@github.com:org/my-new-app.git",
+    "github_url": "git@github.com:org/my-new-app.git",
     "branch": "main",
-    "prd_content": "Build a REST API for user management with JWT auth..."
+    "prd_text": "Build a REST API for user management with JWT auth..."
   }'
 ```
+
+I clone the repo, write the description to `plans/BOOTSTRAP.md`, and file one kickoff task with one owner: write `plans/PRD.md`, build and push the first working slice, then file one task per remaining MVP feature. There is no PM → EM → TPM relay.
+
+Bootstrap doesn't set `github_repo` yet. With the default GitHub backend, the kickoff task fails to file (I log a warning). Set `github_repo` with `PUT /api/v1/projects/<id>` and file the task with `loomctl task create`.
 
 The response includes a generated SSH public key and setup instructions:
 
 ```json
 {
-  "project": { "id": "my-new-app", "name": "My New App", ... },
+  "project_id": "my-new-app",
+  "status": "ready",
+  "initial_bead_id": "my-new-app-1",
   "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA... loom-deploy-key",
   "git_setup_instructions": "Add this public key as a deploy key..."
 }
@@ -394,7 +404,7 @@ Permissions use `resource:action` format:
 | Resource | Actions |
 |---|---|
 | `agents` | `read`, `write`, `delete`, `admin` |
-| `beads` | `read`, `write`, `delete`, `admin` |
+| `beads` | `read`, `write`, `delete`, `admin` (covers tasks; the resource keeps its old name) |
 | `providers` | `read`, `write`, `delete`, `admin` |
 | `projects` | `read`, `write`, `delete`, `admin` |
 | `decisions` | `read`, `write`, `delete`, `admin` |
@@ -448,7 +458,7 @@ curl -N http://localhost:8080/api/v1/events/stream?project_id=my-project
 curl -N http://localhost:8080/api/v1/events/stream?type=agent.spawned
 ```
 
-Event types include: `agent.spawned`, `agent.status_change`, `agent.completed`, `bead.created`, `bead.assigned`, `bead.status_change`, `bead.completed`, `decision.created`, `decision.resolved`, `log.message`.
+Event types include: `agent.spawned`, `agent.status_change`, `agent.completed`, `bead.created`, `bead.assigned`, `bead.status_change`, `bead.completed`, `decision.created`, `decision.resolved`, `log.message`. The `bead.*` events are about tasks; they keep their old names so existing subscribers don't break.
 
 ### Activity Feed
 
@@ -509,7 +519,7 @@ All observability endpoints (Loom, TokenHub, Grafana, Jaeger, Prometheus) are al
 | SSH keys (filesystem) | `./data/projects/` | File copy (also in DB) |
 | Configuration | `config.yaml`, `.env` | File copy |
 | Personas | `./personas/` | Version control |
-| Beads | `.beads/` per project | Managed by git |
+| Tasks | The project's task tracker (GitHub Issues by default) | Backed up by the tracker, not by me |
 
 SSH private keys are encrypted and stored in the `credentials` table. As long as the database and key store are backed up, keys can be restored to any new deployment.
 
@@ -577,21 +587,21 @@ SSH keys will be automatically restored from the database on first use.
 3. For PostgreSQL: check DSN and connectivity
 4. Migrations run automatically on startup — check logs for migration errors
 
-### Beads Not Loading
+### Tasks Not Loading
 
-**Symptoms:** No work items appear for a project.
+**Symptoms:** No tasks appear for a project.
 
-1. Verify `beads_path` in project config points to a valid `.beads/` directory
-2. Check `bd list` works in the project's git working directory
-3. Ensure the git repository was cloned successfully
+1. Check the log for `github task backend:` errors. The usual causes: the project has no `github_repo`, or `$GITHUB_TOKEN` is empty or can't read and write issues on that repository.
+2. Confirm the issues exist on GitHub: `gh issue list --repo org/repo`
+3. Drop my cached copy and re-read the tracker: `loomctl project reload-tasks <project-id>`. I cache open tasks for `tasks.cache_ttl` (30s by default), so edits made directly on GitHub show up within that window anyway.
 4. Check project readiness: `GET /api/v1/projects/{id}/state`
 
 ### Dispatch Not Working
 
-**Symptoms:** Beads stay in `open` status, no agents pick up work.
+**Symptoms:** Tasks stay in `open` status, no agents pick up work.
 
 1. Check agents are assigned to the project: `GET /api/v1/projects/{id}`
-2. Check for blocked beads: dependencies may not be resolved
+2. Check for blocked tasks: dependencies may not be resolved
 3. Verify TokenHub is healthy and agents can reach it
-4. Check `dispatch.max_hops` — beads dispatched more than this many times are escalated to P0
+4. Check `dispatch.max_hops` — tasks dispatched more than this many times are escalated to P0
 5. Check logs: `make logs`

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"path/filepath"
 	"time"
 
 	"github.com/jordanhubbard/loom/internal/activity"
@@ -19,24 +18,18 @@ func (a *Loom) GetProjectManager() *project.Manager {
 func (a *Loom) GetProject(projectID string) (*models.Project, error) {
 	return a.projectManager.GetProject(projectID)
 }
-func (a *Loom) ReloadProjectBeads(ctx context.Context, projectID string) (int, error) {
-	_, err := a.projectManager.GetProject(projectID)
-	if err != nil {
+
+// ReloadProjectTasks drops the cached task list for a project and re-reads
+// its open tasks from the tracker.
+func (a *Loom) ReloadProjectTasks(_ context.Context, projectID string) (int, error) {
+	if _, err := a.projectManager.GetProject(projectID); err != nil {
 		return 0, fmt.Errorf("project not found: %s", projectID)
 	}
-
-	beadsPath := a.beadsManager.GetProjectBeadsPath(projectID)
-	if beadsPath == "" {
-		return 0, fmt.Errorf("no beads path configured for project %s", projectID)
-	}
-
-	a.beadsManager.ClearProjectBeads(projectID)
-
-	if err := a.beadsManager.LoadBeadsFromGit(ctx, projectID, beadsPath); err != nil {
+	a.taskService.Refresh(projectID)
+	all, err := a.taskService.ListTasks(map[string]interface{}{"project_id": projectID})
+	if err != nil {
 		return 0, fmt.Errorf("reload failed: %w", err)
 	}
-
-	all, _ := a.beadsManager.ListBeads(map[string]interface{}{"project_id": projectID})
 	return len(all), nil
 }
 func (a *Loom) GetProjectWorkDir(projectID string) string {
@@ -54,13 +47,15 @@ func (a *Loom) ListProjectIDs() []string {
 	}
 	return ids
 }
-func (a *Loom) CreateProject(name, gitRepo, branch, beadsPath string, ctxMap map[string]string) (*models.Project, error) {
-	p, err := a.projectManager.CreateProject(name, gitRepo, branch, beadsPath, ctxMap)
+func (a *Loom) CreateProject(name, gitRepo, branch string, ctxMap map[string]string) (*models.Project, error) {
+	p, err := a.projectManager.CreateProject(name, gitRepo, branch, ctxMap)
 	if err != nil {
 		return nil, err
 	}
-	p.BeadsPath = normalizeBeadsPath(p.BeadsPath)
 	p.GitAuthMethod = normalizeGitAuthMethod(p.GitRepo, p.GitAuthMethod)
+	if err := a.taskService.AttachProject(p); err != nil {
+		log.Printf("[Loom] Project %s has no task tracker yet: %v", p.ID, err)
+	}
 	_ = a.ensureDefaultAgents(context.Background(), p.ID)
 	if a.database != nil {
 		_ = a.database.UpsertProject(p)
@@ -122,12 +117,8 @@ func (a *Loom) CheckProjectReadiness(ctx context.Context, projectID string) (boo
 		}
 	}
 
-	beadsPath := project.BeadsPath
-	if project.GitRepo != "" && project.GitRepo != "." {
-		beadsPath = filepath.Join(a.gitopsManager.GetProjectWorkDir(project.ID), project.BeadsPath)
-	}
-	if !beadsPathExists(beadsPath) {
-		issues = append(issues, fmt.Sprintf("beads path missing: %s", beadsPath))
+	if a.taskService.BackendName(project.ID) == "" {
+		issues = append(issues, "no task tracker attached (set github_repo, or task_backend and its options)")
 	}
 
 	ready := len(issues) == 0

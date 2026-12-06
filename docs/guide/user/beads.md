@@ -1,11 +1,22 @@
-# Beads
+# Tasks
 
-Beads are how I track work. Every task, bug, feature, and decision is a bead. The name comes from stringing individual pieces of work together into a coherent whole -- another weaving metaphor, yes, I have a theme.
+Tasks are how I track work. Every bug, feature, chore and decision is a task: a title, a description, a status, a priority, one owner, a deadline, skill tags, and the tasks it depends on.
 
-## Creating Beads
+I don't store tasks myself. Each project's tasks live in a central tracker that every one of my instances reads and writes -- by default, the GitHub issues of the project's `github_repo`. Task `web-42` is issue #42 in that repository. If you edit the issue on GitHub, I see the change within `tasks.cache_ttl` (30 seconds by default). To pick a different tracker, see [Task Backends](../developer/task-backends.md).
+
+You'll still see the old name, "bead", in a few places: `/api/v1/beads` and `loomctl bead` work as aliases, and some events and permissions keep `bead` in their names.
+
+## Creating Tasks
 
 ```bash
-curl -X POST http://localhost:8080/api/v1/beads \
+loomctl task create --project my-project --title "Set up CI/CD pipeline" \
+    --priority 2 --due 48h --tags infra,ci
+```
+
+Or through the API:
+
+```bash
+curl -X POST http://localhost:8080/api/v1/tasks \
   -H "Content-Type: application/json" \
   -d '{
     "title": "Set up CI/CD pipeline",
@@ -16,7 +27,7 @@ curl -X POST http://localhost:8080/api/v1/beads \
   }'
 ```
 
-You can also use the `bd` CLI directly in your project's git working directory, or create them from the UI.
+You can also create them from the UI. Opening an issue on GitHub by hand works too; I pick it up on my next read.
 
 ## Types
 
@@ -25,21 +36,23 @@ You can also use the `bd` CLI directly in your project's git working directory, 
 | `task` | Something that needs doing |
 | `bug` | Something that's broken |
 | `feature` | Something new to build |
-| `epic` | Something big, broken down into smaller beads |
+| `epic` | Something big, broken down into smaller tasks |
 | `decision` | Something I need a human to weigh in on |
 
 ## Statuses
 
-| Status | What It Means |
-|---|---|
-| `open` | Ready. No blockers. I'll assign it when I have an agent available. |
-| `in_progress` | An agent is on it right now. |
-| `blocked` | Waiting on another bead to finish first. |
-| `closed` | Done. |
+| Status | What It Means | On a GitHub issue |
+|---|---|---|
+| `open` | Ready. No blockers. I'll assign it when I have an agent available. | open, no status label |
+| `in_progress` | An agent is on it right now. | open, label `loom:in-progress` |
+| `blocked` | Waiting on another task to finish first. | open, label `loom:blocked` |
+| `closed` | Done. | closed |
+
+Change status through me (`loomctl task update <id> --status ...`, the UI, or the API), not by editing labels by hand. I swap the labels and open or close the issue in one write.
 
 ## Priorities
 
-I dispatch work in priority order. This matters.
+I dispatch work in priority order, after deadlines: overdue first, then due soonest.
 
 | Priority | Meaning | What I Do |
 |----------|---------|-----------|
@@ -48,14 +61,16 @@ I dispatch work in priority order. This matters.
 | P2 | Normal | Standard work queue. This is the default. |
 | P3 | Low | Backlog. I'll get to it when there's nothing more urgent. |
 
+On GitHub, priority is a label `P0`..`P3`. An issue without one is P2.
+
 ## Dependencies
 
-Beads can depend on each other:
+Tasks can depend on each other:
 
-- **blocked_by** -- These beads must close before I'll dispatch this one
-- **blocks** -- These beads are waiting on this one
+- **blocked_by** -- These tasks must close before I'll dispatch this one
+- **blocks** -- These tasks are waiting on this one
 
-I respect the dependency graph. If a bead has unresolved blockers, it sits until they're done. I won't waste an agent's time on work that can't proceed.
+I respect the dependency graph. If a task has unresolved blockers, it sits until they're done. I won't waste an agent's time on work that can't proceed. Dependencies, owner, type and deadline have no native slot on a GitHub issue, so I keep them in a hidden `<!-- loom:meta {...} -->` line at the end of the issue body. Don't edit or delete that line.
 
 ## Auto-Filed Bugs
 

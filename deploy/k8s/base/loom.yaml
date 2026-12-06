@@ -116,6 +116,14 @@ spec:
                 secretKeyRef:
                   name: loom-secret
                   key: password
+            # The default task tracker is GitHub Issues; projects can't attach
+            # to it without a token.
+            - name: GITHUB_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: loom-secret
+                  key: github-token
+                  optional: true
             - name: TEMPORAL_HOST
               value: temporal:7233
             - name: TEMPORAL_NAMESPACE

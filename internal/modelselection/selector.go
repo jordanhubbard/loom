@@ -29,7 +29,7 @@ func NewSelector(defaultModel string) *Selector {
 }
 
 // SelectModelForBead selects the appropriate model tier for a bead based on priority and complexity
-func (s *Selector) SelectModelForBead(bead *models.Bead) (ModelTier, string, error) {
+func (s *Selector) SelectModelForBead(bead *models.Task) (ModelTier, string, error) {
 	if bead == nil {
 		return "", "", fmt.Errorf("bead is required")
 	}
@@ -44,15 +44,15 @@ func (s *Selector) SelectModelForBead(bead *models.Bead) (ModelTier, string, err
 }
 
 // priorityToTier maps bead priority to model tier
-func (s *Selector) priorityToTier(priority models.BeadPriority) ModelTier {
+func (s *Selector) priorityToTier(priority models.TaskPriority) ModelTier {
 	switch priority {
-	case models.BeadPriorityP0:
+	case models.TaskPriorityP0:
 		return TierStrong
-	case models.BeadPriorityP1:
+	case models.TaskPriorityP1:
 		return TierStrong
-	case models.BeadPriorityP2:
+	case models.TaskPriorityP2:
 		return TierMidTier
-	case models.BeadPriorityP3:
+	case models.TaskPriorityP3:
 		return TierLightweight
 	default:
 		return TierMidTier
@@ -126,7 +126,7 @@ type ModelPreference struct {
 }
 
 // BuildPreference builds a ModelPreference for a bead
-func (s *Selector) BuildPreference(bead *models.Bead) (*ModelPreference, error) {
+func (s *Selector) BuildPreference(bead *models.Task) (*ModelPreference, error) {
 	tier, model, err := s.SelectModelForBead(bead)
 	if err != nil {
 		return nil, err

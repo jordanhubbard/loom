@@ -4,7 +4,9 @@ Secure git operations for Loom agents with proper attribution, validation, and a
 
 ## Overview
 
-The GitService provides safe git operations that enforce security constraints while maintaining complete auditability. All operations are logged, validated against security policies, and attributed to specific agents and beads.
+The GitService provides safe git operations that enforce security constraints while maintaining complete auditability. All operations are logged, validated against security policies, and attributed to specific agents and tasks.
+
+A task is a work item in the project's central tracker (GitHub Issues by default). The code and the `Bead:` commit trailer still use the old name "bead"; the value is the task ID, e.g. `loom-123`.
 
 ## Quick Start
 
@@ -19,20 +21,20 @@ if err != nil {
 
 // Create agent branch
 branchResult, err := service.CreateBranch(ctx, git.CreateBranchRequest{
-    BeadID:      "bead-abc-123",
+    BeadID:      "loom-123",
     Description: "fix authentication bug",
 })
 
 // Make changes... then commit
 commitResult, err := service.Commit(ctx, git.CommitRequest{
-    BeadID:  "bead-abc-123",
+    BeadID:  "loom-123",
     AgentID: "agent-worker-42",
     Message: `fix: Resolve authentication timeout issue
 
 Fixed JWT token expiration handling to properly refresh tokens
 before they expire, preventing authentication timeouts.
 
-Bead: bead-abc-123
+Bead: loom-123
 Agent: agent-worker-42
 Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>`,
     AllowAll: true,
@@ -40,7 +42,7 @@ Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>`,
 
 // Push to remote
 pushResult, err := service.Push(ctx, git.PushRequest{
-    BeadID:      "bead-abc-123",
+    BeadID:      "loom-123",
     SetUpstream: true,
 })
 ```
@@ -49,7 +51,7 @@ pushResult, err := service.Push(ctx, git.PushRequest{
 
 ### CreateBranch
 
-Creates agent branch following `agent/{bead-id}/{description}` pattern.
+Creates agent branch following `agent/{task-id}/{description}` pattern.
 
 **Validation:**
 - Branch name must start with "agent/"
@@ -60,18 +62,18 @@ Creates agent branch following `agent/{bead-id}/{description}` pattern.
 **Example:**
 ```go
 result, err := service.CreateBranch(ctx, CreateBranchRequest{
-    BeadID:      "bead-abc-123",
+    BeadID:      "loom-123",
     Description: "Add User Profile Feature",
 })
-// Creates: agent/bead-abc-123/add-user-profile-feature
+// Creates: agent/loom-123/add-user-profile-feature
 ```
 
 ### Commit
 
-Creates commit with bead/agent attribution and secret scanning.
+Creates commit with task/agent attribution and secret scanning.
 
 **Validation:**
-- Commit message must include bead reference
+- Commit message must include the task reference (`Bead:` trailer)
 - Must include agent attribution (Agent: or Co-Authored-By:)
 - Summary line max 72 characters
 - Scans for secrets (API keys, passwords, tokens, private keys)
@@ -87,7 +89,7 @@ Creates commit with bead/agent attribution and secret scanning.
 **Example:**
 ```go
 result, err := service.Commit(ctx, CommitRequest{
-    BeadID:  "bead-abc-123",
+    BeadID:  "loom-123",
     AgentID: "agent-worker-42",
     Message: commitMessage, // Must include Bead: and Agent:
     Files:   []string{"src/auth.go", "src/auth_test.go"},
@@ -107,7 +109,7 @@ Pushes commits to remote with branch protection.
 **Example:**
 ```go
 result, err := service.Push(ctx, PushRequest{
-    BeadID:      "bead-abc-123",
+    BeadID:      "loom-123",
     SetUpstream: true, // Use -u flag for first push
 })
 ```
@@ -129,11 +131,11 @@ Creates a pull request using the GitHub CLI (gh).
 **Example:**
 ```go
 result, err := service.CreatePR(ctx, CreatePRRequest{
-    BeadID:    "bead-abc-123",
+    BeadID:    "loom-123",
     Title:     "Add user authentication feature",
-    Body:      "Implements JWT-based authentication\n\nBead: bead-abc-123\nAgent: agent-worker-42",
+    Body:      "Implements JWT-based authentication\n\nBead: loom-123\nAgent: agent-worker-42",
     Base:      "main",
-    Branch:    "agent/bead-abc-123/add-auth",
+    Branch:    "agent/loom-123/add-auth",
     Reviewers: []string{"tech-lead", "security-reviewer"},
     Draft:     false,
 })
@@ -148,7 +150,8 @@ result, err := service.CreatePR(ctx, CreatePRRequest{
 **Auto-generation:**
 - Branch defaults to current branch if not specified
 - Base defaults to "main" if not specified
-- Title/Body can be auto-generated from bead context
+- Title/Body can be auto-generated from the task
+- The `create_pr` agent action (in `internal/actions/router.go`) appends the backend's close reference to the body, `Closes owner/repo#123` on GitHub, and links the PR back to the task
 
 ### GetStatus / GetDiff
 
@@ -166,7 +169,7 @@ See [Git Security Model](../../docs/GIT_SECURITY_MODEL.md) for complete security
 
 ### Branch Naming
 
-- **Pattern:** `agent/{bead-id}/{description}`
+- **Pattern:** `agent/{task-id}/{description}`
 - **Protected:** main, master, production, release/*, hotfix/*
 - **Allowed:** agent/* only
 
@@ -177,7 +180,7 @@ See [Git Security Model](../../docs/GIT_SECURITY_MODEL.md) for complete security
 
 <body>
 
-Bead: {bead-id}
+Bead: {task-id}
 Agent: {agent-id}
 Co-Authored-By: Claude Sonnet 4.5 <noreply@anthropic.com>
 ```
@@ -200,7 +203,7 @@ All operations logged to `~/.loom/projects/{project-id}/git_audit.log`:
 {
   "timestamp": "2026-02-04T10:30:45Z",
   "operation": "commit",
-  "bead_id": "bead-abc-123",
+  "bead_id": "loom-123",
   "project_id": "proj-xyz-789",
   "ref": "a1b2c3d4e5f6",
   "success": true,

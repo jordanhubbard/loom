@@ -163,7 +163,7 @@ Available in bead context (key: ui_capture)
 	bead, err := s.app.CreateBead(
 		title,
 		description,
-		models.BeadPriorityP0,
+		models.TaskPriorityP0,
 		"bug",
 		s.defaultProjectID(),
 	)

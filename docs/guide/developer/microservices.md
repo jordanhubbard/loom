@@ -194,11 +194,10 @@ service DatabaseService {
   rpc BeginTransaction(TransactionRequest) returns (Transaction);
   rpc Commit(Transaction) returns (CommitResponse);
   rpc Rollback(Transaction) returns (RollbackResponse);
-  rpc GetBead(GetBeadRequest) returns (Bead);
-  rpc SaveBead(SaveBeadRequest) returns (SaveBeadResponse);
-  rpc ListBeads(ListBeadsRequest) returns (ListBeadsResponse);
 }
 ```
+
+Tasks are not in this service. Since December 2026 they live in each project's central tracker (GitHub Issues by default) behind `internal/tasks`; see [Task backends](task-backends.md).
 
 **Benefits:**
 - ✅ Type-safe database operations
@@ -212,7 +211,7 @@ service DatabaseService {
 #### **3. Control Plane Service**
 
 **Responsibilities:**
-- Dispatch beads to project agents
+- Dispatch tasks to project agents
 - Coordinate workflows via the workflow engine
 - Monitor health and metrics
 - Manage connectors
@@ -229,7 +228,7 @@ service DatabaseService {
 #### **4. Project Agent Service**
 
 **Responsibilities:**
-- Execute assigned beads
+- Execute assigned tasks
 - Run tests, builds, lints
 - Commit and push code
 - Report results
@@ -280,7 +279,7 @@ services:
 {
   "type": "task.assigned",
   "project_id": "loom",
-  "bead_id": "bd-001",
+  "bead_id": "loom-1",
   "assigned_to": "agent-123",
   "task_data": {
     "title": "Fix authentication bug",
@@ -298,7 +297,7 @@ services:
 {
   "type": "task.completed",
   "project_id": "loom",
-  "bead_id": "bd-001",
+  "bead_id": "loom-1",
   "agent_id": "agent-123",
   "result": {
     "status": "success",
@@ -389,7 +388,7 @@ During migration, support both old and new communication methods:
 
 ```go
 // Hybrid dispatcher
-func (d *Dispatcher) DispatchBead(bead *models.Bead) error {
+func (d *Dispatcher) DispatchBead(bead *models.Task) error {
     if d.useLegacyMode {
         // Old direct execution
         return d.legacyDispatch(bead)

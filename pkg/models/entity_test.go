@@ -418,7 +418,7 @@ func TestSchemaVersionConstants(t *testing.T) {
 		"OrgChart": OrgChartSchemaVersion,
 		"Position": PositionSchemaVersion,
 		"Persona":  PersonaSchemaVersion,
-		"Bead":     BeadSchemaVersion,
+		"Task":     BeadSchemaVersion,
 	}
 
 	for name, version := range versions {
@@ -437,7 +437,7 @@ func TestEntityTypeConstants(t *testing.T) {
 		"OrgChart": EntityTypeOrgChart,
 		"Position": EntityTypePosition,
 		"Persona":  EntityTypePersona,
-		"Bead":     EntityTypeBead,
+		"Task":     EntityTypeBead,
 	}
 
 	for name, entityType := range types {

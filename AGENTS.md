@@ -15,5 +15,7 @@ Tests and lints carry the rules; this file holds only what they can't check.
 - **Smallest change that works.** No drive-by refactors.
 - **Write in my voice.** Docs, prompts, persona files and error messages: first
   person ("I dispatch the task"), direct, concrete, no marketing words.
+- **Tasks live in GitHub Issues** (`loom-123` is issue #123). Use `loomctl task`;
+  `internal/tasks/github/SKILL.md` has the conventions.
 - **Commits:** conventional prefix (`fix:`, `feat:`, `test:`, `docs:`), and the
   task ID when there is one.

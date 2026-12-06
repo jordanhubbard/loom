@@ -44,7 +44,7 @@ All events share a **common JSON schema** so they can be correlated across layer
 ### What each level captures
 
 **`standard`** — captures:
-- Bead events: created, updated, deleted, closed, claimed, blocked, unblocked, annotated, redispatched
+- Bead events (tasks; the UI still calls `/api/v1/beads` and the category keeps the old name): created, updated, deleted, closed, claimed, blocked, unblocked, annotated, redispatched
 - Agent events: created, deleted, started, stopped, paused, resumed
 - Project events: created, bootstrapped, updated, deleted, closed
 - All HTTP 4xx and 5xx responses
@@ -192,7 +192,7 @@ mutation), the category is set to the semantic category.
     "url": "/api/v1/beads",
     "status": 201,
     "ok": true,
-    "response_body": { "id": "bd-042", "title": "..." }
+    "response_body": { "id": "loom-42", "title": "..." }
   }
 }
 ```
@@ -271,7 +271,7 @@ Passwords are always redacted.
 { "category": "sse_event", "action": "SSE message: message",
   "source": "eventsource",
   "data": { "event_type": "message", "last_event_id": "42",
-            "data": { "type": "bead_updated", "bead_id": "bd-007" } } }
+            "data": { "type": "bead_updated", "bead_id": "loom-7" } } }
 
 { "category": "sse_error", "action": "SSE error: /api/v1/events/stream",
   "source": "eventsource",
@@ -339,7 +339,7 @@ docker logs loom 2>&1 | grep '"[LOOM_DEBUG]"' | jq .
   "duration_ms": 45,
   "data": {
     "method": "POST", "path": "/api/v1/beads", "status": 201,
-    "body_preview": "{\"id\":\"bd-042\",\"title\":\"Fix login\",...}",
+    "body_preview": "{\"id\":\"loom-42\",\"title\":\"Fix login\",...}",
     "body_bytes": 312
   }
 }
@@ -350,12 +350,12 @@ docker logs loom 2>&1 | grep '"[LOOM_DEBUG]"' | jq .
 ```json
 { "category": "task_executor", "action": "bead claimed",
   "source": "taskexecutor",
-  "data": { "bead_id": "bd-042", "project_id": "loom",
+  "data": { "bead_id": "loom-42", "project_id": "loom",
             "agent_id": "exec-loom-1", "title": "Fix login" } }
 
 { "category": "task_executor", "action": "worker loop iteration",
   "source": "taskexecutor",
-  "data": { "bead_id": "bd-042", "iteration": 3, "llm_calls": 2 } }
+  "data": { "bead_id": "loom-42", "iteration": 3, "llm_calls": 2 } }
 ```
 
 ---

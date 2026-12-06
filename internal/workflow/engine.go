@@ -31,7 +31,7 @@ type Database interface {
 
 // BeadManager interface for bead operations
 type BeadManager interface {
-	UpdateBead(id string, updates map[string]interface{}) error
+	UpdateTask(id string, updates map[string]interface{}) error
 }
 
 // BeadCreator interface for creating escalation beads
@@ -130,7 +130,7 @@ func (e *Engine) StartWorkflow(beadID, workflowID, projectID string) (*WorkflowE
 			"workflow_status":  string(ExecutionStatusActive),
 		},
 	}
-	if err := e.beads.UpdateBead(beadID, updates); err != nil {
+	if err := e.beads.UpdateTask(beadID, updates); err != nil {
 		log.Printf("[Workflow] Warning: failed to update bead context: %v", err)
 	}
 
@@ -278,7 +278,7 @@ func (e *Engine) AdvanceWorkflow(executionID string, condition EdgeCondition, ag
 				"redispatch_requested": "false",
 			},
 		}
-		if err := e.beads.UpdateBead(exec.BeadID, updates); err != nil {
+		if err := e.beads.UpdateTask(exec.BeadID, updates); err != nil {
 			log.Printf("[Workflow] Warning: failed to update bead context: %v", err)
 		}
 
@@ -328,7 +328,7 @@ func (e *Engine) AdvanceWorkflow(executionID string, condition EdgeCondition, ag
 		roleUpdates["required_role"] = nextNode.RoleRequired
 	}
 
-	if err := e.beads.UpdateBead(exec.BeadID, updates); err != nil {
+	if err := e.beads.UpdateTask(exec.BeadID, updates); err != nil {
 		log.Printf("[Workflow] Warning: failed to update bead context: %v", err)
 	}
 
@@ -437,7 +437,7 @@ func (e *Engine) escalateWorkflow(exec *WorkflowExecution, reason string) error 
 			"needs_ceo_review":  "true",
 		},
 	}
-	if err := e.beads.UpdateBead(exec.BeadID, updates); err != nil {
+	if err := e.beads.UpdateTask(exec.BeadID, updates); err != nil {
 		log.Printf("[Workflow] Warning: failed to update bead context: %v", err)
 	}
 

@@ -1,44 +1,39 @@
 package orchestrator
 
 import (
-	"github.com/jordanhubbard/loom/internal/beads"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/pkg/models"
 )
 
-// BeadManagerAdapter adapts beads.Manager to the BeadCreator/BeadUpdater interfaces
-// expected by the PDA orchestrator.
-type BeadManagerAdapter struct {
-	manager *beads.Manager
+// TaskServiceAdapter adapts tasks.Service to the BeadCreator/BeadUpdater
+// interfaces expected by the PDA orchestrator.
+type TaskServiceAdapter struct {
+	svc *tasks.Service
 }
 
-// NewBeadManagerAdapter wraps a beads.Manager for use by the orchestrator.
-func NewBeadManagerAdapter(mgr *beads.Manager) *BeadManagerAdapter {
-	return &BeadManagerAdapter{manager: mgr}
+// NewTaskServiceAdapter wraps a tasks.Service for use by the orchestrator.
+func NewTaskServiceAdapter(svc *tasks.Service) *TaskServiceAdapter {
+	return &TaskServiceAdapter{svc: svc}
 }
 
-// CreateBead creates a new bead, adapting the orchestrator's signature to beads.Manager's.
-func (a *BeadManagerAdapter) CreateBead(projectID, title, description, beadType string, priority int, tags []string, parentID string) (string, error) {
-	bead, err := a.manager.CreateBead(title, description, models.BeadPriority(priority), beadType, projectID)
+// CreateBead creates a task with its tags and parent in one write.
+func (a *TaskServiceAdapter) CreateBead(projectID, title, description, taskType string, priority int, tags []string, parentID string) (string, error) {
+	t, err := a.svc.Create(&models.Task{
+		Title:       title,
+		Description: description,
+		Type:        taskType,
+		Priority:    models.TaskPriority(priority),
+		ProjectID:   projectID,
+		Tags:        tags,
+		Parent:      parentID,
+	})
 	if err != nil {
 		return "", err
 	}
-
-	// Set tags and parent via update
-	updates := make(map[string]interface{})
-	if len(tags) > 0 {
-		updates["tags"] = tags
-	}
-	if parentID != "" {
-		updates["parent_id"] = parentID
-	}
-	if len(updates) > 0 {
-		_ = a.manager.UpdateBead(bead.ID, updates)
-	}
-
-	return bead.ID, nil
+	return t.ID, nil
 }
 
-// UpdateBead delegates to the underlying manager.
-func (a *BeadManagerAdapter) UpdateBead(id string, updates map[string]interface{}) error {
-	return a.manager.UpdateBead(id, updates)
+// UpdateBead delegates to the task service.
+func (a *TaskServiceAdapter) UpdateBead(id string, updates map[string]interface{}) error {
+	return a.svc.UpdateTask(id, updates)
 }

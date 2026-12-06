@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Tasks are virtual: `models.Task` (was `models.Bead`) lives in a central tracker behind the `internal/tasks` backend interface. GitHub Issues is the default backend (`tasks:` in `config.yaml`; per project `github_repo`, `task_backend`, `task_backend_options`, `task_prefix`; token from `$GITHUB_TOKEN`).
+- `/api/v1/tasks` is the canonical API; `/api/v1/beads` remains as an alias. `loomctl task` replaces `loomctl bead` (still an alias); `loomctl project reload-tasks` replaces `reset-beads` (still an alias).
+- Project bootstrap files one kickoff task with one owner instead of a PM → EM → TPM relay.
+
+### Removed
+- `internal/beads`, the `bd` CLI and Dolt from the image, the `beads-sync` branch and worktree, `.beads/` as a data source, federation (`/api/v1/federation/*`), and the `beads:`, `beads_path`, `beads_branch` and `bead_prefix` settings.
+
 ## [0.1.26] - 2026-03-03
 
 ### Fixed

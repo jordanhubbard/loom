@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/jordanhubbard/loom/internal/agentdocs"
 )
 
 // executeActionCases returns the string literals in executeAction's case
@@ -66,6 +68,17 @@ func TestSystemPromptKeepsOwnershipContract(t *testing.T) {
 	for _, want := range []string{"You own the bead", "git_push"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("system prompt lost %q", want)
+		}
+	}
+}
+
+// Ownership, not ceremony: no role's loop prompt tells it to wait for
+// approval, file review tasks or hand its work off.
+func TestSystemPromptAddsNoCeremony(t *testing.T) {
+	for _, role := range []string{"engineering-manager", "ceo", "qa-engineer", "code-reviewer", "web-designer"} {
+		a := &Agent{role: role}
+		for _, v := range agentdocs.CeremonyViolations(a.buildSystemPrompt(ActionLoopConfig{})) {
+			t.Errorf("%s system prompt adds ceremony: %q", role, v)
 		}
 	}
 }

@@ -11,16 +11,16 @@ import (
 )
 
 type mockBeadCreator struct {
-	createdBeads []*models.Bead
+	createdBeads []*models.Task
 	createError  error
 }
 
-func (m *mockBeadCreator) CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error) {
+func (m *mockBeadCreator) CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error) {
 	if m.createError != nil {
 		return nil, m.createError
 	}
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          fmt.Sprintf("bead-child-%d", len(m.createdBeads)+1),
 		Title:       title,
 		Description: description,
@@ -70,7 +70,7 @@ func TestHandleDelegateTask_Success(t *testing.T) {
 	childBead := mockBeads.createdBeads[0]
 	assert.Equal(t, "Run integration tests", childBead.Title)
 	assert.Equal(t, "Execute full integration test suite for authentication module", childBead.Description)
-	assert.Equal(t, models.BeadPriority(2), childBead.Priority)
+	assert.Equal(t, models.TaskPriority(2), childBead.Priority)
 	assert.Equal(t, "delegated", childBead.Type)
 	assert.Equal(t, "project-1", childBead.ProjectID)
 }
@@ -99,7 +99,7 @@ func TestHandleDelegateTask_DefaultPriority(t *testing.T) {
 
 	// Verify bead was created with P0 priority (zero value)
 	require.Len(t, mockBeads.createdBeads, 1)
-	assert.Equal(t, models.BeadPriority(0), mockBeads.createdBeads[0].Priority)
+	assert.Equal(t, models.TaskPriority(0), mockBeads.createdBeads[0].Priority)
 }
 
 func TestHandleDelegateTask_InvalidPriority(t *testing.T) {
@@ -273,6 +273,6 @@ func TestHandleDelegateTask_AllPriorities(t *testing.T) {
 	// Verify all beads created with correct priorities
 	assert.Len(t, mockBeads.createdBeads, len(priorities))
 	for i, priority := range priorities {
-		assert.Equal(t, models.BeadPriority(priority), mockBeads.createdBeads[i].Priority)
+		assert.Equal(t, models.TaskPriority(priority), mockBeads.createdBeads[i].Priority)
 	}
 }

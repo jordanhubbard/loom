@@ -1,6 +1,6 @@
 # Agent Actions Reference
 
-This document describes the action schema for Loom agents. Agents use these actions to interact with the codebase, run commands, manage beads, and execute tests.
+This document describes the action schema for Loom agents. Agents use these actions to interact with the codebase, run commands, manage tasks, and execute tests.
 
 ## Action Envelope Format
 
@@ -508,11 +508,38 @@ Get git diff for the project.
 **Returns:**
 - `output`: Git diff output
 
-### Bead Management
+#### create_pr
+
+Open a pull request for the current task's branch.
+
+```json
+{
+  "type": "create_pr",
+  "branch": "agent/loom-123",
+  "pr_title": "Fix authentication bug",
+  "pr_body": "Users could not log in after a password reset.",
+  "pr_base": "main"
+}
+```
+
+**Fields:**
+- `branch` (optional): Head branch
+- `pr_title`, `pr_body` (optional): Defaults name the task
+- `pr_base` (optional): Base branch (default `main`)
+- `pr_reviewers` (optional): Reviewers
+
+When the task's backend has a close convention, I append it to the body: on GitHub, `Closes owner/repo#123`, so merging the PR closes the task. After the PR opens, I link it to the task; on GitHub that records `change_url` in the task's context and comments "Delivered in <PR URL>" on the issue.
+
+**Returns:**
+- `pr_url`: The pull request URL
+
+### Task Management
+
+The action names still say "bead", the old name for a task. They act on tasks in the project's tracker (GitHub Issues by default).
 
 #### create_bead
 
-Create a new bead (issue/task).
+Create a new task in the project's tracker.
 
 ```json
 {
@@ -529,94 +556,94 @@ Create a new bead (issue/task).
 ```
 
 **Fields:**
-- `bead` (required): Bead payload object
-  - `title` (required): Bead title
+- `bead` (required): Task payload object
+  - `title` (required): Task title
   - `project_id` (required): Project identifier
   - `description` (optional): Detailed description
-  - `priority` (optional): Priority level (0-4, where 0=critical, 4=backlog)
-  - `type` (optional): Bead type ("task", "bug", "feature", "epic")
+  - `priority` (optional): Priority level (0-3, where 0=critical)
+  - `type` (optional): Task type ("task", "bug", "feature", "epic")
   - `tags` (optional): Array of tags
 
 **Returns:**
-- `bead_id`: Created bead identifier
+- `bead_id`: The new task's ID, e.g. `loom-124`
 
 #### close_bead
 
-Mark a bead as complete.
+Close a task.
 
 ```json
 {
   "type": "close_bead",
-  "bead_id": "bead-abc-123",
+  "bead_id": "loom-123",
   "reason": "Fixed authentication bug and added tests"
 }
 ```
 
 **Fields:**
-- `bead_id` (required): Bead identifier
+- `bead_id` (required): Task ID
 - `reason` (optional): Closure reason/notes
 
 **Returns:**
-- `bead_id`: Closed bead identifier
+- `bead_id`: Closed task ID
 
 #### escalate_ceo
 
-Escalate a bead to CEO for decision.
+Escalate a task to a CEO decision.
 
 ```json
 {
   "type": "escalate_ceo",
-  "bead_id": "bead-abc-123",
+  "bead_id": "loom-123",
   "reason": "Need architectural decision on database choice",
   "returned_to": "agent-456"
 }
 ```
 
 **Fields:**
-- `bead_id` (required): Bead to escalate
+- `bead_id` (required): Task to escalate
 - `reason` (optional): Escalation reason
 - `returned_to` (optional): Agent to return decision to
 
 **Returns:**
-- `decision_id`: Created decision bead identifier
+- `decision_id`: Created decision ID
 
 #### approve_bead
 
-Approve a bead in a workflow.
+Approve a task in a workflow.
 
 ```json
 {
   "type": "approve_bead",
-  "bead_id": "bead-abc-123",
+  "bead_id": "loom-123",
   "reason": "Code review passed, tests are comprehensive"
 }
 ```
 
 **Fields:**
-- `bead_id` (required): Bead to approve
+- `bead_id` (required): Task to approve
 - `reason` (optional): Approval reason
 
 **Returns:**
-- `bead_id`: Approved bead identifier
+- `bead_id`: Approved task ID
 
 #### reject_bead
 
-Reject a bead in a workflow.
+Reject a task in a workflow.
 
 ```json
 {
   "type": "reject_bead",
-  "bead_id": "bead-abc-123",
+  "bead_id": "loom-123",
   "reason": "Missing error handling in new code"
 }
 ```
 
 **Fields:**
-- `bead_id` (required): Bead to reject
+- `bead_id` (required): Task to reject
 - `reason` (required): Rejection reason
 
 **Returns:**
-- `bead_id`: Rejected bead identifier
+- `bead_id`: Rejected task ID
 - `reason`: Rejection reason
 
 ### Communication
@@ -635,7 +662,7 @@ Ask the user a follow-up question.
 **Fields:**
 - `question` (required): Question to ask
 
-**Note:** This creates a bead with the question for the user to answer.
+**Note:** This creates a task with the question for the user to answer.
 
 #### send_agent_message
 
@@ -684,7 +711,7 @@ Delegate task to QA agent:
   "message_body": "Please run full integration test suite for the authentication module",
   "message_payload": {
     "test_pattern": "TestAuth*",
-    "bead_id": "bead-abc-123"
+    "bead_id": "loom-123"
   }
 }
 ```
@@ -713,7 +740,7 @@ Notify project manager of completion:
 
 #### delegate_task
 
-Create a child bead and delegate it to another agent for task decomposition.
+Create a child task and delegate it to another agent for task decomposition.
 
 ```json
 {
@@ -722,20 +749,20 @@ Create a child bead and delegate it to another agent for task decomposition.
   "task_title": "Run integration tests for auth module",
   "task_description": "Execute full integration test suite for the authentication module, including edge cases and error handling",
   "task_priority": 2,
-  "parent_bead_id": "bead-abc-123"
+  "parent_bead_id": "loom-123"
 }
 ```
 
 **Fields:**
 - `delegate_to_role` (required): Role/persona to delegate task to
-- `task_title` (required): Title for the delegated task (child bead)
-- `task_description` (optional): Detailed description for the child bead
+- `task_title` (required): Title for the delegated task (child task)
+- `task_description` (optional): Detailed description for the child task
 - `task_priority` (optional): Priority 0-4 (P0=critical, P2=medium, P4=backlog). Defaults to 0 if not specified.
-- `parent_bead_id` (optional): Parent bead ID. If not provided, uses the current bead as parent.
+- `parent_bead_id` (optional): Parent task ID. If not provided, uses the current task as parent.
 
 **Returns:**
-- `child_bead_id`: ID of the newly created child bead
-- `parent_bead_id`: ID of the parent bead
+- `child_bead_id`: ID of the new child task
+- `parent_bead_id`: ID of the parent task
 - `delegate_to_role`: Role the task was delegated to
 - `task_title`: Title of the delegated task
 - `task_priority`: Priority assigned to the task
@@ -761,7 +788,7 @@ Delegate code review:
   "task_title": "Review authentication PR",
   "task_description": "Review PR #456 for security and code quality",
   "task_priority": 2,
-  "parent_bead_id": "bead-feature-auth"
+  "parent_bead_id": "loom-120"
 }
 ```
 
@@ -781,7 +808,7 @@ Delegate performance optimization:
 - **Task Decomposition**: Break down complex tasks into subtasks for specialized agents
 - **Parallel Work**: Delegate independent subtasks to multiple agents simultaneously
 - **Skill Matching**: Assign work to agents with specific expertise (QA, review, optimization)
-- **Dependency Tracking**: Parent bead tracks completion of all child beads
+- **Dependency Tracking**: The parent task tracks its child tasks
 
 ## Action Results
 
@@ -879,7 +906,7 @@ If an action fails, the result will have `status: "error"`:
 - `"patch failed"`: Patch couldn't be applied
 - `"test runner not configured"`: Test execution unavailable
 - `"command execution failed"`: Shell command returned non-zero exit
-- `"bead creator not configured"`: Bead operations unavailable
+- `"bead creator not configured"`: Task operations unavailable
 
 **Error Recovery:**
 
