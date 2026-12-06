@@ -20,6 +20,9 @@ func agentFacingDocs(t *testing.T) []string {
 		"AGENTS.md", "CLAUDE.md", "MEMORY.md",
 		"docs/LOOM_ARCHITECTURE.md", "docs/design/*.md",
 		"personas/default/*/*.md", "internal/tasks/*/SKILL.md",
+		// Written for people, but it describes exactly what an agent does
+		// with an auto-filed bug, and it used to describe an approval flow.
+		"docs/guide/developer/auto-bug-fix.md",
 	} {
 		matches, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {

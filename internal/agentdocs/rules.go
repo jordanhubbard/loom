@@ -23,7 +23,7 @@ var ceremonyPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\b(approval|review|qa|sign-?off)\s+(gate|step|stage|phase|checkpoint)s?\b`),
 }
 
-var negation = regexp.MustCompile(`(?i)\b(don'?t|do not|does not|never|no|not|nobody|without|instead of|isn'?t|won'?t|nor)\b`)
+var negation = regexp.MustCompile(`(?i)\b(don'?t|do not|doesn'?t|does not|never|no|not|nobody|without|instead of|isn'?t|won'?t|nor)\b`)
 
 // A markdown heading like "What you don't do" or "What frustrates me" turns
 // every line under it into a counter-example.

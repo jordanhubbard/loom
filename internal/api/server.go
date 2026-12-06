@@ -712,20 +712,36 @@ func (s *Server) recordAPIFailure(r *http.Request, statusCode int) {
 		return
 	}
 
-	title := fmt.Sprintf("P0 - API failure %s", key)
-	description := fmt.Sprintf(
-		"API request failed\n\nMethod: %s\nPath: %s\nStatus: %d\nQuery: %s\nRemote: %s\nUser: %s\nTimestamp: %s\n",
-		r.Method,
-		r.URL.Path,
-		statusCode,
-		r.URL.RawQuery,
-		r.RemoteAddr,
-		auth.GetUserIDFromRequest(r),
-		time.Now().UTC().Format(time.RFC3339),
-	)
-
-	_, err := s.app.CreateBead(title, description, models.TaskPriority(0), "task", projectID)
+	t := apiFailureTask(r, statusCode, key)
+	bead, err := s.app.CreateBead(t.Title, t.Description, t.Priority, t.Type, projectID)
 	s.recordAutoFileResult(err)
+	if err != nil {
+		return
+	}
+	// Tag it like every other auto-filed bug so AutoBugRouter routes it.
+	if _, err := s.app.UpdateBead(bead.ID, map[string]interface{}{"tags": t.Tags}); err != nil {
+		log.Printf("[WARN] Failed to tag API-failure task %s: %v", bead.ID, err)
+	}
+}
+
+// apiFailureTask builds the task I file for a failed API request.
+func apiFailureTask(r *http.Request, statusCode int, key string) *models.Task {
+	return &models.Task{
+		Title: fmt.Sprintf("P0 - API failure %s", key),
+		Description: fmt.Sprintf(
+			"API request failed\n\nMethod: %s\nPath: %s\nStatus: %d\nQuery: %s\nRemote: %s\nUser: %s\nTimestamp: %s\n",
+			r.Method,
+			r.URL.Path,
+			statusCode,
+			r.URL.RawQuery,
+			r.RemoteAddr,
+			auth.GetUserIDFromRequest(r),
+			time.Now().UTC().Format(time.RFC3339),
+		),
+		Priority: models.TaskPriority(0),
+		Type:     "task",
+		Tags:     []string{"auto-filed", "api-failure"},
+	}
 }
 
 const (

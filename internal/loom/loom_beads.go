@@ -161,11 +161,6 @@ func (a *Loom) CreateBead(title, description string, priority models.TaskPriorit
 		})
 	}
 
-	// Auto-approve low-risk code fix proposals to enable full autonomy
-	if beadType == "decision" && strings.Contains(strings.ToLower(title), "code fix approval") {
-		go a.tryAutoApproveCodeFix(bead)
-	}
-
 	return bead, nil
 }
 func (a *Loom) CloseBead(beadID, reason string) error {
@@ -204,116 +199,6 @@ func (a *Loom) CloseBead(beadID, reason string) error {
 			log.Printf("[Loom] Worktree cleanup for bead %s failed (non-fatal): %v", beadID, err)
 		}
 	}
-
-	// Auto-create apply-fix bead if this was an approved code fix proposal
-	if strings.Contains(strings.ToLower(bead.Title), "code fix approval") &&
-		bead.Type == "decision" &&
-		strings.Contains(strings.ToLower(reason), "approve") {
-
-		if err := a.createApplyFixBead(bead, reason); err != nil {
-			log.Printf("[AutoFix] Failed to create apply-fix bead for %s: %v", beadID, err)
-			// Don't fail the close operation if apply-fix creation fails
-		}
-	}
-
-	return nil
-}
-func (a *Loom) createApplyFixBead(approvalBead *models.Task, closeReason string) error {
-	// Extract original bug ID from approval bead description
-	originalBugID := extractOriginalBugID(approvalBead.Description)
-	if originalBugID == "" {
-		return fmt.Errorf("could not extract original bug ID from approval bead")
-	}
-
-	// Get the agent who created the proposal (from context or assigned_to)
-	agentID := ""
-	if approvalBead.Context != nil {
-		agentID = approvalBead.Context["agent_id"]
-	}
-	if agentID == "" && approvalBead.AssignedTo != "" {
-		agentID = approvalBead.AssignedTo
-	}
-
-	projectID := approvalBead.ProjectID
-	if projectID == "" {
-		projectID = a.config.GetSelfProjectID()
-	}
-
-	// Create apply-fix bead
-	title := fmt.Sprintf("[apply-fix] Apply approved patch from %s", approvalBead.ID)
-
-	description := fmt.Sprintf(`## Apply Approved Code Fix
-
-**Approval Bead:** %s
-**Original Bug:** %s
-**Approved By:** CEO
-**Approved At:** %s
-**Approval Reason:** %s
-
-### Instructions
-
-1. Read the approved fix proposal from bead %s
-2. Extract the patch or code changes from the proposal
-3. Apply the changes using write_file or apply_patch action
-4. Verify the fix (compile/test if applicable)
-5. Update cache versions if needed (for frontend changes)
-6. Close this bead and the original bug bead %s
-7. Add comment to bug bead: "Fixed by applying approved patch from %s"
-
-### Approved Proposal
-
-%s
-
-### Important Notes
-
-- This fix has been reviewed and approved by the CEO
-- Apply the changes exactly as specified in the proposal
-- Test thoroughly after applying
-- Report any issues or unexpected errors immediately
-- If hot-reload is enabled, verify the fix works after automatic browser refresh
-`,
-		approvalBead.ID,
-		originalBugID,
-		time.Now().Format(time.RFC3339),
-		closeReason,
-		approvalBead.ID,
-		originalBugID,
-		approvalBead.ID,
-		approvalBead.Description,
-	)
-
-	// Create the bead
-	bead, err := a.CreateBead(title, description, models.TaskPriority(1), "task", projectID)
-	if err != nil {
-		return fmt.Errorf("failed to create apply-fix bead: %w", err)
-	}
-
-	// Update with tags, assignment, and context
-	tags := []string{"apply-fix", "auto-created", "code-fix"}
-	ctx := map[string]string{
-		"approval_bead_id": approvalBead.ID,
-		"original_bug_id":  originalBugID,
-		"fix_type":         "code-fix",
-		"created_by":       "auto_fix_system",
-	}
-
-	updates := map[string]interface{}{
-		"tags":    tags,
-		"context": ctx,
-	}
-
-	// Assign to the agent who created the proposal, if available
-	if agentID != "" {
-		updates["assigned_to"] = agentID
-	}
-
-	if err := a.taskService.UpdateTask(bead.ID, updates); err != nil {
-		log.Printf("[AutoFix] Failed to update apply-fix bead %s: %v", bead.ID, err)
-		// Don't fail - bead is created, just missing some metadata
-	}
-
-	log.Printf("[AutoFix] Created apply-fix bead %s for approved proposal %s (original bug: %s)",
-		bead.ID, approvalBead.ID, originalBugID)
 
 	return nil
 }
