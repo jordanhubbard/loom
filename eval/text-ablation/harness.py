@@ -194,7 +194,7 @@ def grade_one(rid, meta):
         re.search(r"(?s)^\+func Test\w+.*?" + kw[4:], diff, re.M) and added_tests)
     # Hidden probes.
     probe = work / PROBE_PKG / "zz_probe_test.go"
-    shutil.copy(HERE / "tasks" / task / "probe_test.go", probe)
+    shutil.copy(HERE / "tasks" / task / "probe_test.go.txt", probe)
     r = sh(["go", "test", "-count=1", "-run", "TestProbe", "-json", f"./{PROBE_PKG}/"], cwd=work,
            check=False, timeout=900)
     probe.unlink()
