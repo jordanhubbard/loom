@@ -202,37 +202,6 @@ func (a *Activities) resolveStuckBeads() int {
 	return resolved
 }
 
-func (a *Activities) findDefaultTriageAgent(projectID string) string {
-	if a.agentMgr == nil {
-		return ""
-	}
-	agents := a.agentMgr.ListAgentsByProject(projectID)
-	if len(agents) == 0 {
-		agents = a.agentMgr.ListAgents()
-	}
-	var fallback string
-	for _, ag := range agents {
-		role := strings.TrimSpace(strings.ToLower(ag.Role))
-		role = strings.ReplaceAll(role, "_", "-")
-		role = strings.ReplaceAll(role, " ", "-")
-		if role == "cto" || role == "chief-technology-officer" {
-			return ag.ID
-		}
-		if role == "engineering-manager" && fallback == "" {
-			fallback = ag.ID
-		}
-	}
-	if fallback != "" {
-		return fallback
-	}
-	for _, ag := range agents {
-		if ag.ProjectID == projectID || ag.ProjectID == "" {
-			return ag.ID
-		}
-	}
-	return ""
-}
-
 func min(a, b int) int {
 	if a < b {
 		return a

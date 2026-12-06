@@ -3,18 +3,20 @@
 // post heartbeats, and claim work items from the shared work queue.
 //
 // Configuration (via environment variables):
-//   LOOM_RCC_URL          — RCC base URL (e.g. http://146.190.134.110:8789)
-//   LOOM_RCC_AGENT_TOKEN  — Agent bearer token (rcc-agent-<name>-<hash>)
-//   LOOM_RCC_AGENT_NAME   — Agent name for registration (default: "loom")
-//   LOOM_RCC_HOST         — Host identifier (default: os.Hostname())
-//   LOOM_RCC_ROLE         — Agent role (default: "autonomous-agent")
+//
+//	LOOM_RCC_URL          — RCC base URL (e.g. http://146.190.134.110:8789)
+//	LOOM_RCC_AGENT_TOKEN  — Agent bearer token (rcc-agent-<name>-<hash>)
+//	LOOM_RCC_AGENT_NAME   — Agent name for registration (default: "loom")
+//	LOOM_RCC_HOST         — Host identifier (default: os.Hostname())
+//	LOOM_RCC_ROLE         — Agent role (default: "autonomous-agent")
 //
 // Usage:
-//   client := rcc.NewClient(rcc.ConfigFromEnv())
-//   if err := client.Register(ctx); err != nil {
-//       log.Warn("RCC registration failed (not fatal):", err)
-//   }
-//   defer client.StopHeartbeat()
+//
+//	client := rcc.NewClient(rcc.ConfigFromEnv())
+//	if err := client.Register(ctx); err != nil {
+//	    log.Warn("RCC registration failed (not fatal):", err)
+//	}
+//	defer client.StopHeartbeat()
 package rcc
 
 import (
@@ -196,12 +198,12 @@ func (c *Client) StopHeartbeat() {
 
 // WorkQueueItem represents a single item from the RCC work queue.
 type WorkQueueItem struct {
-	ID          string `json:"id"`
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	Priority    string `json:"priority"`
-	Assignee    string `json:"assignee"`
-	Status      string `json:"status"`
+	ID          string   `json:"id"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Priority    string   `json:"priority"`
+	Assignee    string   `json:"assignee"`
+	Status      string   `json:"status"`
 	Tags        []string `json:"tags"`
 }
 
@@ -263,7 +265,9 @@ func (c *Client) ClaimItem(ctx context.Context, itemID string) (bool, error) {
 	if status != 200 {
 		return false, fmt.Errorf("claim HTTP %d: %s", status, string(respBytes))
 	}
-	var resp struct{ OK bool `json:"ok"` }
+	var resp struct {
+		OK bool `json:"ok"`
+	}
 	_ = json.Unmarshal(respBytes, &resp)
 	return resp.OK, nil
 }

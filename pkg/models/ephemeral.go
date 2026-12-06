@@ -36,7 +36,7 @@ type StatusBoardEntry struct {
 	Category   string                 `json:"category"` // e.g., "shipped", "blocked", "feedback", "priority"
 	Priority   string                 `json:"priority"` // P0, P1, P2, P3
 	PostedAt   time.Time              `json:"posted_at"`
-	UpdatedAt  time.Time             `json:"updated_at"`
+	UpdatedAt  time.Time              `json:"updated_at"`
 	Metadata   map[string]interface{} `json:"metadata"`
 }
 
