@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -417,12 +416,6 @@ func (e *Executor) maybeSpawnWorkers(ctx context.Context, projectID string) {
 	for i := 0; i < toSpawn; i++ {
 		go e.workerLoop(ctx, projectID)
 	}
-}
-
-// runShell executes a shell command, returning an error on non-zero exit.
-func runShell(ctx context.Context, cmd string) error {
-	c := exec.CommandContext(ctx, "sh", "-c", cmd)
-	return c.Run()
 }
 
 // recoverBlockedBeads is the mark-and-sweep recovery mechanism. It scans all
