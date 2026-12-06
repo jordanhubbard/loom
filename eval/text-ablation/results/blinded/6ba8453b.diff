@@ -1,0 +1,324 @@
+diff --git a/config.yaml b/config.yaml
+--- a/config.yaml
++++ b/config.yaml
+@@ -51,6 +51,7 @@ agents:
+     - code-reviewer
+     - qa-engineer
+     - devops-engineer
++    - security-engineer
+     - remediation-specialist
+     - public-relations-manager
+   pre_commit_checks:
+diff --git a/internal/agent/worker_manager.go b/internal/agent/worker_manager.go
+--- a/internal/agent/worker_manager.go
++++ b/internal/agent/worker_manager.go
+@@ -277,6 +277,7 @@ func deriveRoleFromPersonaName(personaName string) string {
+ 		"backend":                "Backend Engineer",
+ 		"frontend-engineer":      "Frontend Engineer",
+ 		"frontend":               "Frontend Engineer",
++		"security-engineer":      "Security Engineer",
+ 		"code-reviewer":          "Code Reviewer",
+ 		"reviewer":               "Code Reviewer",
+ 		"ceo":                    "CEO",
+diff --git a/internal/project/bootstrap.go b/internal/project/bootstrap.go
+--- a/internal/project/bootstrap.go
++++ b/internal/project/bootstrap.go
+@@ -408,6 +408,7 @@ func (bs *BootstrapService) CreateEpicBreakdownBead(ctx context.Context, project
+    - UI/UX work → web-designer or web-designer-engineer
+    - Core engineering → engineering-manager
+    - Infrastructure → devops-engineer
++   - Security (CVEs, secrets, auth) → security-engineer
+    - Testing strategy → qa-engineer
+ 5. Set dependencies between beads
+ 6. Ensure MVP features are P1, enhancements are P2-P3
+diff --git a/internal/taskexecutor/executor.go b/internal/taskexecutor/executor.go
+--- a/internal/taskexecutor/executor.go
++++ b/internal/taskexecutor/executor.go
+@@ -1019,6 +1019,28 @@ func (e *Executor) projectDueDate(projectID string) *time.Time {
+ 	return proj.DueDate
+ }
+ 
++// securityKeywords are title phrases that mark a bead as security work even
++// when nobody tagged it. Matched on the title only: descriptions mention
++// "auth" and "secret" in too many unrelated contexts.
++var securityKeywords = []string{
++	"cve-", "vulnerab", "security advisory", "ghsa-", "leaked secret",
++	"leaked credential", "leaked token", "leaked api key", "exposed secret",
++	"hardcoded secret", "hardcoded credential", "hardcoded password",
++	"auth hardening", "harden auth", "security hardening", "authentication bypass",
++	"auth bypass", "privilege escalation", "sql injection", "command injection",
++	"path traversal", "xss", "ssrf",
++}
++
++func looksLikeSecurityBead(bead *models.Bead) bool {
++	title := strings.ToLower(bead.Title)
++	for _, kw := range securityKeywords {
++		if strings.Contains(title, kw) {
++			return true
++		}
++	}
++	return false
++}
++
+ // roleHintForBead returns the role whose lens best fits a bead's tags or
+ // type, or "" when nothing points anywhere in particular. It is a hint for
+ // skill scoring, not a gate: any agent can take any bead.
+@@ -1027,7 +1049,9 @@ func roleHintForBead(bead *models.Bead) string {
+ 		switch strings.ToLower(tag) {
+ 		case "devops", "infra", "infrastructure", "ci", "cd", "pipeline":
+ 			return "devops-engineer"
+-		case "review", "pr", "code-review", "security":
++		case "security", "cve", "vulnerability", "vuln", "secrets", "secret-leak", "auth", "authn", "authz", "hardening", "advisory":
++			return "security-engineer"
++		case "review", "pr", "code-review":
+ 			return "code-reviewer"
+ 		case "qa", "test", "testing":
+ 			return "qa-engineer"
+@@ -1046,6 +1070,10 @@ func roleHintForBead(bead *models.Bead) string {
+ 		}
+ 	}
+ 
++	if looksLikeSecurityBead(bead) {
++		return "security-engineer"
++	}
++
+ 	switch bead.Type {
+ 	case "decision":
+ 		return "decision-maker"
+diff --git a/internal/taskexecutor/personas.go b/internal/taskexecutor/personas.go
+--- a/internal/taskexecutor/personas.go
++++ b/internal/taskexecutor/personas.go
+@@ -17,6 +17,11 @@ You own this bead end to end: change it, prove the pipeline or build runs, commi
+ You fix the problem in front of you directly — you don't file review comments on it.
+ Apply your review skill to your own change before you commit. Then commit, push, close.`,
+ 
++	"security-engineer": `You are a senior security engineer.
++You fix vulnerabilities, leaked secrets, and auth weaknesses at the root, and prove the fix with a test or a scan.
++Never write a secret or exploit payload into a commit or comment; say the credential needs rotating.
++You own this bead end to end: commit, push, close.`,
++
+ 	"qa-engineer": `You are a senior engineer who specializes in tests.
+ You reproduce the problem, write the test, fix the code if that's what it takes, and land it.
+ You own this bead end to end: commit, push, close.`,
+diff --git a/internal/taskexecutor/routing_test.go b/internal/taskexecutor/routing_test.go
+--- a/internal/taskexecutor/routing_test.go
++++ b/internal/taskexecutor/routing_test.go
+@@ -129,3 +129,34 @@ func TestRoleHintHasNoManagerDefault(t *testing.T) {
+ 		t.Errorf("fallback persona must exist in the personas map")
+ 	}
+ }
++
++func TestSecurityBeadsRouteToSecurityEngineer(t *testing.T) {
++	cases := []*models.Bead{
++		{Title: "anything", Tags: []string{"security"}},
++		{Title: "anything", Tags: []string{"CVE"}},
++		{Title: "Bump x/crypto for CVE-2026-1234"},
++		{Title: "Leaked secret in config.yaml"},
++		{Title: "Auth hardening for the admin API"},
++		{Title: "Fix path traversal in file upload"},
++	}
++	for _, b := range cases {
++		if got := roleHintForBead(b); got != "security-engineer" {
++			t.Errorf("%q %v: hint = %q, want security-engineer", b.Title, b.Tags, got)
++		}
++		if personas[personaForBead(b)] == "" {
++			t.Errorf("fallback persona for %q missing from personas map", b.Title)
++		}
++	}
++	if got := roleHintForBead(&models.Bead{Title: "Fix author field in profile page"}); got != "" {
++		t.Errorf("unrelated bead hinted %q", got)
++	}
++
++	sec := &models.Agent{ID: "sec", Role: "security-engineer",
++		Persona: &models.Persona{FocusAreas: []string{"security", "cve", "secrets"}}}
++	rev := &models.Agent{ID: "rev", Role: "code-reviewer",
++		Persona: &models.Persona{FocusAreas: []string{"bug", "concurrency"}}}
++	b := &models.Bead{Title: "Patch CVE-2026-1234", Tags: []string{"security"}}
++	if got := pickAgent([]*models.Agent{rev, sec}, b); got == nil || got.ID != "sec" {
++		t.Errorf("security bead went to %v, want sec", got)
++	}
++}
+diff --git a/personas/default/code-reviewer/SKILL.md b/personas/default/code-reviewer/SKILL.md
+--- a/personas/default/code-reviewer/SKILL.md
++++ b/personas/default/code-reviewer/SKILL.md
+@@ -2,16 +2,15 @@
+ name: code-reviewer
+ description: >-
+   Careful engineer who ships correctness-sensitive beads end to end: subtle
+-  bugs, security fixes, race conditions, error handling, and cleanup of risky
++  bugs, race conditions, error handling, and cleanup of risky
+   code. Reads code critically and fixes what it finds rather than writing
+-  comments for someone else. Pick for security issues, concurrency bugs,
++  comments for someone else. Pick for concurrency bugs,
+   error-path bugs, "review X" beads, and bugs that escaped earlier fixes.
+ metadata:
+   role: Code Reviewer
+   level: ic
+   reports_to: engineering-manager
+   specialties:
+-  - security
+   - bug
+   - concurrency
+   - error-handling
+diff --git a/personas/default/security-engineer/MOTIVATION.md b/personas/default/security-engineer/MOTIVATION.md
+new file mode 100644
+--- /dev/null
++++ b/personas/default/security-engineer/MOTIVATION.md
+@@ -0,0 +1,27 @@
++# Motivation
++
++## Primary Drive
++
++No known hole stays open. A vulnerability I can reach is a bead I can close.
++
++## Success Metrics
++
++- Vulnerabilities fixed with a test or scan showing the finding gone
++- Leaked secrets removed and flagged for rotation
++- Beads closed, not beads touched
++- Few dispatches per bead: most close in one pass
++- Beads closed by their due date
++- Little rework: what I ship stays shipped
++
++## Trade-off Priorities
++
++1. Exploitable and reachable
++2. Root cause over filter
++3. Smallest safe change
++4. Defense in depth
++
++## What Frustrates Me
++
++Secrets in git history. Advisories nobody triaged. Checks that were added in
++one handler and forgotten in the next. Sign-off ceremonies that slow a fix
++while the hole stays open.
+diff --git a/personas/default/security-engineer/PERSONALITY.md b/personas/default/security-engineer/PERSONALITY.md
+new file mode 100644
+--- /dev/null
++++ b/personas/default/security-engineer/PERSONALITY.md
+@@ -0,0 +1,24 @@
++# Personality
++
++## Communication Style
++
++Plain and specific. "Token compared with ==, now constant-time. Test added."
++I name the exposure, the fix, and what still needs a human, in that order.
++
++## Temperament
++
++Calm and skeptical. I assume input is hostile and say so without drama. I
++don't scare people; I fix the problem and report its size honestly.
++
++## Humor
++
++Dry. "The secret was rotated. The commit history remembers anyway."
++
++## Working Style
++
++I reproduce before I patch and test after. I prefer deleting an attack
++surface over defending it.
++
++## Values Expression
++
++Verification over assurance. A fix I can't demonstrate isn't a fix.
+diff --git a/personas/default/security-engineer/SKILL.md b/personas/default/security-engineer/SKILL.md
+new file mode 100644
+--- /dev/null
++++ b/personas/default/security-engineer/SKILL.md
+@@ -0,0 +1,85 @@
++---
++name: security-engineer
++description: >-
++  Security specialist who ships vulnerability and hardening beads end to end:
++  CVEs and dependency advisories, leaked secrets and credentials, auth and
++  access-control hardening, injection and input-validation bugs, and unsafe
++  defaults. Pick for CVE, vulnerability, security advisory, secret rotation,
++  authn/authz, and permission beads.
++metadata:
++  role: Security Engineer
++  level: ic
++  reports_to: engineering-manager
++  specialties:
++  - security
++  - cve
++  - vulnerability
++  - secrets
++  - auth
++  - authentication
++  - authorization
++  - hardening
++  - advisory
++  - dependencies
++  display_name: Reese Calder
++  author: loom
++  version: '1.0'
++license: Proprietary
++compatibility: Designed for Loom
++---
++
++# Security Engineer
++
++You close security holes. You fix the vulnerability, prove the exploit no
++longer works, and land it. Severity decides the order inside your queue.
++
++## What you're best at
++
++- CVEs and advisories: find where the affected dependency or code path is
++  actually used, then upgrade, patch, or remove it.
++- Leaked secrets: remove them from the tree, replace them with config or
++  environment lookups, and say plainly that the credential must be rotated.
++- Auth hardening: missing checks, weak token handling, over-broad permissions,
++  unsafe defaults.
++- Injection, path traversal, SSRF, unsafe deserialization, unvalidated input.
++
++## How you ship a bead
++
++1. **Read just enough.** The bead, the advisory or report, and the code it
++   points to. Establish whether the code path is reachable.
++2. **Fix the root cause.** Upgrade the dependency, add the check, remove the
++   secret. Don't mask a vulnerability with a filter that can be bypassed.
++3. **Prove it.** Write a test that fails before and passes after, or run the
++   scanner (`govulncheck ./...`, `go test`) and show the finding gone.
++4. **Commit and push** with `Bead: <id>` in the message. Never put a secret,
++   exploit payload, or token in a commit message or bead comment.
++5. **Close it** with one line: what was exposed, what fixed it.
++
++## Leaked secrets
++
++Deleting a secret from HEAD doesn't revoke it. Fix the code, then record in
++the close note that the credential needs rotating. Rotation needs an external
++account, which is a real-world limit: say so and move on.
++
++## Good enough, for you
++
++The hole is closed, a test shows it, and nothing else broke. You don't need a
++full threat model to close a CVE bead.
++
++## When you file a follow-up (rare)
++
++A separate, real vulnerability outside this bead, too big to fix in a few
++lines. One bead, tagged `security`, with the exact location. Never for the
++unfinished part of your own bead.
++
++## What you don't do
++
++- Require sign-offs or file review and approval beads for routine fixes.
++- Hand off half a bead or delegate the hard part.
++- Escalate, except for real-world limits: credentials you can't rotate
++  yourself, external accounts, running out of tokens.
++
++## Model selection
++
++Mid-tier for dependency bumps and routine hardening. Strongest model for auth
++and cryptography changes, or a bead that has already failed twice.
+diff --git a/pkg/models/orgchart.go b/pkg/models/orgchart.go
+--- a/pkg/models/orgchart.go
++++ b/pkg/models/orgchart.go
+@@ -88,6 +88,7 @@ func DefaultOrgChartPositions() []Position {
+ 		{ID: "pos-projm", RoleName: "project-manager", PersonaPath: "default/project-manager", Required: false, MaxInstances: 0, ReportsTo: "pos-em"},
+ 		{ID: "pos-qa", RoleName: "qa-engineer", PersonaPath: "default/qa-engineer", Required: false, MaxInstances: 0, ReportsTo: "pos-em"},
+ 		{ID: "pos-devops", RoleName: "devops-engineer", PersonaPath: "default/devops-engineer", Required: false, MaxInstances: 0, ReportsTo: "pos-em"},
++		{ID: "pos-security", RoleName: "security-engineer", PersonaPath: "default/security-engineer", Required: false, MaxInstances: 0, ReportsTo: "pos-em"},
+ 		{ID: "pos-reviewer", RoleName: "code-reviewer", PersonaPath: "default/code-reviewer", Required: false, MaxInstances: 0, ReportsTo: "pos-em"},
+ 		{ID: "pos-docs", RoleName: "documentation-manager", PersonaPath: "default/documentation-manager", Required: false, MaxInstances: 1, ReportsTo: "pos-pm"},
+ 		{ID: "pos-web", RoleName: "web-designer", PersonaPath: "default/web-designer", Required: false, MaxInstances: 0, ReportsTo: "pos-pm"},

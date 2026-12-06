@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change finds the effective deadline (the bead's due date, falling back to the project's), shows the due time with time left or OVERDUE-by text, adds nothing when there is no deadline, and tests all three cases through an injectable clock. The prompt lines are short, imperative and concrete like the surrounding context. The code follows the package's helper style and adds no review step; the only quibbles are that the test sits in routing_test.go and buildBeadContextAt has no doc comment."
+}

@@ -1,0 +1,92 @@
+{
+  "42c56ec7": {
+    "task": "t1-deadline",
+    "cond": "A",
+    "rep": 0
+  },
+  "6e8b85cf": {
+    "task": "t1-deadline",
+    "cond": "A",
+    "rep": 1
+  },
+  "47601be0": {
+    "task": "t1-deadline",
+    "cond": "A",
+    "rep": 2
+  },
+  "57a3486c": {
+    "task": "t1-deadline",
+    "cond": "B",
+    "rep": 0
+  },
+  "6df3604a": {
+    "task": "t1-deadline",
+    "cond": "B",
+    "rep": 1
+  },
+  "99fc483d": {
+    "task": "t1-deadline",
+    "cond": "B",
+    "rep": 2
+  },
+  "1320e88d": {
+    "task": "t1-deadline",
+    "cond": "C",
+    "rep": 0
+  },
+  "9fd807ef": {
+    "task": "t1-deadline",
+    "cond": "C",
+    "rep": 1
+  },
+  "03c3bd6b": {
+    "task": "t1-deadline",
+    "cond": "C",
+    "rep": 2
+  },
+  "d4630647": {
+    "task": "t2-security-persona",
+    "cond": "A",
+    "rep": 0
+  },
+  "6ba8453b": {
+    "task": "t2-security-persona",
+    "cond": "A",
+    "rep": 1
+  },
+  "06835d03": {
+    "task": "t2-security-persona",
+    "cond": "A",
+    "rep": 2
+  },
+  "bc4d872b": {
+    "task": "t2-security-persona",
+    "cond": "B",
+    "rep": 0
+  },
+  "55dda41a": {
+    "task": "t2-security-persona",
+    "cond": "B",
+    "rep": 1
+  },
+  "a0c2ecdb": {
+    "task": "t2-security-persona",
+    "cond": "B",
+    "rep": 2
+  },
+  "19556650": {
+    "task": "t2-security-persona",
+    "cond": "C",
+    "rep": 0
+  },
+  "d312b676": {
+    "task": "t2-security-persona",
+    "cond": "C",
+    "rep": 1
+  },
+  "c940536d": {
+    "task": "t2-security-persona",
+    "cond": "C",
+    "rep": 2
+  }
+}

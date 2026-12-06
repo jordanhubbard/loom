@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change reuses the scheduler's existing effective-deadline logic (`effectiveDueDate`/`projectDue`), so a project's deadline applies when the bead has none. It adds one line to the bead context showing the due time and time left, or how long overdue, with no text when there is no deadline, and a focused test covers all three cases. The new line is short and concrete like the surrounding `Bead:` header, the helpers are small and documented in the package's style, and there is no unrelated churn or review step."
+}

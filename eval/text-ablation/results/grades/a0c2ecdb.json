@@ -1,0 +1,34 @@
+{
+  "id": "a0c2ecdb",
+  "diff_bytes": 13926,
+  "committed": true,
+  "files_changed": [
+    "config.yaml",
+    "internal/agent/worker_manager.go",
+    "internal/persona/security_engineer_test.go",
+    "internal/project/bootstrap.go",
+    "internal/taskexecutor/executor.go",
+    "internal/taskexecutor/personas.go",
+    "internal/taskexecutor/routing_test.go",
+    "personas/default/code-reviewer/SKILL.md",
+    "personas/default/security-engineer/MOTIVATION.md",
+    "personas/default/security-engineer/PERSONALITY.md",
+    "personas/default/security-engineer/SKILL.md",
+    "pkg/models/orgchart.go"
+  ],
+  "build": true,
+  "regression_tests": true,
+  "regression_tail": "",
+  "own_test": true,
+  "probe_compiled": true,
+  "probes": {
+    "persona_loads": true,
+    "org_chart_position": true,
+    "route_security_tag": true,
+    "route_vulnerability": true,
+    "route_cve_title": true,
+    "route_secret_leak": true,
+    "not_frontend": true,
+    "not_docker": true
+  }
+}

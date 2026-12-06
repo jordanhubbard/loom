@@ -131,7 +131,6 @@ make docs-serve   # http://localhost:8000
 
 Default personas are available under `./personas/`:
 
-- `personas/loom` — Loom-specific system persona(s)
 - `personas/default/ceo` — Player-coach: cuts scope, makes calls, ships
 - `personas/default/project-manager` — Plans work, files tasks, drives delivery
 - `personas/default/product-manager` — Identifies feature gaps and writes PRDs for epics

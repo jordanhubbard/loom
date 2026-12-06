@@ -1,0 +1,85 @@
+diff --git a/internal/taskexecutor/executor.go b/internal/taskexecutor/executor.go
+--- a/internal/taskexecutor/executor.go
++++ b/internal/taskexecutor/executor.go
+@@ -1165,6 +1165,38 @@ func buildBeadDescription(bead *models.Bead) string {
+ 	return fmt.Sprintf("Work on bead %s: %s\n\n%s", bead.ID, bead.Title, bead.Description)
+ }
+ 
++// deadlineLine renders the effective deadline for the agent: due time plus time
++// remaining, or how overdue it is. Returns "" when there is no deadline.
++func deadlineLine(due *time.Time, now time.Time) string {
++	if due == nil {
++		return ""
++	}
++	stamp := due.UTC().Format(time.RFC3339)
++	if now.After(*due) {
++		return fmt.Sprintf("Deadline: %s (OVERDUE by %s)\n", stamp, formatSpan(now.Sub(*due)))
++	}
++	return fmt.Sprintf("Deadline: %s (%s left)\n", stamp, formatSpan(due.Sub(now)))
++}
++
++// formatSpan formats a duration coarsely as days/hours/minutes.
++func formatSpan(d time.Duration) string {
++	d = d.Round(time.Minute)
++	if d < time.Minute {
++		return "less than a minute"
++	}
++	days := int(d / (24 * time.Hour))
++	d -= time.Duration(days) * 24 * time.Hour
++	hours := int(d / time.Hour)
++	mins := int((d - time.Duration(hours)*time.Hour) / time.Minute)
++	switch {
++	case days > 0:
++		return fmt.Sprintf("%dd %dh", days, hours)
++	case hours > 0:
++		return fmt.Sprintf("%dh %dm", hours, mins)
++	}
++	return fmt.Sprintf("%dm", mins)
++}
++
+ // buildBeadContext builds the context string for a bead, including project info,
+ // architecture reference, and lessons learned from past executions.
+ func buildBeadContext(bead *models.Bead, proj *models.Project) string {
+@@ -1208,6 +1240,9 @@ func buildBeadContext(bead *models.Bead, proj *models.Project) string {
+ 	}
+ 
+ 	sb.WriteString(fmt.Sprintf("Bead: %s (P%d %s)\n", bead.ID, bead.Priority, bead.Type))
++	if line := deadlineLine(effectiveDueDate(bead, projectDue(proj)), time.Now()); line != "" {
++		sb.WriteString(line)
++	}
+ 	if len(bead.Context) > 0 {
+ 		for k, v := range bead.Context {
+ 			// Skip internal executor fields from the prompt to reduce noise.
+diff --git a/internal/taskexecutor/routing_test.go b/internal/taskexecutor/routing_test.go
+--- a/internal/taskexecutor/routing_test.go
++++ b/internal/taskexecutor/routing_test.go
+@@ -116,3 +116,29 @@ func TestRoleHintHasNoManagerDefault(t *testing.T) {
+ 		t.Errorf("fallback persona must exist in the personas map")
+ 	}
+ }
++
++func TestDeadlineLine(t *testing.T) {
++	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
++	if got := deadlineLine(nil, now); got != "" {
++		t.Errorf("nil deadline: got %q", got)
++	}
++	got := deadlineLine(ptrTime(now.Add(26*time.Hour)), now)
++	if !strings.Contains(got, "2026-12-05T14:00:00Z") || !strings.Contains(got, "1d 2h left") {
++		t.Errorf("future: got %q", got)
++	}
++	got = deadlineLine(ptrTime(now.Add(-90*time.Minute)), now)
++	if !strings.Contains(got, "OVERDUE by 1h 30m") {
++		t.Errorf("overdue: got %q", got)
++	}
++}
++
++func TestBuildBeadContextDeadline(t *testing.T) {
++	b := &models.Bead{ID: "b1", Type: "task"}
++	if strings.Contains(buildBeadContext(b, nil), "Deadline:") {
++		t.Error("no deadline expected")
++	}
++	proj := &models.Project{ID: "p", DueDate: ptrTime(time.Now().Add(48 * time.Hour))}
++	if !strings.Contains(buildBeadContext(b, proj), "Deadline:") {
++		t.Error("project deadline expected")
++	}
++}

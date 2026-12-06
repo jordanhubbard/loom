@@ -378,8 +378,7 @@ Instructions, guidelines, and behavioral rules for agent roles.
 
 ### Model Definition
 
-**File Storage**: `personas/*/name.md`  
-**Categories**: `personas/default/` (standard roles), `personas/loom/` (system roles)
+**Location**: `personas/default/<role>/SKILL.md`
 
 **Structure**:
 

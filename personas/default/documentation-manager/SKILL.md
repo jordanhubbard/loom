@@ -36,8 +36,8 @@ than no docs.
 - Writing the example a reader actually needs: a command, then one line on what it does.
 - Changelog entries for user-visible changes.
 
-Follow the project's voice. For Loom, that's `docs/PERSONA.md`: first
-person, direct, concrete, no filler.
+Follow the project's voice. For Loom: first person, direct, concrete, no
+filler. `AGENTS.md` says the rest.
 
 ## How you ship a bead
 

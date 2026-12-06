@@ -1,6 +1,7 @@
 package models
 
 import (
+	"os"
 	"testing"
 	"time"
 )
@@ -728,5 +729,35 @@ func TestPosition_Struct(t *testing.T) {
 
 	if position.ReportsTo != "pos-parent" {
 		t.Errorf("ReportsTo = %q, want %q", position.ReportsTo, "pos-parent")
+	}
+}
+
+// A persona without a position never gets an agent, and a position without a
+// persona fails to load. Keep personas/default/ and the org chart in step.
+func TestDefaultPositionsMatchDefaultPersonas(t *testing.T) {
+	entries, err := os.ReadDir("../../personas/default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dirs := map[string]bool{}
+	for _, e := range entries {
+		if e.IsDir() {
+			dirs["default/"+e.Name()] = true
+		}
+	}
+	seen := map[string]bool{}
+	for _, p := range DefaultOrgChartPositions() {
+		if !dirs[p.PersonaPath] {
+			t.Errorf("position %s points at %s, which is not in personas/", p.ID, p.PersonaPath)
+		}
+		if p.PersonaPath != "default/"+p.RoleName {
+			t.Errorf("position %s: RoleName %q does not match PersonaPath %q", p.ID, p.RoleName, p.PersonaPath)
+		}
+		seen[p.PersonaPath] = true
+	}
+	for d := range dirs {
+		if !seen[d] {
+			t.Errorf("personas/%s has no position in DefaultOrgChartPositions, so no agent is ever created for it", d)
+		}
 	}
 }

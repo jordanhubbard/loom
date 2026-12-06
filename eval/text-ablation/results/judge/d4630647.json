@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona and wires it in everywhere it needs to be: config, org chart and the executor persona prompt. It also reroutes security tags and security-flavoured titles away from code-reviewer, removes security from the reviewer's specialties so focus-area matching prefers the new persona, and adds tests for both hinting and agent picking; the keyword list is a bit ad hoc but works. The persona files match the existing structure (SKILL.md frontmatter with specialties, first-person MOTIVATION and PERSONALITY), and the persona explicitly ships its own fixes and refuses to approve, gate or file review or sign-off beads."
+}

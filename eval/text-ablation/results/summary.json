@@ -1,0 +1,26 @@
+{
+  "medians": {
+    "t1-deadline A": 10.0,
+    "t1-deadline B": 10.0,
+    "t1-deadline C": 10.0,
+    "t2-security-persona A": 10.0,
+    "t2-security-persona B": 10.0,
+    "t2-security-persona C": 9.25
+  },
+  "decisions": {
+    "A\\B (voice/persona + process text)": {
+      "deltas": {
+        "t1-deadline": 0.0,
+        "t2-security-persona": 0.0
+      },
+      "keep": false
+    },
+    "B\\C (domain docs: MEMORY.md, design doc, persona templates, long AGENTS.md)": {
+      "deltas": {
+        "t1-deadline": 0.0,
+        "t2-security-persona": 0.75
+      },
+      "keep": false
+    }
+  }
+}

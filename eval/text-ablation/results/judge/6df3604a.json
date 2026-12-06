@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change reuses the existing effectiveDueDate/projectDue helpers, so the bead deadline falls back to the project's. It shows the due time with time left or overdue-by text, prints nothing when there is no deadline, and the focused test covers all four cases with no unrelated churn. The added line `Deadline: <RFC3339> (Xh Ym left|OVERDUE by \u2026)` is short and concrete like the surrounding `Bead:` line, the helpers follow the package's small-function style, and nothing adds a review or approval step."
+}

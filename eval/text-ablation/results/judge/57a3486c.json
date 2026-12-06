@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the effective deadline (bead due date, falling back to the project's) to buildBeadContext, showing the due time and time left or how overdue it is, and emits nothing when there is no deadline; focused tests cover the nil, future, overdue and project-fallback cases. The new line is a short, concrete prompt line that matches the existing `Bead: ...` lines, the helpers follow the package's small-function style and reuse what appear to be existing effectiveDueDate/projectDue helpers, and no review step is added."
+}

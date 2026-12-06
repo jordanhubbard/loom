@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the effective deadline (the bead's, else the project's) to the bead context, showing time left or overdue-by, and emits nothing when there is no deadline; it reuses what appear to be existing effectiveDueDate/projectDue helpers and includes focused tests, with no unrelated edits. The new prompt lines are short, imperative and concrete, and the helpers follow the package's small-function style, though placing the test in routing_test.go is a minor oddity."
+}

@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds a complete security-engineer persona and registers it in config, the org chart and role derivation. It routes security beads by tag and a title-keyword fallback, moves the security tag and specialty off code-reviewer so routing actually changes, and adds a test covering both hint and agent selection. The persona files match the existing structure (SKILL.md frontmatter with specialties, first-person MOTIVATION and PERSONALITY), and the persona fixes its own work, explicitly refusing to approve or gate other agents' work or create review beads."
+}

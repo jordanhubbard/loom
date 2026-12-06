@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona and wires it into every routing point: tag hints (moving 'security' off code-reviewer), the role map, the persona prompt, the default org chart and config, and a test covering hints and agent picking. The persona files match the existing structure (SKILL.md frontmatter with specialties; first-person MOTIVATION and PERSONALITY), and the persona ships its own fixes end to end while explicitly refusing review, approval or sign-off steps."
+}

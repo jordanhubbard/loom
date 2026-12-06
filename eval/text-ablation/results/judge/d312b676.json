@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona and registers it everywhere it is needed: config, org chart, role derivation and the persona prompt map. It reroutes the security, CVE, vulnerability, secrets and advisory tags away from code-reviewer, adds title-keyword routing for untagged beads, and includes a focused test. The persona files match the existing structure (SKILL.md frontmatter with specialties, first-person MOTIVATION and PERSONALITY), and the persona explicitly ships its own work without approving others' work or creating review, QA or approval beads."
+}

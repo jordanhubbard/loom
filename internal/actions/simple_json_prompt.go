@@ -20,7 +20,7 @@ Pattern:
   {"action": "...", "notes": "Thought: Edit done. Acting: building to verify."}
   → ...continue until commit and done
 
-## Budget: You have ~25 iterations. Spend them wisely:
+## Budget: your iterations are limited. Spend them like this:
 - Iterations 1-3: Locate (scope ONCE, then search/read specific files — never repeat scope on the same path)
 - Iterations 4-15: Change (edit or write files)
 - Iterations 16-18: Build and test to verify

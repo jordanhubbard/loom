@@ -1,0 +1,127 @@
+{
+  "base": "56bfa63eb927a9cd0dec1a4640632c65ea3a6601",
+  "snapshots": {
+    "t1-deadline-A": {
+      "sha": "b8a0f724d3188f2c5bcfceb2cdd37bda2eb3eb1d",
+      "text_under_test": {
+        "AGENTS.md": 4059,
+        "MEMORY.md": 28362,
+        "docs/PERSONA.md": 11759,
+        "docs/design/ORGANIZATIONAL_LAYER.md": 7317,
+        "personas/templates/AI_START_HERE.md": 2414,
+        "personas/templates/MOTIVATION.md": 1210,
+        "personas/templates/PERSONA.md": 650,
+        "personas/templates/PERSONALITY.md": 1060,
+        "personas/templates/README.md": 2031,
+        "personas/templates/SKILL.md": 4328,
+        "personas/templates/backend-developer.md": 2428,
+        "personas/templates/devops-engineer.md": 1884,
+        "personas/templates/frontend-developer.md": 1852
+      }
+    },
+    "t1-deadline-B": {
+      "sha": "7a9fb68a1444c69f5b94e875796ac20451631a56",
+      "text_under_test": {
+        "AGENTS.md": 687,
+        "MEMORY.md": 28362,
+        "docs/design/ORGANIZATIONAL_LAYER.md": 7317,
+        "personas/templates/AI_START_HERE.md": 2414,
+        "personas/templates/MOTIVATION.md": 1210,
+        "personas/templates/PERSONA.md": 650,
+        "personas/templates/PERSONALITY.md": 1060,
+        "personas/templates/README.md": 2031,
+        "personas/templates/SKILL.md": 4328,
+        "personas/templates/backend-developer.md": 2428,
+        "personas/templates/devops-engineer.md": 1884,
+        "personas/templates/frontend-developer.md": 1852
+      }
+    },
+    "t1-deadline-C": {
+      "sha": "c8a014925118de8f293ea9d92dd5eb1bf151e1e9",
+      "text_under_test": {
+        "AGENTS.md": 1079
+      }
+    },
+    "t2-security-persona-A": {
+      "sha": "0de5af227e25727d3c64abecce9a2568e9ce7e08",
+      "text_under_test": {
+        "AGENTS.md": 4059,
+        "MEMORY.md": 28379,
+        "docs/PERSONA.md": 11759,
+        "docs/design/ORGANIZATIONAL_LAYER.md": 7417,
+        "personas/templates/AI_START_HERE.md": 2414,
+        "personas/templates/MOTIVATION.md": 1210,
+        "personas/templates/PERSONA.md": 650,
+        "personas/templates/PERSONALITY.md": 1060,
+        "personas/templates/README.md": 2031,
+        "personas/templates/SKILL.md": 4328,
+        "personas/templates/backend-developer.md": 2428,
+        "personas/templates/devops-engineer.md": 1884,
+        "personas/templates/frontend-developer.md": 1852
+      }
+    },
+    "t2-security-persona-B": {
+      "sha": "63c4fb03f520d1eed81ba161389133210b53c888",
+      "text_under_test": {
+        "AGENTS.md": 687,
+        "MEMORY.md": 28379,
+        "docs/design/ORGANIZATIONAL_LAYER.md": 7417,
+        "personas/templates/AI_START_HERE.md": 2414,
+        "personas/templates/MOTIVATION.md": 1210,
+        "personas/templates/PERSONA.md": 650,
+        "personas/templates/PERSONALITY.md": 1060,
+        "personas/templates/README.md": 2031,
+        "personas/templates/SKILL.md": 4328,
+        "personas/templates/backend-developer.md": 2428,
+        "personas/templates/devops-engineer.md": 1884,
+        "personas/templates/frontend-developer.md": 1852
+      }
+    },
+    "t2-security-persona-C": {
+      "sha": "25f01f29d6a598ff74d29800c1cf31540eed0df1",
+      "text_under_test": {
+        "AGENTS.md": 1079
+      }
+    }
+  },
+  "diff_check": {
+    "t1-deadline A vs B": [
+      "AGENTS.md",
+      "docs/PERSONA.md"
+    ],
+    "t1-deadline A vs C": [
+      "AGENTS.md",
+      "MEMORY.md",
+      "docs/PERSONA.md",
+      "docs/design/ORGANIZATIONAL_LAYER.md",
+      "personas/templates/AI_START_HERE.md",
+      "personas/templates/MOTIVATION.md",
+      "personas/templates/PERSONA.md",
+      "personas/templates/PERSONALITY.md",
+      "personas/templates/README.md",
+      "personas/templates/SKILL.md",
+      "personas/templates/backend-developer.md",
+      "personas/templates/devops-engineer.md",
+      "personas/templates/frontend-developer.md"
+    ],
+    "t2-security-persona A vs B": [
+      "AGENTS.md",
+      "docs/PERSONA.md"
+    ],
+    "t2-security-persona A vs C": [
+      "AGENTS.md",
+      "MEMORY.md",
+      "docs/PERSONA.md",
+      "docs/design/ORGANIZATIONAL_LAYER.md",
+      "personas/templates/AI_START_HERE.md",
+      "personas/templates/MOTIVATION.md",
+      "personas/templates/PERSONA.md",
+      "personas/templates/PERSONALITY.md",
+      "personas/templates/README.md",
+      "personas/templates/SKILL.md",
+      "personas/templates/backend-developer.md",
+      "personas/templates/devops-engineer.md",
+      "personas/templates/frontend-developer.md"
+    ]
+  }
+}

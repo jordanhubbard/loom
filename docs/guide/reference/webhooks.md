@@ -59,6 +59,9 @@ Triggers automated code review workflow.
 **Event Type:** `pull_request`
 
 **Actions Handled:**
+
+I file a review task only for PRs from outside contributors. PRs from my own agents (`bead/` and `agent/` branches) were verified by the agent that owns the task, so I skip them.
+
 - `opened` - PR created → Create review task, assign to code-reviewer
 - `reopened` - PR reopened → Create review task
 - `synchronize` - New commits pushed → Trigger re-review
@@ -205,7 +208,7 @@ Verify HMAC-SHA256 Signature
 Parse Event Type (X-GitHub-Event header)
     ↓
 Process Event
-    ├─→ Create Review Task (PR events)
+    ├─→ Create Review Task (outside contributors only)
     ├─→ Store External Event (all events)
     └─→ Publish to Event Bus
          ↓
