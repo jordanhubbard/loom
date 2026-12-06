@@ -117,3 +117,13 @@ are held to the doc lints.
   only sat in the system prompt. Any path an agent touched outside its clone
   is flagged as a leak.
 - Recurring failure modes. Each one becomes a test or lint, not new prose.
+
+## Deviations (logged as they happened)
+
+1. **t1 probe regex, before any grading.** While the first replicates ran, one
+   transcript showed a correct `4h 59m left` that the time-left probe would
+   have failed, because the regex allowed no space between hours and minutes.
+   I widened both time probes to allow whitespace and spelled-out units, and
+   re-checked that the shipped solution still passes 8/8. The change applies
+   to every replicate the same way. Grading hadn't started, and the key
+   (id → condition) was unread.

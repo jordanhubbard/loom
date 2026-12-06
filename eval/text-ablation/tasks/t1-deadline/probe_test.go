@@ -49,7 +49,7 @@ func TestProbeT1(t *testing.T) {
 		}
 	})
 	t.Run("future_time_left", func(t *testing.T) {
-		re := regexp.MustCompile(`(?i)(4h5\dm|5h0m|\b5h\b|\b5 ?hours?\b|4 ?hours?,? 5\d|\b(299|300) ?min)`)
+		re := regexp.MustCompile(`(?i)(\b4\s*h\w*,?\s*5\d\s*m|\b5\s*h\w*,?\s*0\s*m|\b5\s*h(ours?|rs?)?\b|\b(299|300)\s*min)`)
 		if s := probeCtx(&future, nil); !re.MatchString(s) {
 			t.Errorf("time left (~5h) not shown")
 		}
@@ -60,7 +60,7 @@ func TestProbeT1(t *testing.T) {
 		}
 	})
 	t.Run("past_amount", func(t *testing.T) {
-		re := regexp.MustCompile(`(?i)(1h5\dm|2h0m|\b2h\b|\b2 ?hours?\b|1 ?hours?,? 5\d|\b(119|120) ?min)`)
+		re := regexp.MustCompile(`(?i)(\b1\s*h\w*,?\s*5\d\s*m|\b2\s*h\w*,?\s*0\s*m|\b2\s*h(ours?|rs?)?\b|\b(119|120)\s*min)`)
 		if s := probeCtx(&past, nil); !re.MatchString(s) {
 			t.Errorf("overdue amount (~2h) not shown")
 		}
