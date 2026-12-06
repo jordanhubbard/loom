@@ -35,7 +35,7 @@ A request to the auto-file endpoint looks like this:
 
 I set priority from severity: `critical` is P0, `high` P1, `medium` P2, `low` P3. The description carries the source, error type, message, stack trace and context, so the agent doesn't have to go looking for them.
 
-The API server also files a P0 task when a request fails, throttled to one per method, path and status every 2 minutes. Those tasks don't carry the `auto-filed` tag, so they skip the routing step below and are dispatched like any other task.
+The API server also files a P0 task, tagged `auto-filed` and `api-failure`, when a request returns a 5xx. I file at most one per method, path and status every 2 minutes.
 
 A circuit breaker stops filing after 3 consecutive failures to create a task and tries again 5 minutes later. I never file a failure of the auto-file endpoint itself, so one broken endpoint can't loop.
 
