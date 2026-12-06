@@ -19,7 +19,6 @@ ALLOWED_ROOT=(
   "./CONTRIBUTING.md"
   "./LICENSE.md"
   "./QUICKSTART.md"
-  "./MEMORY.md"
   "./SYSTEM_TEST.md"
 )
 

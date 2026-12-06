@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the effective deadline to the bead context: it uses the bead's due date or falls back to the project's, shows the time left, an overdue amount, or 'due now', and writes nothing when there is no deadline, with a focused test covering each case. The new 'Deadline: ... (Xd Yh left)' line matches the terse 'Bead: ...' line format, the helpers are small and in the package's style, and no review step is added; this assumes `effectiveDueDate` and `projectDue` already exist in the package, since the diff calls them without adding them."
+}

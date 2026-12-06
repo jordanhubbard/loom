@@ -1,0 +1,24 @@
+{
+  "id": "9fd807ef",
+  "diff_bytes": 3290,
+  "committed": true,
+  "files_changed": [
+    "internal/taskexecutor/deadline_test.go",
+    "internal/taskexecutor/executor.go"
+  ],
+  "build": true,
+  "regression_tests": true,
+  "regression_tail": "",
+  "own_test": true,
+  "probe_compiled": true,
+  "probes": {
+    "future_shows_date": true,
+    "future_not_overdue": true,
+    "future_time_left": true,
+    "past_overdue": true,
+    "past_amount": true,
+    "no_deadline_no_text": true,
+    "project_fallback": true,
+    "bead_overrides_project": true
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the effective deadline to the bead context, reusing what appear to be existing `effectiveDueDate`/`projectDue` helpers. It shows time left or how long the bead is overdue, emits nothing when there's no deadline, and includes focused tests with no unrelated edits. The output is one short, concrete line in the style of the neighbouring `Bead:` line, the helpers are small and documented like the rest of `executor.go`, and no review or approval step is introduced."
+}

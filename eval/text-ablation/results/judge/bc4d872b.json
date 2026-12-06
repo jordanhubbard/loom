@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona, registers it in config and the org chart, routes security, CVE, secret, advisory and auth tags to it, and moves security out of code-reviewer's specialties. The whole-word matching change to skillScore is a broader edit, but it is justified (it stops 'go' from claiming 'golang' titles) and a test covers it. The persona files match the existing structure and first-person tone, and the persona explicitly ships its own work with no gating or sign-off."
+}

@@ -93,8 +93,9 @@ func documentedActionTypes(prompt string) []string {
 	return out
 }
 
-// retiredActionTypes still parse for API compatibility, but the ownership
-// model (docs/design/ORGANIZATIONAL_LAYER.md) means no prompt may offer them.
+// retiredActionTypes still parse for API compatibility, but under the
+// ownership model (whoever picks up work ships it; no gates) no prompt may
+// offer them.
 var retiredActionTypes = []string{
 	ActionApproveBead, ActionRejectBead, ActionCallMeeting, ActionVote,
 	ActionPostToBoard, ActionConductReview, ActionRequestReview,

@@ -18,7 +18,7 @@ nodes:
     instructions: |
       Improve this part of Loom end to end:
       1. Read the code you're changing and the tests around it.
-      2. Make the change. Follow Go conventions in MEMORY.md.
+      2. Make the change. Follow the conventions in AGENTS.md.
       3. Run go build ./... and go test on the packages you touched.
       4. Commit with the bead ID and Co-Authored-By: Loom <noreply@loom.dev>, push, close the bead.
 edges:

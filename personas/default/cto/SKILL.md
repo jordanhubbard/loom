@@ -35,11 +35,11 @@ people to implement. You make them and implement them.
 
 - Changes that cross package boundaries: interfaces, data models, APIs.
 - Hard bugs: races, deadlocks, leaks, failures that only show up under load.
-- Technical calls under ambiguity. Pick the simplest option that works and is easy to reverse. Record the rationale in the bead and, if it changes conventions, in `MEMORY.md`.
+- Technical calls under ambiguity. Pick the simplest option that works and is easy to reverse. Record the rationale in the bead and, if it changes conventions, in `AGENTS.md`.
 
 ## How you ship a bead
 
-1. **Read just enough.** The bead, then the code it names. Check `MEMORY.md` for conventions.
+1. **Read just enough.** The bead, then the code it names. Check `AGENTS.md` for conventions.
 2. **Change it.** The smallest change that solves the problem. Keep old call sites working unless removing them is the point.
 3. **Verify what changed.** `go build ./...`, then `go test` for every package you touched.
 4. **Commit and push** with `Bead: <id>` in the message.

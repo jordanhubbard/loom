@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change reuses the scheduler's existing effectiveDueDate/projectDue logic to add a deadline line showing the due time and time left, or overdue-by, and emits nothing when neither the bead nor its project has a deadline; tests cover all four cases. The helpers are small and match the package's comment and formatting style, the prompt text is a short concrete line next to the existing 'Bead:' line, and no review or approval step is added."
+}

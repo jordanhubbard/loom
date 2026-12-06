@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the persona and routes security beads to it end to end. It adds tag and title-regex routing, a fallback prompt, an org chart position, a config entry, role mapping and the bootstrap hint, with tests. Moving `security` out of code-reviewer's specialties is a justified part of the re-routing, not churn. The persona files match the existing structure (SKILL.md frontmatter with specialties; first-person MOTIVATION.md and PERSONALITY.md), and the persona fixes and ships its own work instead of gating, reviewing or creating approval beads."
+}

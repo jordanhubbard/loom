@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona, wires it into config, role derivation, the bootstrap breakdown hints and the executor prompt map. It moves the `security` tag from code-reviewer to the new persona and adds tag and title/CVE/GHSA routing with tests, with only minor breadth concerns such as the generic `auth` and `hardening` tags. The SKILL.md frontmatter with specialties, the first-person MOTIVATION and PERSONALITY files, and the tone all match the existing personas, and the persona explicitly ships its own fixes without filing review or approval beads."
+}

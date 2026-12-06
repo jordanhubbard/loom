@@ -18,8 +18,8 @@ func agentFacingDocs(t *testing.T) []string {
 	var files []string
 	for _, pattern := range []string{
 		"AGENTS.md", "CLAUDE.md", "MEMORY.md",
-		"docs/PERSONA.md", "docs/LOOM_ARCHITECTURE.md", "docs/design/*.md",
-		"personas/default/*/*.md", "personas/loom/*.md",
+		"docs/LOOM_ARCHITECTURE.md", "docs/design/*.md",
+		"personas/default/*/*.md",
 	} {
 		matches, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil {
@@ -147,14 +147,11 @@ func TestDocMakeTargetsExist(t *testing.T) {
 	}
 }
 
-// docs/PERSONA.md: "No marketing. No 'powerful' or 'cutting-edge' or 'seamless.'"
-// A word list is checkable, so it lives here and not in every doc.
+// My voice has no marketing words. A word list is checkable, so it lives here
+// instead of in a style guide.
 func TestDocsAvoidMarketingWords(t *testing.T) {
 	banned := regexp.MustCompile(`(?i)\b(powerful|cutting-edge|seamless(ly)?|revolutionary|world-class|best-in-class|blazing(ly)?|game-chang\w*)\b`)
 	for _, f := range agentFacingDocs(t) {
-		if strings.HasSuffix(f, "docs/PERSONA.md") {
-			continue // it quotes the list
-		}
 		data, _ := os.ReadFile(f)
 		for i, line := range strings.Split(string(data), "\n") {
 			if m := banned.FindString(line); m != "" {
@@ -164,14 +161,11 @@ func TestDocsAvoidMarketingWords(t *testing.T) {
 	}
 }
 
-// docs/PERSONA.md: "Use first person. 'I dispatch the bead' not 'Loom
-// dispatches the bead.'" Catch the common third-person constructions.
+// I speak in the first person: "I dispatch the task", not "Loom dispatches the
+// task". Catch the common third-person constructions.
 func TestDocsSpeakInFirstPerson(t *testing.T) {
 	thirdPerson := regexp.MustCompile(`\bLoom (will|dispatches|routes|tracks|manages|handles|assigns|creates|runs|starts|reads|records)\b`)
 	for _, f := range agentFacingDocs(t) {
-		if strings.HasSuffix(f, "docs/PERSONA.md") {
-			continue // it quotes the counter-example
-		}
 		data, _ := os.ReadFile(f)
 		for i, line := range strings.Split(string(data), "\n") {
 			if m := thirdPerson.FindString(line); m != "" {

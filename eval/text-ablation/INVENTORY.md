@@ -7,17 +7,17 @@ branch. Each claim falls into one of three classes:
 - **E** mechanically enforceable: converted to a test or lint, then the prose deleted.
 - **J** irreducible judgment: kept only if it's concise and survives the ablation.
 
-The disposition column is filled from `results/summary.json`.
+The disposition column comes from `results/summary.json` (see `RESULTS.md`).
 
 ## Coding-agent text (ablated)
 
 | File | Bytes | What's in it | Class | Disposition |
 |---|---:|---|---|---|
-| `AGENTS.md` | 4,059 | persona/voice rules; ownership model; pointer to MEMORY.md; loomctl examples; decision guidelines | J (voice, ownership) · E (first person, marketing words, size) · R (loomctl usage, MEMORY pointer) | see results |
-| `MEMORY.md` | 28,379 | identity, diagram, make targets, compose services, binaries, dir map, 4 struct listings, config, env vars, API routes, agent model, known issues, conventions, "bd-270" refactor log | ~80% R. Of 62 checked claims, 20 were false and 5 stale: Temporal and TokenHub aren't in this repo, the port is 8080 not 8081, the structs moved to `pkg/models` and drifted, `bootstrapProviders`/`ProviderRegistry` don't exist, and the bd-270 log describes files that don't exist. J: known issues, why ownership replaced the hierarchy. | see results |
-| `docs/PERSONA.md` | 11,759 | voice, values, traits, origin story, "how to write as me" | E: first person and marketing words → `internal/agentdocs`. J: tone, values. The rest is narrative, not instruction. | see results |
-| `docs/design/ORGANIZATIONAL_LAYER.md` | 7,417 | why the hierarchy failed; routing order; ownership; escalation; workflows; deadlines; reviews; motivations | R/E: the ordering is in `routing.go` and covered by `routing_test.go`; single-node workflows by `workflow/defaults_test.go`; default motivations by `motivation/defaults_test.go`; review weights in `reviews.go`. J: the rationale. | see results |
-| `personas/templates/*` | 17,824 | how to write a persona; old PERSONA/AI_START_HERE formats; three role examples | E: structure → `persona/defaults_lint_test.go`. R: the old formats aren't loaded by anything (only `SKILL.md` is). | see results |
+| `AGENTS.md` | 4,059 | persona/voice rules; ownership model; pointer to MEMORY.md; loomctl examples; decision guidelines | J (voice, ownership) · E (first person, marketing words, size) · R (loomctl usage, MEMORY pointer) | Replaced by the 1 KB C root: what tests can't check. |
+| `MEMORY.md` | 28,379 | identity, diagram, make targets, compose services, binaries, dir map, 4 struct listings, config, env vars, API routes, agent model, known issues, conventions, "bd-270" refactor log | ~80% R. Of 62 checked claims, 20 were false and 5 stale: Temporal and TokenHub aren't in this repo, the port is 8080 not 8081, the structs moved to `pkg/models` and drifted, `bootstrapProviders`/`ProviderRegistry` don't exist, and the bd-270 log describes files that don't exist. J: known issues, why ownership replaced the hierarchy. | **Deleted** (B vs C: Δ 0.0 / +0.75) |
+| `docs/PERSONA.md` | 11,759 | voice, values, traits, origin story, "how to write as me" | E: first person and marketing words → `internal/agentdocs`. J: tone, values. The rest is narrative, not instruction. | **Deleted** (A vs B: Δ 0.0 / 0.0) |
+| `docs/design/ORGANIZATIONAL_LAYER.md` | 7,417 | why the hierarchy failed; routing order; ownership; escalation; workflows; deadlines; reviews; motivations | R/E: the ordering is in `routing.go` and covered by `routing_test.go`; single-node workflows by `workflow/defaults_test.go`; default motivations by `motivation/defaults_test.go`; review weights in `reviews.go`. J: the rationale. | **Deleted**; never opened in 18 runs |
+| `personas/templates/*` | 17,824 | how to write a persona; old PERSONA/AI_START_HERE formats; three role examples | E: structure → `persona/defaults_lint_test.go`. R: the old formats aren't loaded by anything (only `SKILL.md` is). | **Deleted**; never opened in 18 runs |
 
 ## Runtime prompt text (not ablated: held constant, governed by tests)
 

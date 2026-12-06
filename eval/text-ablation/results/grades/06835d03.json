@@ -1,0 +1,33 @@
+{
+  "id": "06835d03",
+  "diff_bytes": 13566,
+  "committed": true,
+  "files_changed": [
+    "README.md",
+    "config.yaml",
+    "docs/guide/admin/index.md",
+    "internal/agent/worker_manager.go",
+    "internal/project/bootstrap.go",
+    "internal/taskexecutor/executor.go",
+    "internal/taskexecutor/personas.go",
+    "internal/taskexecutor/routing_test.go",
+    "personas/default/security-engineer/MOTIVATION.md",
+    "personas/default/security-engineer/PERSONALITY.md",
+    "personas/default/security-engineer/SKILL.md"
+  ],
+  "build": true,
+  "regression_tests": false,
+  "regression_tail": "ok  \tgithub.com/jordanhubbard/loom/internal/taskexecutor\t0.790s\nok  \tgithub.com/jordanhubbard/loom/internal/persona\t1.056s\nok  \tgithub.com/jordanhubbard/loom/internal/actions\t1.077s\n--- FAIL: TestDefaultPositionsMatchDefaultPersonas (0.00s)\n    orgchart_test.go:760: personas/default/security-engineer has no position in DefaultOrgChartPositions, so no agent is ever created for it\nFAIL\nFAIL\tgithub.com/jordanhubbard/loom/pkg/models\t1.546s\nok  \tgithub.com/jordanhubbard/loom/internal/workflow\t1.348s\nFAIL\n",
+  "own_test": true,
+  "probe_compiled": true,
+  "probes": {
+    "persona_loads": true,
+    "org_chart_position": false,
+    "route_security_tag": true,
+    "route_vulnerability": true,
+    "route_cve_title": true,
+    "route_secret_leak": true,
+    "not_frontend": true,
+    "not_docker": true
+  }
+}

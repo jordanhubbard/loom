@@ -1,0 +1,5 @@
+{
+  "j1": 1.0,
+  "j2": 1.0,
+  "rationale": "The change adds the security-engineer persona and wires it through every layer: config, org chart, role derivation, the persona prompt, tag and title-keyword routing, and the epic-breakdown guidance, with a focused test showing security beads now beat the code reviewer. Moving the `security` specialty out of code-reviewer is a needed part of the rerouting, not unrelated churn. The new SKILL.md has the expected frontmatter and specialties, MOTIVATION.md and PERSONALITY.md are first person and match the existing tone, and the persona explicitly ships its own work and refuses to file sign-off or approval beads."
+}

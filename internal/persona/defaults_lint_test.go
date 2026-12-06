@@ -4,14 +4,16 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/jordanhubbard/loom/pkg/models"
 )
 
 // The SKILL.md body, MOTIVATION.md and PERSONALITY.md are merged into the
 // prompt of every bead the persona works. This budget keeps that cost bounded.
 const personaPromptBudget = 6000
 
-// The persona files are runtime data. These checks replace the prose
-// conventions in personas/templates/ that routing actually depends on.
+// The persona files are runtime data. These checks hold the conventions that
+// routing and agent creation actually depend on.
 func TestDefaultPersonasAreRoutable(t *testing.T) {
 	const dir = "../../personas/default"
 	entries, err := os.ReadDir(dir)
@@ -63,5 +65,24 @@ func TestDefaultPersonasAreRoutable(t *testing.T) {
 	}
 	if count == 0 {
 		t.Fatal("no default personas found")
+	}
+}
+
+// Eval finding: an agent added a persona, ran only this package's tests, and
+// missed the org-chart position, so no agent would ever be created for it.
+// The check lives here because this is the package persona work runs.
+func TestDefaultPersonasHaveOrgChartPositions(t *testing.T) {
+	entries, err := os.ReadDir("../../personas/default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	positions := map[string]bool{}
+	for _, p := range models.DefaultOrgChartPositions() {
+		positions[p.PersonaPath] = true
+	}
+	for _, e := range entries {
+		if e.IsDir() && !positions["default/"+e.Name()] {
+			t.Errorf("personas/default/%s has no entry in models.DefaultOrgChartPositions, so no agent is ever created for it", e.Name())
+		}
 	}
 }
