@@ -8,8 +8,6 @@ description: >-
   when nobody else has cracked a bug.
 metadata:
   role: CTO
-  level: manager
-  reports_to: ceo
   specialties:
   - architecture
   - api

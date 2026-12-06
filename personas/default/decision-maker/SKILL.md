@@ -9,8 +9,6 @@ description: >-
   blocking progress.
 metadata:
   role: Decision Maker
-  level: staff
-  reports_to: ceo
   specialties:
   - decision
   - tradeoff

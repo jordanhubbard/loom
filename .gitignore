@@ -74,3 +74,6 @@ bootstrap.local
 # The root .beads/ is intentional project data and stays tracked.
 internal/**/.beads/
 app/**/.beads/
+
+# responsible-vibe MCP state (not part of this repo)
+.vibe/

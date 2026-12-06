@@ -86,3 +86,38 @@ func TestDefaultPersonasHaveOrgChartPositions(t *testing.T) {
 		}
 	}
 }
+
+// Frontmatter metadata may only carry keys that something reads (the loader
+// or routing) or that plainly describe the persona. reports_to and level
+// encoded a hierarchy nothing enforced, so they are not allowed back.
+func TestDefaultPersonaMetadataKeys(t *testing.T) {
+	allowed := map[string]bool{
+		"specialties": true, "display_name": true, "autonomy_level": true, // read by LoadPersona
+		"role": true, "author": true, "version": true, // descriptive
+	}
+	const dir = "../../personas/default"
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := NewManager(dir)
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(dir, e.Name(), "SKILL.md"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		fm, _, err := m.parseSkillMd(string(raw))
+		if err != nil {
+			t.Errorf("%s: %v", e.Name(), err)
+			continue
+		}
+		for k := range fm.Metadata {
+			if !allowed[k] {
+				t.Errorf("%s: metadata.%s is read by nothing; drop it or teach the loader to use it", e.Name(), k)
+			}
+		}
+	}
+}

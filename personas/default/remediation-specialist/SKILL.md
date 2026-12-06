@@ -8,8 +8,6 @@ description: >-
   repeated dispatch errors, orchestration bugs, and recovery failures.
 metadata:
   role: Remediation Specialist
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - stuck
   - loop

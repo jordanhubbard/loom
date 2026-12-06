@@ -8,8 +8,6 @@ description: >-
   doc fixes after a behavior change, and examples that no longer work.
 metadata:
   role: Documentation Manager
-  level: ic
-  reports_to: product-manager
   specialties:
   - docs
   - readme

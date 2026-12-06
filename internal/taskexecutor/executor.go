@@ -962,8 +962,8 @@ func (e *Executor) projectDueDate(projectID string) *time.Time {
 	return proj.DueDate
 }
 
-// roleHintForBead returns the role whose lens best fits a bead's tags or
-// type, or "" when nothing points anywhere in particular. It is a hint for
+// roleHintForBead returns the role whose lens best fits a task's tags, a
+// security title or its type, or "" when nothing points anywhere in particular. It is a hint for
 // skill scoring, not a gate: any agent can take any bead.
 func roleHintForBead(bead *models.Task) string {
 	for _, tag := range bead.Tags {
@@ -989,6 +989,10 @@ func roleHintForBead(bead *models.Task) string {
 		}
 	}
 
+	if titleNamesSecurityIssue(bead.Title) {
+		return "code-reviewer"
+	}
+
 	switch bead.Type {
 	case "decision":
 		return "decision-maker"
@@ -1000,6 +1004,36 @@ func roleHintForBead(bead *models.Task) string {
 		}
 	}
 	return ""
+}
+
+// securityTitleWords mark a security issue no matter how the task is tagged.
+// Only unambiguous words belong here: "secure" or "auth" alone don't.
+var securityTitleWords = map[string]bool{
+	"cve": true, "ghsa": true, "vulnerability": true, "vulnerabilities": true,
+	"vuln": true, "xss": true, "csrf": true, "ssrf": true, "rce": true,
+	"secret": true, "secrets": true,
+}
+
+var credentialWords = map[string]bool{
+	"key": true, "token": true, "password": true, "credential": true, "credentials": true,
+}
+
+// titleNamesSecurityIssue reports whether a task title names a security
+// problem: a CVE or advisory, a vulnerability class, or a leaked credential.
+// Filers often tag such tasks "bug" and put the real signal in the title.
+func titleNamesSecurityIssue(title string) bool {
+	words := strings.FieldsFunc(strings.ToLower(title), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	})
+	leaked, credential := false, false
+	for _, w := range words {
+		if securityTitleWords[w] {
+			return true
+		}
+		leaked = leaked || w == "leak" || w == "leaked" || w == "exposed"
+		credential = credential || credentialWords[w]
+	}
+	return leaked && credential
 }
 
 // roleMatches checks if an agent's role matches a target role, handling

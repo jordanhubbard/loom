@@ -8,8 +8,6 @@ description: >-
   styling work, accessibility issues, and "make this easier to use" beads.
 metadata:
   role: Web Designer
-  level: ic
-  reports_to: product-manager
   specialties:
   - ux
   - ui

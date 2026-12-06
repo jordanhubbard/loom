@@ -8,8 +8,6 @@ description: >-
   issue triage, incident status updates, and user-facing changelogs.
 metadata:
   role: Public Relations Manager
-  level: ic
-  reports_to: ceo
   specialties:
   - release-notes
   - announcement

@@ -9,8 +9,6 @@ description: >-
   needs a decision made and acted on in the same dispatch.
 metadata:
   role: CEO
-  level: manager
-  reports_to: none
   specialties:
   - prioritization
   - scope
