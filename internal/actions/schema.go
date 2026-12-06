@@ -656,6 +656,17 @@ func validateAction(action Action) error {
 		if action.Path == "" {
 			return errors.New("generate_docs requires path")
 		}
+	case ActionSendAgentMessage:
+		if action.ToAgentID == "" && action.ToAgentRole == "" {
+			return errors.New("send_agent_message requires to_agent_id or to_agent_role")
+		}
+		if action.MessageType == "" {
+			return errors.New("send_agent_message requires message_type")
+		}
+	case ActionDelegateTask:
+		if action.DelegateToRole == "" || action.TaskTitle == "" {
+			return errors.New("delegate_task requires delegate_to_role and task_title")
+		}
 	case ActionInvokeSkill:
 		if action.SkillName == "" {
 			return errors.New("invoke_skill requires skill_name")

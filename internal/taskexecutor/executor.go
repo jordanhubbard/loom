@@ -812,7 +812,7 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 	}
 
 	loopConfig := &worker.LoopConfig{
-		MaxIterations: 100,
+		MaxIterations: BeadIterationBudget,
 		Router:        e.actionRouter,
 		ActionContext: actions.ActionContext{
 			AgentID:   agentID,
@@ -1193,14 +1193,14 @@ func buildBeadContext(bead *models.Bead, proj *models.Project) string {
 			sb.WriteString("\n\n")
 		}
 
-		if agentsMD := readProjectFile(workDir, "AGENTS.md", 4000); agentsMD != "" {
+		if agentsMD := readProjectFile(workDir, "AGENTS.md", AgentsMDBudget); agentsMD != "" {
 			sb.WriteString("## Project Instructions (AGENTS.md)\n\n")
 			sb.WriteString(agentsMD)
 			sb.WriteString("\n\n")
 		}
 
 		// Project lessons: accumulated lessons from past executions in this project.
-		if lessonsMD := readProjectFile(workDir, "LESSONS.md", 3000); lessonsMD != "" {
+		if lessonsMD := readProjectFile(workDir, "LESSONS.md", lessonsMDBudget); lessonsMD != "" {
 			sb.WriteString("## Lessons Learned (LESSONS.md)\n\n")
 			sb.WriteString(lessonsMD)
 			sb.WriteString("\n\n")
@@ -1238,9 +1238,19 @@ This is run %d on this bead (last run ended: %s). Stop polishing.
 	return sb.String()
 }
 
+// Budgets for text injected into every bead prompt. Files longer than their
+// budget are truncated, so the tail is invisible to agents. The lints in
+// internal/agentdocs hold this repo's own files to them.
+const (
+	BeadIterationBudget   = 100
+	AgentsMDBudget        = 4000
+	lessonsMDBudget       = 3000
+	ArchitectureDocBudget = 10000
+)
+
 // beadInstructions is the operating contract for every bead. It is the same
 // for every agent regardless of title: whoever holds the bead ships it.
-const beadInstructions = `
+var beadInstructions = fmt.Sprintf(`
 ## Instructions
 
 You own this bead until it is closed. Your job is to MAKE THE CHANGE, COMMIT, PUSH, and CLOSE.
@@ -1266,12 +1276,12 @@ DON'T:
   or no tokens. Ambiguity is yours to resolve: pick the reasonable option, note why, move on.
 
 CRITICAL RULES:
-- You have 100 iterations. Use them.
+- You have %d iterations. Use them.
 - ALWAYS git_commit after making changes, with the bead ID in the message.
 - ALWAYS git_push after committing.
 - ALWAYS close_bead or done when the task is complete.
 - See "Loom System Architecture" above for deadlock patterns and escape strategies.
-`
+`, BeadIterationBudget)
 
 // deadlineLine renders the bead's deadline for the prompt so agents feel the
 // pressure the scheduler already applies.
@@ -1303,8 +1313,8 @@ func readSystemArchitecture() string {
 		data, err := os.ReadFile(p)
 		if err == nil {
 			content := string(data)
-			if len(content) > 10000 {
-				content = content[:10000] + "\n... (see full docs/LOOM_ARCHITECTURE.md)"
+			if len(content) > ArchitectureDocBudget {
+				content = content[:ArchitectureDocBudget] + "\n... (see full docs/LOOM_ARCHITECTURE.md)"
 			}
 			return content
 		}

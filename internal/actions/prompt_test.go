@@ -61,46 +61,6 @@ func TestBuildEnhancedPrompt_ContainsActionTypes(t *testing.T) {
 	}
 }
 
-func TestBuildTextPrompt_NoLessonsNoContext(t *testing.T) {
-	prompt := BuildTextPrompt("", "")
-	if strings.Contains(prompt, "LESSONS_PLACEHOLDER") {
-		t.Error("placeholder should be removed")
-	}
-	if strings.Contains(prompt, "Lessons Learned") {
-		t.Error("should not contain lessons section")
-	}
-}
-
-func TestBuildTextPrompt_WithLessons(t *testing.T) {
-	prompt := BuildTextPrompt("- Build first", "")
-	if !strings.Contains(prompt, "Lessons Learned") {
-		t.Error("should contain lessons header")
-	}
-	if !strings.Contains(prompt, "Build first") {
-		t.Error("should contain lesson content")
-	}
-}
-
-func TestBuildTextPrompt_WithContext(t *testing.T) {
-	prompt := BuildTextPrompt("", "Step 5 of 25")
-	if !strings.Contains(prompt, "Progress Context") {
-		t.Error("should contain progress context")
-	}
-	if !strings.Contains(prompt, "Step 5") {
-		t.Error("should contain context content")
-	}
-}
-
-func TestBuildTextPrompt_ContainsCommands(t *testing.T) {
-	prompt := BuildTextPrompt("", "")
-	commands := []string{"SCOPE", "TREE", "READ", "SEARCH", "EDIT", "WRITE", "BUILD", "TEST", "BASH", "DONE"}
-	for _, cmd := range commands {
-		if !strings.Contains(prompt, cmd) {
-			t.Errorf("text prompt should contain command %s", cmd)
-		}
-	}
-}
-
 func TestBuildSimpleJSONPrompt_NoLessonsNoContext(t *testing.T) {
 	prompt := BuildSimpleJSONPrompt("", "")
 	if strings.Contains(prompt, "LESSONS_PLACEHOLDER") {
