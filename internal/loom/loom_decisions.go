@@ -79,7 +79,7 @@ func (a *Loom) applyCEODecisionToParent(decisionID string) error {
 			ctx[k] = v
 		}
 		_, _ = a.UpdateBead(parentID, map[string]interface{}{
-			"status":  models.BeadStatusOpen,
+			"status":  models.TaskStatusOpen,
 			"context": ctx,
 		})
 	}
@@ -90,7 +90,7 @@ func (a *Loom) applyCEODecisionToParent(decisionID string) error {
 		// Denied means we're not doing it. Close it with the reason rather
 		// than bouncing it to another agent who'll hit the same wall.
 		_, _ = a.UpdateBead(parentID, map[string]interface{}{
-			"status": models.BeadStatusClosed,
+			"status": models.TaskStatusClosed,
 			"context": map[string]string{
 				"ceo_denied_at": now,
 				"ceo_comment":   d.Rationale,

@@ -13,7 +13,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 
 	tests := []struct {
 		name          string
-		bead          *models.Bead
+		bead          *models.Task
 		expectedFirst string
 		expectedLast  string
 		expectedCount int
@@ -27,7 +27,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 		},
 		{
 			name: "nil context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b-1",
 				Context: nil,
 			},
@@ -37,7 +37,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 		},
 		{
 			name: "empty context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b-2",
 				Context: map[string]string{},
 			},
@@ -47,7 +47,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 		},
 		{
 			name: "with commit range",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-3",
 				Context: map[string]string{
 					"agent_first_commit_sha": "abc123",
@@ -61,7 +61,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 		},
 		{
 			name: "partial commit info - only first sha",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-4",
 				Context: map[string]string{
 					"agent_first_commit_sha": "abc123",
@@ -73,7 +73,7 @@ func TestGetAgentCommitRange(t *testing.T) {
 		},
 		{
 			name: "invalid commit count",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-5",
 				Context: map[string]string{
 					"agent_first_commit_sha": "abc123",
@@ -108,12 +108,12 @@ func TestGetActionHistory_EmptyCases(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected int
 	}{
 		{
 			name: "nil context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b-1",
 				Context: nil,
 			},
@@ -121,7 +121,7 @@ func TestGetActionHistory_EmptyCases(t *testing.T) {
 		},
 		{
 			name: "empty action_history",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-2",
 				Context: map[string]string{
 					"action_history": "",
@@ -131,7 +131,7 @@ func TestGetActionHistory_EmptyCases(t *testing.T) {
 		},
 		{
 			name: "valid empty array",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-3",
 				Context: map[string]string{
 					"action_history": "[]",
@@ -157,7 +157,7 @@ func TestGetActionHistory_EmptyCases(t *testing.T) {
 func TestGetActionHistory_InvalidJSON(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-invalid",
 		Context: map[string]string{
 			"action_history": "not valid json",
@@ -175,12 +175,12 @@ func TestHasRecentProgress(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected bool
 	}{
 		{
 			name: "nil context",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID:      "b-1",
 				Context: nil,
 			},
@@ -188,7 +188,7 @@ func TestHasRecentProgress(t *testing.T) {
 		},
 		{
 			name: "empty progress_metrics",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-2",
 				Context: map[string]string{
 					"progress_metrics": "",
@@ -198,7 +198,7 @@ func TestHasRecentProgress(t *testing.T) {
 		},
 		{
 			name: "invalid JSON in progress_metrics",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-3",
 				Context: map[string]string{
 					"progress_metrics": "invalid",
@@ -208,7 +208,7 @@ func TestHasRecentProgress(t *testing.T) {
 		},
 		{
 			name: "zero time in metrics",
-			bead: &models.Bead{
+			bead: &models.Task{
 				ID: "b-4",
 				Context: map[string]string{
 					"progress_metrics": `{"files_read":1,"files_modified":0,"tests_run":0,"commands_executed":0}`,
@@ -218,13 +218,13 @@ func TestHasRecentProgress(t *testing.T) {
 		},
 		{
 			name: "recent progress",
-			bead: func() *models.Bead {
+			bead: func() *models.Task {
 				metrics := ProgressMetrics{
 					FilesRead:    5,
 					LastProgress: time.Now(),
 				}
 				data, _ := json.Marshal(metrics)
-				return &models.Bead{
+				return &models.Task{
 					ID: "b-5",
 					Context: map[string]string{
 						"progress_metrics": string(data),
@@ -235,13 +235,13 @@ func TestHasRecentProgress(t *testing.T) {
 		},
 		{
 			name: "old progress",
-			bead: func() *models.Bead {
+			bead: func() *models.Task {
 				metrics := ProgressMetrics{
 					FilesRead:    5,
 					LastProgress: time.Now().Add(-10 * time.Minute),
 				}
 				data, _ := json.Marshal(metrics)
-				return &models.Bead{
+				return &models.Task{
 					ID: "b-6",
 					Context: map[string]string{
 						"progress_metrics": string(data),
@@ -378,7 +378,7 @@ func TestUpdateProgressMetrics(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			bead := &models.Bead{
+			bead := &models.Task{
 				ID:      "b-metrics-" + tt.name,
 				Context: make(map[string]string),
 			}
@@ -434,7 +434,7 @@ func TestUpdateProgressMetrics(t *testing.T) {
 func TestUpdateProgressMetrics_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-ctx",
 		Context: nil,
 	}
@@ -461,7 +461,7 @@ func TestUpdateProgressMetrics_NilContext(t *testing.T) {
 func TestUpdateProgressMetrics_UnknownAction(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-unknown",
 		Context: make(map[string]string),
 	}
@@ -500,7 +500,7 @@ func TestUpdateProgressMetrics_UnknownAction(t *testing.T) {
 func TestRecordAction_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-ctx-record",
 		Context: nil,
 	}
@@ -525,7 +525,7 @@ func TestRecordAction_NilContext(t *testing.T) {
 func TestGetProgressSummary_InvalidJSON(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-invalid-summary",
 		Context: map[string]string{
 			"progress_metrics": "invalid json",
@@ -541,7 +541,7 @@ func TestGetProgressSummary_InvalidJSON(t *testing.T) {
 func TestGetProgressSummary_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-summary",
 		Context: nil,
 	}
@@ -562,7 +562,7 @@ func TestGetProgressSummary_ZeroLastProgress(t *testing.T) {
 	}
 	data, _ := json.Marshal(metrics)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b-zero-progress",
 		Context: map[string]string{
 			"progress_metrics": string(data),
@@ -581,7 +581,7 @@ func TestGetProgressSummary_ZeroLastProgress(t *testing.T) {
 func TestResetProgress_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-reset",
 		Context: nil,
 	}
@@ -593,7 +593,7 @@ func TestResetProgress_NilContext(t *testing.T) {
 func TestGetActionHistoryJSON_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-nil-history-json",
 		Context: nil,
 	}
@@ -606,7 +606,7 @@ func TestGetActionHistoryJSON_NilContext(t *testing.T) {
 
 func TestSuggestNextSteps_NoCommands(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:      "b-no-commands",
 		Context: make(map[string]string),
 	}

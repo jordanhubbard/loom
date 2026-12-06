@@ -30,10 +30,7 @@ func newTestLoom(t *testing.T) (*Loom, string) {
 
 	cfg := &config.Config{
 		Agents: config.AgentsConfig{MaxConcurrent: 1, DefaultPersonaPath: "./personas", HeartbeatInterval: 10 * time.Second, FileLockTimeout: 10 * time.Minute},
-		Beads:  config.BeadsConfig{BDPath: ""},
-		Projects: []config.ProjectConfig{
-			{BeadsPath: tmp}, // Use temp directory for gitops
-		},
+		Tasks:  config.TasksConfig{Backend: "memory"},
 		Temporal: config.TemporalConfig{
 			Host: "",
 		},
@@ -48,8 +45,18 @@ func newTestLoom(t *testing.T) (*Loom, string) {
 		t.Fatalf("failed to create loom: %v", err)
 	}
 
-	a.GetBeadsManager().SetBeadsPath(tmp)
 	return a, tmp
+}
+
+// ceoTestProject creates a project so it gets an in-memory tracker; tasks
+// can only be filed in an attached project.
+func ceoTestProject(t *testing.T, a *Loom) string {
+	t.Helper()
+	p, err := a.CreateProject("ceo-test", ".", "main", nil)
+	if err != nil {
+		t.Fatalf("failed to create project: %v", err)
+	}
+	return p.ID
 }
 
 // Approve means "go ahead", not "done": the bead reopens with its owner.
@@ -57,7 +64,7 @@ func TestCEODecisionApproveReopensParentBeadForOwner(t *testing.T) {
 	a, tmp := newTestLoom(t)
 	defer os.RemoveAll(tmp)
 
-	bead, err := a.GetBeadsManager().CreateBead("Test bead", "", models.BeadPriorityP2, "task", "loom")
+	bead, err := a.TaskService().CreateTask("Test bead", "", models.TaskPriorityP2, "task", ceoTestProject(t, a))
 	if err != nil {
 		t.Fatalf("failed to create bead: %v", err)
 	}
@@ -71,8 +78,8 @@ func TestCEODecisionApproveReopensParentBeadForOwner(t *testing.T) {
 		t.Fatalf("failed to make decision: %v", err)
 	}
 
-	updated, _ := a.GetBeadsManager().GetBead(bead.ID)
-	if updated.Status != models.BeadStatusOpen {
+	updated, _ := a.TaskService().GetTask(bead.ID)
+	if updated.Status != models.TaskStatusOpen {
 		t.Fatalf("expected bead open, got %s", updated.Status)
 	}
 	if updated.Context["owner_agent"] != "agent-1" {
@@ -86,13 +93,13 @@ func TestCEODecisionDenyClosesParentBead(t *testing.T) {
 	a, tmp := newTestLoom(t)
 	defer os.RemoveAll(tmp)
 
-	bead, err := a.GetBeadsManager().CreateBead("Test bead", "", models.BeadPriorityP2, "task", "loom")
+	bead, err := a.TaskService().CreateTask("Test bead", "", models.TaskPriorityP2, "task", ceoTestProject(t, a))
 	if err != nil {
 		t.Fatalf("failed to create bead: %v", err)
 	}
-	_ = a.GetBeadsManager().UpdateBead(bead.ID, map[string]interface{}{
+	_ = a.TaskService().UpdateTask(bead.ID, map[string]interface{}{
 		"assigned_to": "agent-1",
-		"status":      models.BeadStatusInProgress,
+		"status":      models.TaskStatusInProgress,
 	})
 
 	decision, err := a.EscalateBeadToCEO(bead.ID, "loop", "agent-1")
@@ -104,8 +111,8 @@ func TestCEODecisionDenyClosesParentBead(t *testing.T) {
 		t.Fatalf("failed to make decision: %v", err)
 	}
 
-	updated, _ := a.GetBeadsManager().GetBead(bead.ID)
-	if updated.Status != models.BeadStatusClosed {
+	updated, _ := a.TaskService().GetTask(bead.ID)
+	if updated.Status != models.TaskStatusClosed {
 		t.Fatalf("expected bead closed, got %s", updated.Status)
 	}
 	if updated.Context["close_reason"] != "denied: no" {
@@ -117,7 +124,7 @@ func TestCEODecisionNeedsMoreInfoReturnsToPriorOwner(t *testing.T) {
 	a, tmp := newTestLoom(t)
 	defer os.RemoveAll(tmp)
 
-	bead, err := a.GetBeadsManager().CreateBead("Test bead", "", models.BeadPriorityP2, "task", "loom")
+	bead, err := a.TaskService().CreateTask("Test bead", "", models.TaskPriorityP2, "task", ceoTestProject(t, a))
 	if err != nil {
 		t.Fatalf("failed to create bead: %v", err)
 	}
@@ -131,8 +138,8 @@ func TestCEODecisionNeedsMoreInfoReturnsToPriorOwner(t *testing.T) {
 		t.Fatalf("failed to make decision: %v", err)
 	}
 
-	updated, _ := a.GetBeadsManager().GetBead(bead.ID)
-	if updated.Status != models.BeadStatusOpen {
+	updated, _ := a.TaskService().GetTask(bead.ID)
+	if updated.Status != models.TaskStatusOpen {
 		t.Fatalf("expected bead open, got %s", updated.Status)
 	}
 	if updated.Context == nil || updated.Context["owner_agent"] != "agent-42" {

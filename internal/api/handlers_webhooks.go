@@ -457,7 +457,9 @@ func truncateString(s string, maxLen int) string {
 // isAgentBranch reports whether a branch was created by one of my agents.
 // gitops names agent worktree branches bead/<bead-id>.
 func isAgentBranch(ref string) bool {
-	return strings.HasPrefix(strings.TrimPrefix(ref, "refs/heads/"), "bead/")
+	b := strings.TrimPrefix(ref, "refs/heads/")
+	// Worktrees use bead/<id>; internal/git names agent branches agent/...
+	return strings.HasPrefix(b, "bead/") || strings.HasPrefix(b, "agent/")
 }
 
 // createCodeReviewBead creates a review bead for a PR event

@@ -33,7 +33,7 @@ func NewPersonaMatcher() *PersonaMatcher {
 // ExtractPersonaHint tries to extract persona hints from a bead.
 // Checks (in priority order): bead context requires_persona field,
 // title patterns, description patterns, and tags.
-func (pm *PersonaMatcher) ExtractPersonaHint(bead *models.Bead) string {
+func (pm *PersonaMatcher) ExtractPersonaHint(bead *models.Task) string {
 	if bead == nil {
 		return ""
 	}

@@ -18,14 +18,14 @@ import (
 
 // candidateSelection holds the result of the bead/agent selection phase.
 type candidateSelection struct {
-	Bead           *models.Bead
+	Bead           *models.Task
 	Agent          *models.Agent
 	SkippedReasons map[string]int
 }
 
 // sortReadyBeads sorts beads by priority (ascending) then by recency (descending).
 // Nil beads are pushed to the end.
-func sortReadyBeads(ready []*models.Bead) {
+func sortReadyBeads(ready []*models.Task) {
 	sort.SliceStable(ready, func(i, j int) bool {
 		if ready[i] == nil {
 			return false
@@ -102,7 +102,7 @@ func (d *Dispatcher) buildAgentMaps(projectID string, idleAgents []*models.Agent
 // beadSkipCheck evaluates whether a bead should be skipped during candidate
 // selection. It returns (skip bool, reason string). Pure logic; does not
 // mutate state or call external services.
-func beadSkipCheck(b *models.Bead, maxHops int) (skip bool, reason string) {
+func beadSkipCheck(b *models.Task, maxHops int) (skip bool, reason string) {
 	if b == nil {
 		return true, "nil_bead"
 	}
@@ -151,7 +151,7 @@ func beadSkipCheck(b *models.Bead, maxHops int) (skip bool, reason string) {
 }
 
 // dispatchCountForBead reads the dispatch_count from a bead's context.
-func dispatchCountForBead(b *models.Bead) int {
+func dispatchCountForBead(b *models.Task) int {
 	if b == nil || b.Context == nil {
 		return 0
 	}
@@ -166,7 +166,7 @@ func dispatchCountForBead(b *models.Bead) int {
 // Returns (exceeded bool, stuck bool, reason string).
 // If exceeded is true and stuck is false, the bead is making progress and
 // should still be dispatched.
-func (d *Dispatcher) checkHopLimit(b *models.Bead, dispatchCount, maxHops int) (exceeded, stuck bool, reason string) {
+func (d *Dispatcher) checkHopLimit(b *models.Task, dispatchCount, maxHops int) (exceeded, stuck bool, reason string) {
 	if dispatchCount < maxHops {
 		return false, false, ""
 	}
@@ -188,7 +188,7 @@ func (d *Dispatcher) checkHopLimit(b *models.Bead, dispatchCount, maxHops int) (
 // ralphAutoBlock blocks a bead that is stuck in a dispatch loop. It updates
 // the bead status to blocked, tags it with revert recommendations, and
 // reassigns it to a triage agent.
-func (d *Dispatcher) ralphAutoBlock(ctx context.Context, b *models.Bead, dispatchCount, maxHops int, loopReason string) {
+func (d *Dispatcher) ralphAutoBlock(ctx context.Context, b *models.Task, dispatchCount, maxHops int, loopReason string) {
 	reason := fmt.Sprintf("dispatch_count=%d exceeded max_hops=%d, stuck in loop: %s",
 		dispatchCount, maxHops, loopReason)
 	log.Printf("[Ralph] Bead %s is stuck after %d dispatches, auto-blocking: %s",
@@ -220,11 +220,11 @@ func (d *Dispatcher) ralphAutoBlock(ctx context.Context, b *models.Bead, dispatc
 
 	triageAgent := d.findDefaultTriageAgent(b.ProjectID)
 	updates := map[string]interface{}{
-		"status":      models.BeadStatusBlocked,
+		"status":      models.TaskStatusBlocked,
 		"assigned_to": triageAgent,
 		"context":     ctxUpdates,
 	}
-	if err := d.beads.UpdateBead(b.ID, updates); err != nil {
+	if err := d.beads.UpdateTask(b.ID, updates); err != nil {
 		log.Printf("[Ralph] Failed to block bead %s: %v", b.ID, err)
 	} else if triageAgent != "" {
 		log.Printf("[Ralph] Blocked bead %s reassigned to triage agent %s", b.ID, triageAgent)
@@ -233,7 +233,7 @@ func (d *Dispatcher) ralphAutoBlock(ctx context.Context, b *models.Bead, dispatc
 
 // matchAssignedAgent checks if the bead is already assigned and whether
 // that agent is idle. Returns (matched *models.Agent, skip bool, reason string).
-func matchAssignedAgent(b *models.Bead, idleByID, allByID map[string]*models.Agent) (matched *models.Agent, skip bool, reason string) {
+func matchAssignedAgent(b *models.Task, idleByID, allByID map[string]*models.Agent) (matched *models.Agent, skip bool, reason string) {
 	if b.AssignedTo == "" {
 		return nil, false, ""
 	}
@@ -251,7 +251,7 @@ func matchAssignedAgent(b *models.Bead, idleByID, allByID map[string]*models.Age
 
 // matchAgentForBead picks the best idle agent for a bead, considering persona
 // hints and preferring the engineering-manager role as a default.
-func (d *Dispatcher) matchAgentForBead(b *models.Bead, idleAgents []*models.Agent) *models.Agent {
+func (d *Dispatcher) matchAgentForBead(b *models.Task, idleAgents []*models.Agent) *models.Agent {
 	// Try persona-based routing first
 	personaHint := d.personaMatcher.ExtractPersonaHint(b)
 	if personaHint != "" {
@@ -288,7 +288,7 @@ func (d *Dispatcher) matchAgentForBead(b *models.Bead, idleAgents []*models.Agen
 // can be dispatched along with its matching agent.
 func (d *Dispatcher) selectCandidate(
 	ctx context.Context,
-	ready []*models.Bead,
+	ready []*models.Task,
 	idleAgents []*models.Agent,
 	idleByID, allByID map[string]*models.Agent,
 ) candidateSelection {
@@ -325,7 +325,7 @@ func (d *Dispatcher) selectCandidate(
 				b.ID, routeInfo.PersonaHint, routeInfo.RoutingReason)
 			if d.beads != nil {
 				updates := map[string]interface{}{"title": routeInfo.UpdatedTitle}
-				if err := d.beads.UpdateBead(b.ID, updates); err != nil {
+				if err := d.beads.UpdateTask(b.ID, updates); err != nil {
 					log.Printf("[Dispatcher] Failed to update bead %s with persona hint: %v", b.ID, err)
 				} else {
 					b.Title = routeInfo.UpdatedTitle
@@ -340,7 +340,7 @@ func (d *Dispatcher) selectCandidate(
 		}
 
 		// Enable auto-redispatch for open/in-progress beads
-		if b.Status == models.BeadStatusOpen || b.Status == models.BeadStatusInProgress {
+		if b.Status == models.TaskStatusOpen || b.Status == models.TaskStatusInProgress {
 			if b.Context == nil {
 				b.Context = make(map[string]string)
 			}
@@ -348,7 +348,7 @@ func (d *Dispatcher) selectCandidate(
 				b.Context["redispatch_requested"] = "true"
 				b.Context["redispatch_requested_at"] = time.Now().UTC().Format(time.RFC3339)
 				if d.beads != nil {
-					if err := d.beads.UpdateBead(b.ID, map[string]interface{}{"context": b.Context}); err != nil {
+					if err := d.beads.UpdateTask(b.ID, map[string]interface{}{"context": b.Context}); err != nil {
 						log.Printf("[Dispatcher] Failed to auto-enable redispatch for bead %s: %v", b.ID, err)
 					}
 				}
@@ -396,9 +396,9 @@ func (d *Dispatcher) selectCandidate(
 			if d.beads != nil {
 				updates := map[string]interface{}{
 					"assigned_to": "",
-					"status":      models.BeadStatusOpen,
+					"status":      models.TaskStatusOpen,
 				}
-				if err := d.beads.UpdateBead(b.ID, updates); err != nil {
+				if err := d.beads.UpdateTask(b.ID, updates); err != nil {
 					log.Printf("[Dispatcher] Failed to clear dead agent assignment for bead %s: %v", b.ID, err)
 				} else {
 					b.AssignedTo = ""
@@ -471,7 +471,7 @@ func (d *Dispatcher) selectCandidate(
 // selectProviderForTask chooses a provider based on task complexity using
 // round-robin across healthy providers. Returns the selected provider ID
 // or empty string if none available.
-func (d *Dispatcher) selectProviderForTask(candidate *models.Bead, ag *models.Agent) string {
+func (d *Dispatcher) selectProviderForTask(candidate *models.Task, ag *models.Agent) string {
 	activeProviders := d.providers.ListActive()
 	if len(activeProviders) == 0 {
 		return ""
@@ -481,9 +481,9 @@ func (d *Dispatcher) selectProviderForTask(candidate *models.Bead, ag *models.Ag
 
 // claimAndAssign claims the bead for the agent, increments the dispatch count,
 // and records the agent assignment.
-func (d *Dispatcher) claimAndAssign(candidate *models.Bead, ag *models.Agent, selectedProjectID string) error {
+func (d *Dispatcher) claimAndAssign(candidate *models.Task, ag *models.Agent, selectedProjectID string) error {
 	if candidate.AssignedTo == "" {
-		if err := d.beads.ClaimBead(candidate.ID, ag.ID); err != nil {
+		if err := d.beads.ClaimTask(candidate.ID, ag.ID); err != nil {
 			observability.Error("dispatch.claim", map[string]interface{}{
 				"agent_id":   ag.ID,
 				"bead_id":    candidate.ID,
@@ -512,7 +512,7 @@ func (d *Dispatcher) claimAndAssign(candidate *models.Bead, ag *models.Agent, se
 			return fmt.Errorf("bead already in progress by %s", candidate.AssignedTo)
 		}
 		// Original agent is gone — forcibly reassign to the new agent.
-		if err := d.beads.ReassignBead(candidate.ID, ag.ID, candidate.AssignedTo); err != nil {
+		if err := d.beads.ReassignTask(candidate.ID, ag.ID, candidate.AssignedTo); err != nil {
 			return fmt.Errorf("re-claim bead: %w", err)
 		}
 		log.Printf("[Dispatcher] Re-claimed bead %s from stale agent %s → %s",
@@ -525,7 +525,7 @@ func (d *Dispatcher) claimAndAssign(candidate *models.Bead, ag *models.Agent, se
 			"dispatch_count": fmt.Sprintf("%d", dispatchCount),
 		},
 	}
-	if err := d.beads.UpdateBead(candidate.ID, countUpdates); err != nil {
+	if err := d.beads.UpdateTask(candidate.ID, countUpdates); err != nil {
 		log.Printf("[Dispatcher] WARNING: Failed to update dispatch count for bead %s: %v", candidate.ID, err)
 	}
 	log.Printf("[Dispatcher] Bead %s dispatch count: %d", candidate.ID, dispatchCount)
@@ -545,7 +545,7 @@ func (d *Dispatcher) claimAndAssign(candidate *models.Bead, ag *models.Agent, se
 
 // publishDispatchedTask publishes the dispatched task to NATS and emits
 // event bus notifications.
-func (d *Dispatcher) publishDispatchedTask(ctx context.Context, candidate *models.Bead, ag *models.Agent, selectedProjectID string, dispatchCount int) {
+func (d *Dispatcher) publishDispatchedTask(ctx context.Context, candidate *models.Task, ag *models.Agent, selectedProjectID string, dispatchCount int) {
 	if d.messageBus != nil {
 		correlationID := fmt.Sprintf("dispatch-%s-%d", candidate.ID, time.Now().UnixNano())
 
@@ -602,19 +602,19 @@ func (d *Dispatcher) publishDispatchedTask(ctx context.Context, candidate *model
 		_ = d.eventBus.PublishBeadEvent("bead.assigned", candidate.ID, selectedProjectID,
 			map[string]interface{}{"assigned_to": ag.ID})
 		_ = d.eventBus.PublishBeadEvent("bead.status_change", candidate.ID, selectedProjectID,
-			map[string]interface{}{"status": string(models.BeadStatusInProgress)})
+			map[string]interface{}{"status": string(models.TaskStatusInProgress)})
 	}
 }
 
 // processTaskError handles the aftermath of a failed task execution,
 // including bead context updates, loop detection, and workflow failure.
-func (d *Dispatcher) processTaskError(candidate *models.Bead, ag *models.Agent, selectedProjectID string, execErr error) {
+func (d *Dispatcher) processTaskError(candidate *models.Task, ag *models.Agent, selectedProjectID string, execErr error) {
 	// Reset bead to open for transient errors so it can be re-dispatched.
 	// Without this, any early return leaves the bead in in_progress with
 	// assigned_to still set — a zombie that no future dispatch will ever pick up.
 	resetBeadToOpen := func() {
-		if err := d.beads.UpdateBead(candidate.ID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+		if err := d.beads.UpdateTask(candidate.ID, map[string]interface{}{
+			"status":      models.TaskStatusOpen,
 			"assigned_to": "",
 		}); err != nil {
 			log.Printf("[Dispatcher] Warning: failed to reset bead %s to open after error: %v", candidate.ID, err)
@@ -672,19 +672,19 @@ func (d *Dispatcher) processTaskError(candidate *models.Bead, ag *models.Agent, 
 	updates := map[string]interface{}{"context": ctxUpdates}
 	if loopDetected {
 		triageAgent := d.findDefaultTriageAgent(candidate.ProjectID)
-		updates["priority"] = models.BeadPriorityP0
-		updates["status"] = models.BeadStatusOpen
+		updates["priority"] = models.TaskPriorityP0
+		updates["status"] = models.TaskStatusOpen
 		updates["assigned_to"] = triageAgent
 		log.Printf("[Dispatcher] Loop detected for bead %s, reassigning to triage agent %s", candidate.ID, triageAgent)
 	}
-	if err := d.beads.UpdateBead(candidate.ID, updates); err != nil {
+	if err := d.beads.UpdateTask(candidate.ID, updates); err != nil {
 		log.Printf("[Dispatcher] CRITICAL: Failed to update bead %s with context/loop detection: %v", candidate.ID, err)
 	}
 
 	if d.eventBus != nil {
-		status := string(models.BeadStatusInProgress)
+		status := string(models.TaskStatusInProgress)
 		if loopDetected {
-			status = string(models.BeadStatusOpen)
+			status = string(models.TaskStatusOpen)
 		}
 		_ = d.eventBus.PublishBeadEvent("bead.status_change", candidate.ID, selectedProjectID,
 			map[string]interface{}{"status": status})
@@ -695,7 +695,7 @@ func (d *Dispatcher) processTaskError(candidate *models.Bead, ag *models.Agent, 
 
 // processTaskSuccess handles the aftermath of a successful task execution,
 // including bead context updates, loop metadata, and workflow advancement.
-func (d *Dispatcher) processTaskSuccess(candidate *models.Bead, ag *models.Agent, selectedProjectID string, result *worker.TaskResult) {
+func (d *Dispatcher) processTaskSuccess(candidate *models.Task, ag *models.Agent, selectedProjectID string, result *worker.TaskResult) {
 	ctxUpdates := map[string]string{
 		"last_run_at":          time.Now().UTC().Format(time.RFC3339),
 		"agent_id":             ag.ID,
@@ -723,15 +723,15 @@ func (d *Dispatcher) processTaskSuccess(candidate *models.Bead, ag *models.Agent
 	// regardless of dispatch history. The agent completed its work successfully.
 	if result.LoopTerminalReason == "completed" || result.LoopTerminalReason == "done" {
 		// Agent signaled "done" — close the bead so it won't be re-dispatched.
-		updates["status"] = models.BeadStatusClosed
+		updates["status"] = models.TaskStatusClosed
 		updates["assigned_to"] = ""
 		log.Printf("[Dispatcher] Bead %s completed (agent signaled done), closing", candidate.ID)
 	} else if loopDetected {
 		// Dispatch-level loop detected (alternating agents) — reassign to triage.
 		// This only triggers if the agent did NOT complete successfully.
 		triageAgent := d.findDefaultTriageAgent(candidate.ProjectID)
-		updates["priority"] = models.BeadPriorityP0
-		updates["status"] = models.BeadStatusOpen
+		updates["priority"] = models.TaskPriorityP0
+		updates["status"] = models.TaskStatusOpen
 		updates["assigned_to"] = triageAgent
 		log.Printf("[Dispatcher] Task failure loop for bead %s, reassigning to triage agent %s", candidate.ID, triageAgent)
 	} else if result.LoopTerminalReason == "inner_loop" || result.LoopTerminalReason == "progress_stagnant" {
@@ -741,24 +741,24 @@ func (d *Dispatcher) processTaskSuccess(candidate *models.Bead, ag *models.Agent
 		// it again before the remediation is addressed.
 		ctxUpdates["redispatch_requested"] = "false"
 		ctxUpdates["stuck_at"] = time.Now().UTC().Format(time.RFC3339)
-		updates["status"] = models.BeadStatusOpen
+		updates["status"] = models.TaskStatusOpen
 		updates["assigned_to"] = ""
 		log.Printf("[Dispatcher] Bead %s stuck (%s), opening for re-triage (remediation bead created)",
 			candidate.ID, result.LoopTerminalReason)
 	}
-	if err := d.beads.UpdateBead(candidate.ID, updates); err != nil {
+	if err := d.beads.UpdateTask(candidate.ID, updates); err != nil {
 		log.Printf("[Dispatcher] CRITICAL: Failed to update bead %s after task: %v", candidate.ID, err)
 	}
 
 	if d.eventBus != nil {
-		status := string(models.BeadStatusInProgress)
+		status := string(models.TaskStatusInProgress)
 		// Mirror the condition order above: completed takes precedence over loopDetected
 		if result.LoopTerminalReason == "completed" {
-			status = string(models.BeadStatusClosed)
+			status = string(models.TaskStatusClosed)
 		} else if loopDetected {
-			status = string(models.BeadStatusOpen)
+			status = string(models.TaskStatusOpen)
 		} else if result.LoopTerminalReason == "inner_loop" || result.LoopTerminalReason == "progress_stagnant" {
-			status = string(models.BeadStatusOpen)
+			status = string(models.TaskStatusOpen)
 		}
 		_ = d.eventBus.PublishBeadEvent("bead.status_change", candidate.ID, selectedProjectID,
 			map[string]interface{}{"status": status})
@@ -782,7 +782,7 @@ func (d *Dispatcher) processTaskSuccess(candidate *models.Bead, ag *models.Agent
 
 // applyLoopMetadata enriches context updates with action loop metadata
 // (iteration count, terminal reason, cooldown, remediation).
-func (d *Dispatcher) applyLoopMetadata(ctxUpdates map[string]string, candidate *models.Bead, ag *models.Agent, result *worker.TaskResult) {
+func (d *Dispatcher) applyLoopMetadata(ctxUpdates map[string]string, candidate *models.Task, ag *models.Agent, result *worker.TaskResult) {
 	// Check if the result contains a provider error
 	if result.Error != "" && isProviderError(result.Error) {
 		log.Printf("[Dispatcher] Skipping loop metadata application for provider error: %v", result.Error)
@@ -838,10 +838,10 @@ func (d *Dispatcher) applyLoopMetadata(ctxUpdates map[string]string, candidate *
 // In warn mode, all beads pass through (readiness is just logged).
 func (d *Dispatcher) filterBeadsByReadiness(
 	ctx context.Context,
-	ready []*models.Bead,
+	ready []*models.Task,
 	readinessCheck func(context.Context, string) (bool, []string),
 	mode ReadinessMode,
-) []*models.Bead {
+) []*models.Task {
 	if readinessCheck == nil {
 		return ready
 	}
@@ -849,7 +849,7 @@ func (d *Dispatcher) filterBeadsByReadiness(
 	projectReadiness := make(map[string]bool)
 
 	if mode == ReadinessBlock {
-		filtered := make([]*models.Bead, 0, len(ready))
+		filtered := make([]*models.Task, 0, len(ready))
 		for _, bead := range ready {
 			if bead == nil {
 				filtered = append(filtered, bead)
@@ -880,7 +880,7 @@ func (d *Dispatcher) filterBeadsByReadiness(
 }
 
 // advanceWorkflowOnFailure reports a task failure to the workflow engine.
-func (d *Dispatcher) advanceWorkflowOnFailure(candidate *models.Bead, agentID string, execErr error) {
+func (d *Dispatcher) advanceWorkflowOnFailure(candidate *models.Task, agentID string, execErr error) {
 	if d.workflowEngine == nil {
 		return
 	}
@@ -909,7 +909,7 @@ func (d *Dispatcher) advanceWorkflowOnFailure(candidate *models.Bead, agentID st
 
 // advanceWorkflowOnSuccess reports a successful task completion to the
 // workflow engine and handles escalation bead creation if needed.
-func (d *Dispatcher) advanceWorkflowOnSuccess(candidate *models.Bead, agentID string, result *worker.TaskResult) {
+func (d *Dispatcher) advanceWorkflowOnSuccess(candidate *models.Task, agentID string, result *worker.TaskResult) {
 	if d.workflowEngine == nil {
 		return
 	}
@@ -951,7 +951,7 @@ func (d *Dispatcher) advanceWorkflowOnSuccess(candidate *models.Bead, agentID st
 }
 
 // createEscalationBead creates a CEO escalation bead when a workflow is escalated.
-func (d *Dispatcher) createEscalationBead(candidate *models.Bead, execution *workflow.WorkflowExecution) {
+func (d *Dispatcher) createEscalationBead(candidate *models.Task, execution *workflow.WorkflowExecution) {
 	log.Printf("[Workflow] Creating CEO escalation bead for workflow %s (bead %s)", execution.ID, candidate.ID)
 
 	title, description, err := d.workflowEngine.GetEscalationInfo(execution)
@@ -960,7 +960,7 @@ func (d *Dispatcher) createEscalationBead(candidate *models.Bead, execution *wor
 		return
 	}
 
-	createdBead, err := d.beads.CreateBead(title, description, models.BeadPriorityP0, "decision", candidate.ProjectID)
+	createdBead, err := d.beads.CreateTask(title, description, models.TaskPriorityP0, "decision", candidate.ProjectID)
 	if err != nil {
 		log.Printf("[Workflow] Failed to create CEO escalation bead: %v", err)
 		return
@@ -981,7 +981,7 @@ func (d *Dispatcher) createEscalationBead(candidate *models.Bead, execution *wor
 			"escalated_at":          time.Now().UTC().Format(time.RFC3339),
 		},
 	}
-	if err := d.beads.UpdateBead(createdBead.ID, escalationUpdates); err != nil {
+	if err := d.beads.UpdateTask(createdBead.ID, escalationUpdates); err != nil {
 		log.Printf("[Workflow] Failed to update escalation bead with tags and context: %v", err)
 	}
 
@@ -991,7 +991,7 @@ func (d *Dispatcher) createEscalationBead(candidate *models.Bead, execution *wor
 			"escalation_bead_id":      createdBead.ID,
 		},
 	}
-	if err := d.beads.UpdateBead(candidate.ID, originalUpdates); err != nil {
+	if err := d.beads.UpdateTask(candidate.ID, originalUpdates); err != nil {
 		log.Printf("[Workflow] Failed to update original bead with escalation info: %v", err)
 	}
 }

@@ -31,7 +31,7 @@ type Config struct {
 	// YAML/File-based configuration fields
 	Server        ServerConfig    `yaml:"server" json:"server,omitempty"`
 	Database      DatabaseConfig  `yaml:"database" json:"database,omitempty"`
-	Beads         BeadsConfig     `yaml:"beads" json:"beads,omitempty"`
+	Tasks         TasksConfig     `yaml:"tasks" json:"tasks,omitempty"`
 	Agents        AgentsConfig    `yaml:"agents" json:"agents,omitempty"`
 	Security      SecurityConfig  `yaml:"security" json:"security,omitempty"`
 	Cache         CacheConfig     `yaml:"cache" json:"cache,omitempty"`
@@ -91,34 +91,20 @@ type DatabaseConfig struct {
 	DSN  string `yaml:"dsn"`  // PostgreSQL DSN (optional; env vars used if empty)
 }
 
-// BeadsConfig configures beads integration
-type BeadsConfig struct {
-	BDPath         string                `yaml:"bd_path"` // Path to bd executable
-	AutoSync       bool                  `yaml:"auto_sync"`
-	SyncInterval   time.Duration         `yaml:"sync_interval"`
-	CompactOldDays int                   `yaml:"compact_old_days"` // Days before compacting closed beads
-	Backend        string                `yaml:"backend"`          // "sqlite", "dolt", or "yaml"
-	BeadsBranch    string                `yaml:"beads_branch"`     // Global default for beads branch
-	UseGitStorage  bool                  `yaml:"use_git_storage"`  // Enable git-centric storage (default: true)
-	Federation     BeadsFederationConfig `yaml:"federation"`
-}
-
-// BeadsFederationConfig configures peer-to-peer federation
-type BeadsFederationConfig struct {
-	Enabled      bool             `yaml:"enabled"`
-	AutoSync     bool             `yaml:"auto_sync"`     // Sync with peers on startup
-	SyncInterval time.Duration    `yaml:"sync_interval"` // Periodic sync interval (0 = disabled)
-	SyncStrategy string           `yaml:"sync_strategy"` // "ours", "theirs", or "" (manual)
-	SyncMode     string           `yaml:"sync_mode"`     // "git-native" (replaces "dolt-native")
-	Peers        []FederationPeer `yaml:"peers"`
-}
-
-// FederationPeer represents a federation peer configuration
-type FederationPeer struct {
-	Name        string `yaml:"name"`
-	RemoteURL   string `yaml:"remote_url"`
-	Enabled     bool   `yaml:"enabled"`
-	Description string `yaml:"description,omitempty"`
+// TasksConfig picks the central task tracker. Every Loom instance pointed at
+// the same tracker sees the same tasks; I keep no task store of my own.
+//
+//	tasks:
+//	  backend: github          # default when empty
+//	  backends:
+//	    github:
+//	      token_env: GITHUB_TOKEN
+//	      api_url: https://api.github.com
+type TasksConfig struct {
+	Backend  string                       `yaml:"backend" json:"backend,omitempty"`
+	Backends map[string]map[string]string `yaml:"backends" json:"backends,omitempty"`
+	// CacheTTL is how long I serve a project's open tasks from memory.
+	CacheTTL time.Duration `yaml:"cache_ttl" json:"cache_ttl,omitempty"`
 }
 
 // AgentsConfig configures agent behavior
@@ -234,13 +220,14 @@ type CacheConfig struct {
 type ProjectConfig struct {
 	ID              string            `yaml:"id"`
 	Name            string            `yaml:"name"`
-	GitRepo         string            `yaml:"git_repo"`      // No more "." - always a git URL
-	GitHubRepo      string            `yaml:"github_repo"`   // "owner/repo" for GitHub API (CI monitor, PR ops)
-	Branch          string            `yaml:"branch"`        // Main branch (default: "main")
-	BeadsPath       string            `yaml:"beads_path"`    // Path within beads worktree
-	BeadsBranch     string            `yaml:"beads_branch"`  // Branch for beads (default: "beads-sync")
-	UseWorktrees    bool              `yaml:"use_worktrees"` // Enable git worktree isolation (default: true)
-	UseContainer    bool              `yaml:"use_container"` // Enable per-project container for hermetic execution
+	GitRepo         string            `yaml:"git_repo"`                                                   // No more "." - always a git URL
+	GitHubRepo      string            `yaml:"github_repo"`                                                // "owner/repo" for GitHub API (CI monitor, PR ops)
+	Branch          string            `yaml:"branch"`                                                     // Main branch (default: "main")
+	TaskBackend     string            `yaml:"task_backend" json:"task_backend,omitempty"`                 // Overrides tasks.backend
+	TaskBackendOpts map[string]string `yaml:"task_backend_options" json:"task_backend_options,omitempty"` // Overrides tasks.backends.<name>
+	TaskPrefix      string            `yaml:"task_prefix" json:"task_prefix,omitempty"`                   // Task ID prefix (default: project ID)
+	UseWorktrees    bool              `yaml:"use_worktrees"`                                              // Enable git worktree isolation (default: true)
+	UseContainer    bool              `yaml:"use_container"`                                              // Enable per-project container for hermetic execution
 	GitAuthMethod   string            `yaml:"git_auth_method" json:"git_auth_method,omitempty"`
 	GitStrategy     string            `yaml:"git_strategy" json:"git_strategy,omitempty"`
 	GitCredentialID string            `yaml:"git_credential_id" json:"git_credential_id,omitempty"`
@@ -343,16 +330,9 @@ func DefaultConfig() *Config {
 		Database: DatabaseConfig{
 			Type: "postgres",
 		},
-		Beads: BeadsConfig{
-			BDPath:         "bd",
-			AutoSync:       true,
-			SyncInterval:   5 * time.Minute,
-			CompactOldDays: 90,
-			Backend:        "sqlite",
-			Federation: BeadsFederationConfig{
-				Enabled:  false,
-				AutoSync: true,
-			},
+		Tasks: TasksConfig{
+			Backend:  "github",
+			CacheTTL: 30 * time.Second,
 		},
 		Agents: AgentsConfig{
 			MaxConcurrent:      10,

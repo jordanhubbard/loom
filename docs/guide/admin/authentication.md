@@ -15,7 +15,7 @@ curl -X POST http://localhost:8080/api/v1/auth/login \
   -d '{"username": "admin", "password": "admin"}'
 
 # Use the token
-curl -H "Authorization: Bearer <token>" http://localhost:8080/api/v1/beads
+curl -H "Authorization: Bearer <token>" http://localhost:8080/api/v1/tasks
 ```
 
 ## API Keys
@@ -32,7 +32,7 @@ curl -X POST http://localhost:8080/api/v1/auth/api-keys \
 Use the API key in requests:
 
 ```bash
-curl -H "X-API-Key: <key>" http://localhost:8080/api/v1/beads
+curl -H "X-API-Key: <key>" http://localhost:8080/api/v1/tasks
 ```
 
 ## User Management

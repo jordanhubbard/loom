@@ -1050,40 +1050,6 @@ func TestHandleHealth_GET_ResponseStructure(t *testing.T) {
 }
 
 // ============================================================
-// Federation handler tests (without app - method checking)
-// ============================================================
-
-func TestHandleFederationStatus_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/federation/status", nil)
-	w := httptest.NewRecorder()
-	s.handleFederationStatus(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestHandleFederationSync_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/federation/sync", nil)
-	w := httptest.NewRecorder()
-	s.handleFederationSync(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestHandleFederationSync_Disabled(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/federation/sync", nil)
-	w := httptest.NewRecorder()
-	s.handleFederationSync(w, req)
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400 (federation disabled), got %d", w.Code)
-	}
-}
-
-// ============================================================
 // Streaming and pair handler tests (method check + validation)
 // ============================================================
 

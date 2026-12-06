@@ -20,11 +20,11 @@ const (
 )
 
 // Priority weights: P0 work counts more than P3 work.
-var priorityWeight = map[models.BeadPriority]float64{
-	models.BeadPriorityP0: 4.0,
-	models.BeadPriorityP1: 2.5,
-	models.BeadPriorityP2: 1.5,
-	models.BeadPriorityP3: 1.0,
+var priorityWeight = map[models.TaskPriority]float64{
+	models.TaskPriorityP0: 4.0,
+	models.TaskPriorityP1: 2.5,
+	models.TaskPriorityP2: 1.5,
+	models.TaskPriorityP3: 1.0,
 }
 
 // turnsForFullCredit is how many runs a bead may take before efficiency
@@ -62,8 +62,8 @@ type ReviewManager struct {
 
 // BeadManagerForReview is the subset of the bead manager needed for reviews.
 type BeadManagerForReview interface {
-	ListBeads(filter map[string]interface{}) ([]*models.Bead, error)
-	CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error)
+	ListTasks(filter map[string]interface{}) ([]*models.Task, error)
+	CreateTask(title, description string, priority models.TaskPriority, taskType, projectID string) (*models.Task, error)
 }
 
 func NewReviewManager(am AgentManager, bm BeadManagerForReview, pm *persona.Manager) *ReviewManager {
@@ -176,7 +176,7 @@ func (rm *ReviewManager) RunReviewCycle(ctx context.Context) {
 // There is no credit for meetings, consultations, or reviewing other agents'
 // work. Those only matter if they get something shipped.
 func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent) *AgentReview {
-	allBeads, err := rm.beadManager.ListBeads(map[string]interface{}{
+	allBeads, err := rm.beadManager.ListTasks(map[string]interface{}{
 		"project_id": ag.ProjectID,
 	})
 	if err != nil {
@@ -213,7 +213,7 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 
 		attempted++
 		switch b.Status {
-		case models.BeadStatusClosed:
+		case models.TaskStatusClosed:
 			closed++
 			weightedClosed += pw
 
@@ -234,7 +234,7 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 				}
 			}
 
-		case models.BeadStatusBlocked:
+		case models.TaskStatusBlocked:
 			blocked++
 			weightedBlocked += pw
 		}
@@ -302,7 +302,7 @@ func (rm *ReviewManager) reviewAgent(ag *models.Agent, allAgents []*models.Agent
 	return review
 }
 
-func isOwnedBy(b *models.Bead, ag *models.Agent) bool {
+func isOwnedBy(b *models.Task, ag *models.Agent) bool {
 	if b.Context != nil {
 		// Whoever delivered it gets the credit; otherwise the current owner
 		// carries it.
@@ -367,7 +367,7 @@ func (rm *ReviewManager) triggerSelfOptimization(ctx context.Context, ag *models
 	desc := fmt.Sprintf("Agent %s received grade %s (score %.0f/100).\n\nBreakdown: %s\n\nRewrite MOTIVATION.md or PERSONALITY.md to address weaknesses and improve performance.",
 		ag.Name, review.Grade, review.WeightedScore, review.Breakdown)
 
-	bead, err := rm.beadManager.CreateBead(title, desc, models.BeadPriorityP1, "self-optimization", ag.ProjectID)
+	bead, err := rm.beadManager.CreateTask(title, desc, models.TaskPriorityP1, "self-optimization", ag.ProjectID)
 	if err != nil {
 		log.Printf("[Reviews] Failed to create self-optimization bead for %s: %v", ag.Name, err)
 		return

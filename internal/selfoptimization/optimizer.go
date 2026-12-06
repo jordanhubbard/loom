@@ -50,7 +50,7 @@ func (o *Optimizer) ShouldOptimize(grade string, consecutiveFailures int) bool {
 }
 
 // CreateOptimizationBead creates a bead asking the agent to rewrite its persona file
-func (o *Optimizer) CreateOptimizationBead(trigger *OptimizationTrigger) (*models.Bead, error) {
+func (o *Optimizer) CreateOptimizationBead(trigger *OptimizationTrigger) (*models.Task, error) {
 	if trigger == nil {
 		return nil, fmt.Errorf("optimization trigger is required")
 	}
@@ -68,11 +68,11 @@ func (o *Optimizer) CreateOptimizationBead(trigger *OptimizationTrigger) (*model
 	// Build the bead description
 	description := o.buildOptimizationDescription(trigger, optimizationType)
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		Title:       fmt.Sprintf("Self-optimize: Rewrite %s.md", cases.Title(language.Und).String(optimizationType)),
 		Description: description,
 		Status:      "open",
-		Priority:    models.BeadPriorityP1, // Self-optimization is high priority
+		Priority:    models.TaskPriorityP1, // Self-optimization is high priority
 		AssignedTo:  trigger.AgentID,
 		Tags:        []string{"self-optimization", "performance-review", optimizationType},
 	}

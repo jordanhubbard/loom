@@ -37,7 +37,7 @@ func (m *mockBeadEscalator) EscalateBeadToCEO(beadID, reason, returnedTo string)
 	}
 	m.escalatedIDs = append(m.escalatedIDs, beadID)
 	return &models.DecisionBead{
-		Bead: &models.Bead{ID: "decision-" + beadID},
+		Task: &models.Task{ID: "decision-" + beadID},
 	}, nil
 }
 
@@ -1110,7 +1110,7 @@ func TestRouter_CreateBeadFromAction(t *testing.T) {
 	if len(beads.createdBeads) != 1 {
 		t.Fatal("expected 1 bead created")
 	}
-	if beads.createdBeads[0].Priority != models.BeadPriority(0) {
+	if beads.createdBeads[0].Priority != models.TaskPriority(0) {
 		t.Errorf("expected P0 priority with DefaultP0")
 	}
 }
@@ -1122,7 +1122,7 @@ func TestRouter_CreateBeadFromAction_DefaultPriority(t *testing.T) {
 	if result.Status != "executed" {
 		t.Errorf("expected executed, got %s", result.Status)
 	}
-	if beads.createdBeads[0].Priority != models.BeadPriority(2) {
+	if beads.createdBeads[0].Priority != models.TaskPriority(2) {
 		t.Errorf("expected P2 default priority")
 	}
 }
@@ -1152,7 +1152,7 @@ func TestRouter_AutoFileParseFailure_DefaultP0(t *testing.T) {
 	if result.Status != "executed" {
 		t.Errorf("expected executed, got %s", result.Status)
 	}
-	if beads.createdBeads[0].Priority != models.BeadPriority(0) {
+	if beads.createdBeads[0].Priority != models.TaskPriority(0) {
 		t.Errorf("expected P0 for DefaultP0")
 	}
 }

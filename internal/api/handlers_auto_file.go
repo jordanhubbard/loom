@@ -79,16 +79,16 @@ func (s *Server) HandleAutoFileBug(w http.ResponseWriter, r *http.Request) {
 	)
 
 	// Determine priority based on severity
-	priority := models.BeadPriority(1) // Default P1 (High)
+	priority := models.TaskPriority(1) // Default P1 (High)
 	switch req.Severity {
 	case "critical":
-		priority = models.BeadPriority(0) // P0 (Critical)
+		priority = models.TaskPriority(0) // P0 (Critical)
 	case "high":
-		priority = models.BeadPriority(1) // P1 (High)
+		priority = models.TaskPriority(1) // P1 (High)
 	case "medium":
-		priority = models.BeadPriority(2) // P2 (Normal)
+		priority = models.TaskPriority(2) // P2 (Normal)
 	case "low":
-		priority = models.BeadPriority(3) // P3 (Low)
+		priority = models.TaskPriority(3) // P3 (Low)
 	}
 
 	// Check circuit breaker before filing

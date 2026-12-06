@@ -14,9 +14,9 @@ You've got a repo with code in it. You want me to start working on it.
    - **Name**: What you want to call it in the UI
    - **Git Repo**: The SSH clone URL (e.g., `git@github.com:org/repo.git`)
    - **Branch**: Which branch I should track (default: `main`)
-   - **Beads Path**: Where your work items live (usually `.beads`)
+   - **GitHub repo**: `owner/name` of the repository whose issues hold this project's tasks. I keep no task store of my own; GitHub Issues is my default tracker, and I need `$GITHUB_TOKEN` with issues read/write on that repo. Other trackers: see [Task Backends](../developer/task-backends.md).
 3. A couple of optional flags:
-   - **Perpetual**: Check this if the project never "finishes" -- I won't auto-close it when the beads run out
+   - **Perpetual**: Check this if the project never "finishes" -- I won't auto-close it when the tasks run out
    - **Sticky**: Check this if you want me to load this project automatically on startup
 
 Your admin will need to set up the deploy key -- I generate one, but someone has to put it in your git host. See the [Admin Guide](../admin/git.md) for that.
@@ -30,13 +30,15 @@ curl -X POST http://localhost:8080/api/v1/projects/bootstrap \
   -H "Content-Type: application/json" \
   -d '{
     "name": "My New App",
-    "git_repo": "git@github.com:org/my-new-app.git",
+    "github_url": "git@github.com:org/my-new-app.git",
     "branch": "main",
-    "prd_content": "Build a REST API for user management..."
+    "prd_text": "Build a REST API for user management..."
   }'
 ```
 
-I'll generate SSH keys, break your PRD into epics and stories, assign agents, and get to work. You provide the thread; I weave.
+I clone the repo, write your description to `plans/BOOTSTRAP.md`, generate an SSH deploy key, and file one kickoff task with one owner: write the PRD, build and push the first working slice, then file one task per remaining MVP feature. No PM-to-EM-to-TPM relay. You provide the thread; I weave.
+
+Known gap: bootstrap doesn't set the project's `github_repo` yet, so with the default GitHub backend I can't file the kickoff task. I log a warning and the project exists without it. Set the repo (Edit, or `PUT /api/v1/projects/<id>` with `github_repo`) and file the kickoff task yourself with `loomctl task create`.
 
 ## Project Lifecycle
 
@@ -44,12 +46,12 @@ I'll generate SSH keys, break your PRD into epics and stories, assign agents, an
 stateDiagram-v2
     [*] --> Open: Create
     Open --> Open: Work in progress
-    Open --> Closed: All beads complete
-    Closed --> Open: New beads added
+    Open --> Closed: All tasks complete
+    Closed --> Open: New tasks added
 ```
 
 - **Open** -- There's work to do and I'm doing it
-- **Closed** -- Everything's done. I'll reopen if new beads appear.
+- **Closed** -- Everything's done. I'll reopen if new tasks appear.
 - **Perpetual** -- Some projects (like me, maintaining myself) never close. That's by design.
 
 ## Git Operations

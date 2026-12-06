@@ -72,7 +72,7 @@ lines. Give it a concrete repro and tag it with the skill it needs.
 
 ## Getting Started
 
-1. List ready beads: `loomctl bead list --project <id> --status open`
+1. List ready beads: `loomctl task list --project <id> --status open`
 2. Pick the overdue or soonest-due bead that matches your skills
 3. Ship it
 4. Close it and pick up the next one

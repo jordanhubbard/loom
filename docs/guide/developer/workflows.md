@@ -2,7 +2,7 @@
 
 **Date:** 2026-01-27
 **Status:** Phases 1-3 Complete, System Operational
-**Related Beads:** ac-1450, ac-1451, ac-1452, ac-1453, ac-1455, ac-1480, ac-1481, ac-1486
+**Related Tasks:** ac-1450, ac-1451, ac-1452, ac-1453, ac-1455, ac-1480, ac-1481, ac-1486
 
 ## Executive Summary
 
@@ -42,11 +42,11 @@ The system transforms Loom from single-task dispatch to orchestrated multi-agent
 **Commit:** f1b4a16
 
 **Delivered:**
-- Automatic workflow startup for new beads
+- Automatic workflow startup for new tasks
 - Role-based agent selection from workflow nodes
 - Workflow advancement after task completion/failure
-- Workflow state tracking in beads
-- Type detection (bug/feature/ui) from bead title
+- Workflow state tracking in tasks
+- Type detection (bug/feature/ui) from task title
 
 **Key Changes:**
 - `ensureBeadHasWorkflow()` - Auto-starts workflows
@@ -55,7 +55,7 @@ The system transforms Loom from single-task dispatch to orchestrated multi-agent
 - `AdvanceWorkflow()` on success, `FailNode()` on failure
 
 **Integration Points:**
-1. Dispatcher gets ready beads
+1. Dispatcher gets ready tasks
 2. Check/start workflow if needed
 3. Get role requirement from current workflow node
 4. Match agent by role (QA, PM, Engineering Manager)
@@ -83,7 +83,7 @@ The system transforms Loom from single-task dispatch to orchestrated multi-agent
 
 **Key Features:**
 - Multi-condition advancement (success, failure, approved, rejected, timeout, escalated)
-- Escalation info generation for CEO beads
+- Escalation info generation for CEO tasks
 - Agent-controlled workflow decisions
 - Comprehensive escalation reports
 
@@ -152,7 +152,7 @@ workflow_execution_history (id, execution_id, node_key, agent_id, condition, res
 
 ### Execution Flow
 ```
-Bead Created → Workflow Started → Node 1 (Role: QA)
+Task Created → Workflow Started → Node 1 (Role: QA)
                                        ↓
                         Agent Matched by Role ← Dispatcher
                                        ↓
@@ -210,7 +210,7 @@ Bead Created → Workflow Started → Node 1 (Role: QA)
 ## Key Features
 
 ### 1. Role-Based Routing
-Beads automatically routed to agents with required role:
+Tasks automatically routed to agents with required role:
 - QA for investigation
 - Product Manager for review/approval
 - Engineering Manager for fixes/commits
@@ -235,7 +235,7 @@ Agents can approve or reject at approval nodes:
 ### 4. Escalation Infrastructure
 When workflow gets stuck (3+ cycles or max attempts):
 - Workflow marked as "escalated"
-- Bead context updated with escalation info
+- Task context updated with escalation info
 - Escalation info includes workflow history, metrics, action options
 - CEO can review and provide guidance
 
@@ -248,7 +248,7 @@ Every workflow state change recorded:
 - Attempt number
 
 ### 6. Workflow Type Detection
-Automatic workflow selection based on bead:
+Automatic workflow selection based on task:
 - "feature", "enhancement" → feature workflow
 - "ui", "design", "css", "html" → ui workflow
 - Everything else → bug workflow
@@ -258,13 +258,13 @@ Automatic workflow selection based on bead:
 ✅ Database schema created and migrated
 ✅ Workflow engine traverses DAGs correctly
 ✅ Default workflows load at startup
-✅ Workflows auto-start for new beads
+✅ Workflows auto-start for new tasks
 ✅ Role-based agent matching
 ✅ Workflow advances on success/failure
 ✅ Approval/rejection actions work
 ✅ Cycle detection tracks loops
-✅ Escalation marks beads for CEO review
-✅ **CEO escalation beads auto-created** (NEW)
+✅ Escalation marks tasks for CEO review
+✅ **CEO escalation tasks auto-created** (NEW)
 ✅ **Commit nodes enforced to Engineering Manager** (NEW)
 ✅ **Node timeouts enforced and routed** (NEW)
 ✅ History tracks all state changes
@@ -277,9 +277,9 @@ Automatic workflow selection based on bead:
 **Impact:** Falls back to persona matching
 **Fix:** Set agent roles during creation based on persona
 
-### 2. ~~CEO Bead Auto-Creation~~ ✅ COMPLETE
+### 2. ~~CEO Task Auto-Creation~~ ✅ COMPLETE
 **Status:** ✅ Fully implemented (commit ffda66c)
-**Implementation:** Automatically creates P0 CEO decision beads with full escalation context
+**Implementation:** Automatically creates P0 CEO decision tasks with full escalation context
 **Completed:** 2026-01-27
 
 ### 3. ~~Commit Node Enforcement~~ ✅ COMPLETE
@@ -304,7 +304,7 @@ Automatic workflow selection based on bead:
 | Startup time increase | ~500ms (workflow loading) |
 | Dispatch overhead | ~10ms per dispatch (workflow check) |
 | Database queries per dispatch | +2-3 (workflow lookup, execution check) |
-| Storage per bead | +1 workflow_execution row, ~5 history rows |
+| Storage per task | +1 workflow_execution row, ~5 history rows |
 | Memory footprint | Negligible (~1MB for 100 active workflows) |
 
 ## Testing
@@ -328,8 +328,8 @@ Workflow engine connected to dispatcher
 
 ### Workflow Execution
 ```bash
-# Create test bead
-curl -X POST http://localhost:8080/api/v1/beads \
+# Create a test task
+curl -X POST http://localhost:8080/api/v1/tasks \
   -d '{"title":"[Test] Bug","type":"task","priority":1,"project_id":"loom-self"}'
 
 # Watch workflow activity
@@ -360,7 +360,7 @@ SELECT bead_id, current_node_key, status, cycle_count, node_attempt_count
 FROM workflow_executions
 WHERE status = 'active';
 
--- View workflow history for a bead
+-- View workflow history for a task
 SELECT node_key, agent_id, condition, attempt_number, created_at
 FROM workflow_execution_history weh
 JOIN workflow_executions we ON weh.execution_id = we.id
@@ -376,7 +376,7 @@ WHERE status = 'escalated';
 ## Future Enhancements
 
 ### Short Term
-1. Automatic CEO escalation bead creation
+1. Automatic CEO escalation task creation
 2. Commit node role enforcement
 3. Timeout enforcement
 4. Agent role assignment from personas
@@ -385,7 +385,7 @@ WHERE status = 'escalated';
 1. Workflow REST API
    - GET /api/v1/workflows
    - GET /api/v1/workflows/{id}
-   - GET /api/v1/beads/{id}/workflow
+   - GET /api/v1/beads/workflow?bead_id={id}
    - GET /api/v1/workflows/executions
 
 2. Workflow visualization
@@ -414,7 +414,7 @@ WHERE status = 'escalated';
 |-------|--------|-------------|
 | Phase 1 | bd45e3f | Core workflow engine (database, engine, defaults) |
 | Phase 2 | f1b4a16 | Dispatcher integration (routing, advancement) |
-| Phase 3 | f3266f3, ffda66c | Safety & escalation (approvals, escalation, CEO beads, timeouts) |
+| Phase 3 | f3266f3, ffda66c | Safety & escalation (approvals, escalation, CEO tasks, timeouts) |
 | Phase 4 | 03e307f | REST API and visualization UI (4 endpoints, web interface) |
 | Phase 5 | f0a0d73 | Advanced features (real-time updates, analytics, highlighting) |
 
@@ -425,7 +425,7 @@ WHERE status = 'escalated';
 | docs/WORKFLOW_SYSTEM_PHASE1.md | Phase 1 details (core engine) |
 | docs/WORKFLOW_SYSTEM_PHASE2.md | Phase 2 details (dispatcher integration) |
 | docs/WORKFLOW_SYSTEM_PHASE3.md | Phase 3 details (safety & escalation - initial) |
-| docs/WORKFLOW_SYSTEM_PHASE3_COMPLETE.md | Phase 3 completion (CEO beads, commit enforcement, timeouts) |
+| docs/WORKFLOW_SYSTEM_PHASE3_COMPLETE.md | Phase 3 completion (CEO tasks, commit enforcement, timeouts) |
 | docs/WORKFLOW_SYSTEM_PHASE4.md | Phase 4 details (REST API and visualization UI) |
 | docs/WORKFLOW_SYSTEM_PHASE5.md | Phase 5 details (real-time updates and analytics) |
 | docs/WORKFLOW_SYSTEM_COMPLETE.md | This file (complete overview of all phases) |
@@ -443,7 +443,7 @@ The workflow system is fully operational and provides Loom with powerful multi-a
 The system successfully transforms Loom from a single-task dispatcher into a sophisticated workflow orchestration platform capable of coordinating multiple agents through complex multi-step processes with proper safety, approval, escalation, full visibility, and real-time monitoring.
 
 **Phase 3 Fully Complete (2026-01-27):**
-- ✅ Automatic CEO escalation bead creation
+- ✅ Automatic CEO escalation task creation
 - ✅ Commit node enforcement (Engineering Manager only)
 - ✅ Timeout enforcement with alternate routing
 - ✅ Approval/rejection actions

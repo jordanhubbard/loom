@@ -7,7 +7,7 @@ I track agent performance across review cycles and provide visibility into gradi
 The Performance Reviews tab in the Team section shows:
 
 - **Grade Distribution**: Visual breakdown of agents at each grade level (A/B/C/D/F)
-- **Agent Performance Table**: Current grades, trends, bead metrics, and efficiency
+- **Agent Performance Table**: Current grades, trends, task metrics, and efficiency
 - **Review History**: Full timeline of review cycles with score breakdowns
 - **Events Timeline**: Warnings, self-optimization triggers, and retirement status
 - **Admin Actions**: Grade overrides, agent retirement, and warning resets
@@ -24,11 +24,11 @@ The Performance Reviews tab in the Team section shows:
 
 Reviews run quarterly (Q1, Q2, Q3, Q4). Each cycle evaluates:
 
-- **Completion %**: Percentage of assigned beads completed
+- **Completion %**: Percentage of assigned tasks completed
 - **Efficiency %**: Quality and speed of work
 - **Assist Credits**: Collaborative contributions to other agents
-- **Beads Closed**: Total beads completed in the cycle
-- **Beads Blocked**: Beads stuck or incomplete
+- **Tasks Closed**: Total tasks completed in the cycle
+- **Tasks Blocked**: Tasks stuck or incomplete
 
 ## Summary Cards
 
@@ -36,7 +36,7 @@ Reviews run quarterly (Q1, Q2, Q3, Q4). Each cycle evaluates:
 Agents with grade D (below expectations). They have one cycle to improve or face retirement.
 
 ### Agents at Risk
-Agents with consecutive low grades or blocked beads. Immediate intervention recommended.
+Agents with consecutive low grades or blocked tasks. Immediate intervention recommended.
 
 ### Eligible for Promotion
 Agents with grade A for two consecutive cycles. Ready for advancement.
@@ -48,8 +48,8 @@ Columns:
 - **Role**: Agent's assigned role
 - **Current Grade**: Latest review grade
 - **Last 3 Grades**: Trend showing recent performance (A → B → C indicates decline)
-- **Beads Closed**: Total completed work items
-- **Beads Blocked**: Incomplete or stuck items
+- **Tasks Closed**: Total completed work items
+- **Tasks Blocked**: Incomplete or stuck items
 - **Efficiency**: Percentage of work meeting quality standards
 - **Status**: Current state (active, warning, at_risk, eligible_promotion, retired)
 
@@ -59,7 +59,7 @@ Click a row to expand and see:
 
 - **Timeline**: All review cycles with grades and metrics
 - **Events**: Warnings issued, self-optimization triggered, retirement date
-- **Bead List**: Work items completed in each cycle
+- **Task List**: Work items completed in each cycle
 
 ## Admin Actions
 
@@ -80,7 +80,7 @@ Permanently remove an agent from active duty. Triggered when:
 - Manual decision by admin
 
 **Requires**: Admin role, confirmation, documented reason
-**Effect**: Agent marked as retired, no longer assigned new beads
+**Effect**: Agent marked as retired, no longer assigned new tasks
 
 ### Reset Warnings
 
@@ -206,6 +206,6 @@ Request:
 
 ## Related
 
-- [Agents](agents.md) - Agent management and configuration
-- [Beads](beads.md) - Work item tracking
+- [Agents](user/agents.md) - Agent management and configuration
+- [Tasks](user/beads.md) - Work item tracking
 - [Team](team.md) - Team overview and organization

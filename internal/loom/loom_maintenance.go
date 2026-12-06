@@ -8,12 +8,12 @@ import (
 )
 
 func (a *Loom) resetZombieBeads() int {
-	if a.beadsManager == nil {
+	if a.taskService == nil {
 		return 0
 	}
 
-	inProgressBeads, err := a.beadsManager.ListBeads(map[string]interface{}{
-		"status": models.BeadStatusInProgress,
+	inProgressBeads, err := a.taskService.ListTasks(map[string]interface{}{
+		"status": models.TaskStatusInProgress,
 	})
 	if err != nil {
 		log.Printf("[Loom] resetZombieBeads: could not list in-progress beads: %v", err)
@@ -47,8 +47,8 @@ func (a *Loom) resetZombieBeads() int {
 		if !isZombie {
 			continue
 		}
-		if err := a.beadsManager.UpdateBead(b.ID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+		if err := a.taskService.UpdateTask(b.ID, map[string]interface{}{
+			"status":      models.TaskStatusOpen,
 			"assigned_to": "",
 		}); err != nil {
 			log.Printf("[Loom] resetZombieBeads: could not reset bead %s: %v", b.ID, err)

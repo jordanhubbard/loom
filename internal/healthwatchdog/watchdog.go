@@ -6,20 +6,20 @@ import (
 	"log"
 	"time"
 
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/metrics"
 	"github.com/jordanhubbard/loom/internal/provider"
+	"github.com/jordanhubbard/loom/internal/tasks"
 )
 
 // Watchdog periodically checks system health and alerts the CEO if intervention is needed.
 type Watchdog struct {
-	beadsMgr    *beads.Manager
+	beadsMgr    *tasks.Service
 	metricsMgr  *metrics.Metrics
 	providerReg *provider.Registry
 }
 
 // NewWatchdog creates a new Watchdog instance.
-func NewWatchdog(beadsMgr *beads.Manager, metricsMgr *metrics.Metrics, providerReg *provider.Registry) *Watchdog {
+func NewWatchdog(beadsMgr *tasks.Service, metricsMgr *metrics.Metrics, providerReg *provider.Registry) *Watchdog {
 	return &Watchdog{
 		beadsMgr:    beadsMgr,
 		metricsMgr:  metricsMgr,

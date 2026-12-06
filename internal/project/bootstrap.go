@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jordanhubbard/loom/internal/gitops"
+	"github.com/jordanhubbard/loom/pkg/models"
 )
 
 // BootstrapRequest contains the parameters for bootstrapping a new project
@@ -38,18 +39,26 @@ type BootstrapService struct {
 	templateDir    string
 	workspaceDir   string
 	gitopsManager  *gitops.Manager
-	beadsBackend   string // "sqlite" or "dolt"
+	tasks          TaskFiler
+}
+
+// TaskFiler is the slice of tasks.Service bootstrap needs: bind the new
+// project to its tracker, then file its first task there.
+type TaskFiler interface {
+	AttachProject(p *models.Project) error
+	Create(t *models.Task) (*models.Task, error)
 }
 
 // NewBootstrapService creates a new bootstrap service.
 // gitopsMgr is optional — pass nil to skip SSH key generation during bootstrap.
-func NewBootstrapService(pm *Manager, templateDir, workspaceDir string, gitopsMgr *gitops.Manager, beadsBackend string) *BootstrapService {
+// taskSvc is optional too — pass nil to skip filing the first task.
+func NewBootstrapService(pm *Manager, templateDir, workspaceDir string, gitopsMgr *gitops.Manager, taskSvc TaskFiler) *BootstrapService {
 	return &BootstrapService{
 		projectManager: pm,
 		templateDir:    templateDir,
 		workspaceDir:   workspaceDir,
 		gitopsManager:  gitopsMgr,
-		beadsBackend:   beadsBackend,
+		tasks:          taskSvc,
 	}
 }
 
@@ -123,22 +132,18 @@ func (bs *BootstrapService) Bootstrap(ctx context.Context, req BootstrapRequest)
 		return nil, fmt.Errorf("failed to initialize project structure: %w", err)
 	}
 
-	// Initialize beads
-	if err := bs.initializeBeads(ctx, projectPath); err != nil {
-		return nil, fmt.Errorf("failed to initialize beads: %w", err)
-	}
-
 	// Commit initial structure
 	if err := bs.commitInitialStructure(ctx, projectPath); err != nil {
 		return nil, fmt.Errorf("failed to commit initial structure: %w", err)
 	}
 
 	// Register project with Loom using the slug as the project ID
-	project, err := bs.projectManager.CreateProjectWithID(projectID, req.Name, projectPath, req.Branch, ".beads", map[string]string{
+	project, err := bs.projectManager.CreateProjectWithID(projectID, req.Name, projectPath, req.Branch, map[string]string{
 		"bootstrap":   "true",
 		"github_url":  req.GitHubURL,
 		"description": prdContent,
 	})
+
 	if err != nil {
 		return nil, fmt.Errorf("failed to register project: %w", err)
 	}
@@ -160,11 +165,19 @@ func (bs *BootstrapService) Bootstrap(ctx context.Context, req BootstrapRequest)
 		}
 	}
 
-	// Create PM bead for PRD expansion
-	initialBeadID, err := bs.createPMExpandPRDBead(ctx, projectPath, project.ID)
+	// The default tracker is the repo's GitHub Issues; name it if the URL
+	// points at GitHub.
+	if repo := githubRepoFromURL(req.GitHubURL); repo != "" && project.GitHubRepo == "" {
+		if err := bs.projectManager.UpdateProject(project.ID, map[string]interface{}{"github_repo": repo}); err == nil {
+			project, _ = bs.projectManager.GetProject(project.ID)
+		}
+	}
+
+	// File the first task in the project's tracker.
+	initialBeadID, err := bs.fileKickoffTask(project)
 	if err != nil {
-		// Log warning but don't fail bootstrap
-		fmt.Printf("Warning: Failed to create PM bead: %v\n", err)
+		// The project exists either way; someone can file the task by hand.
+		fmt.Printf("Warning: failed to file kickoff task for %s: %v\n", project.ID, err)
 	}
 
 	return &BootstrapResult{
@@ -262,28 +275,6 @@ func (bs *BootstrapService) copyTemplateFiles(projectPath string) error {
 	return nil
 }
 
-// initializeBeads initializes the beads system for the project
-func (bs *BootstrapService) initializeBeads(ctx context.Context, projectPath string) error {
-	if bs.beadsBackend == "dolt" {
-		// Dolt backend: use bd init with dolt flag
-		cmd := exec.CommandContext(ctx, "bd", "init", "--backend", "yaml", "--verbose", "--no-dolt")
-		cmd.Dir = projectPath
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("failed to run bd init: %w: %s", err, strings.TrimSpace(string(out)))
-		}
-		return nil
-	}
-
-	// YAML backend (default): create minimal .beads/ directory structure directly.
-	// bd init requires Dolt which may not be available; loom's YAML manager only needs
-	// the beads subdirectory to exist.
-	beadsDir := filepath.Join(projectPath, ".beads", "beads")
-	if err := os.MkdirAll(beadsDir, 0755); err != nil {
-		return fmt.Errorf("failed to create beads directory: %w", err)
-	}
-	return nil
-}
-
 // commitInitialStructure commits the initial project structure
 func (bs *BootstrapService) commitInitialStructure(ctx context.Context, projectPath string) error {
 	// Stage all files
@@ -302,186 +293,53 @@ func (bs *BootstrapService) commitInitialStructure(ctx context.Context, projectP
 	return nil
 }
 
-// createPMExpandPRDBead creates the initial PM bead for PRD expansion
-func (bs *BootstrapService) createPMExpandPRDBead(ctx context.Context, projectPath, projectID string) (string, error) {
-	description := `Transform the short project description into a comprehensive, professional PRD and kick off the engineering chain.
+// kickoffDescription is the first task of a bootstrapped project. One owner
+// takes it from a short description to working code: no PRD → SRD → epics
+// relay between roles.
+const kickoffDescription = `Turn the short description in plans/BOOTSTRAP.md into a running first slice of the product.
 
-## Your Inputs
-- Short project description: plans/BOOTSTRAP.md
+1. Write plans/PRD.md: who it's for, the MVP features with acceptance criteria, and what's out of scope. Keep it to what you need to build.
+2. Build the smallest end-to-end slice that proves the core idea works. Build it, test it, commit it, push it.
+3. File one task per remaining MVP feature in this tracker: concrete title, acceptance criteria, skill tags (frontend, backend, infra, docs, ...), and a due date if the project has one. Don't file planning, review or approval tasks.
+4. Close this task.`
 
-## Tasks
-1. Read the short project description in plans/BOOTSTRAP.md
-2. Expand it into a full, professional Product Requirements Document (PRD) with:
-   - Executive summary and project vision
-   - User personas and target audience
-   - Core features and detailed user stories
-   - Technical requirements and constraints
-   - Architecture considerations
-   - MVP scope definition (P1 = must-have, P2 = nice-to-have, P3 = future)
-   - Non-functional requirements (performance, security, scalability)
-   - Acceptance criteria for each feature
-3. Save the full PRD to plans/ORIGINAL_PRD.md
-4. Commit to the repository: "docs: add full PRD expanded from initial description"
-5. Create a new bead for the Engineering Manager:
-   - Title: "[Bootstrap] Write System Requirements Document"
-   - Type: task
-   - Priority: P0
-   - Description: |
-       Based on the full PRD at plans/ORIGINAL_PRD.md, write a detailed System Requirements Document (SRD).
-       The SRD must cover: system architecture, data models, API contracts, integration points,
-       infrastructure requirements, security requirements, and implementation constraints.
-       Save to plans/SRD.md and commit. Then create a bead for the Technical Project Manager
-       titled "[Bootstrap] Decompose SRD into Epics, Stories, and Tasks" assigned to
-       technical-project-manager, instructing them to create the full bead hierarchy from the SRD.
-
-## Deliverables
-- plans/ORIGINAL_PRD.md (complete PRD)
-- A new bead for the Engineering Manager to write the SRD
-
-## Guidelines
-- Be thorough but practical — define clear MVP boundaries
-- Use clear, unambiguous language with measurable success criteria
-- Document technical constraints and risks`
-
-	// Create bead using bd CLI
-	cmd := exec.CommandContext(ctx, "bd", "create",
-		"--title", "[Bootstrap] Expand Description into Full PRD",
-		"--type", "task",
-		"--priority", "0",
-		"--description", description,
-	)
-	cmd.Dir = projectPath
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("failed to create PM bead: %w (output: %s)", err, string(output))
+// fileKickoffTask binds the project to its task tracker and files the
+// kickoff task there.
+func (bs *BootstrapService) fileKickoffTask(project *models.Project) (string, error) {
+	if bs.tasks == nil {
+		return "", nil
 	}
+	if err := bs.tasks.AttachProject(project); err != nil {
+		return "", err
+	}
+	t, err := bs.tasks.Create(&models.Task{
+		Title:       "[Bootstrap] Build the first slice from the description",
+		Description: kickoffDescription,
+		Type:        "task",
+		Priority:    models.TaskPriorityP0,
+		ProjectID:   project.ID,
+		Tags:        []string{"bootstrap"},
+		DueDate:     project.DueDate,
+	})
+	if err != nil {
+		return "", err
+	}
+	return t.ID, nil
+}
 
-	// Parse bead ID from output (format: "✓ Created issue: ac-xxxx")
-	outputStr := string(output)
-	beadID := ""
-	if idx := len(outputStr) - 8; idx > 0 && len(outputStr) >= 8 {
-		// Extract last 7-8 characters which should be the bead ID
-		beadID = outputStr[len(outputStr)-8:]
-		if beadID[0] == '\n' {
-			beadID = beadID[1:]
+// githubRepoFromURL returns "owner/name" for a github.com clone URL in
+// HTTPS or SSH form, or "" for anything else.
+func githubRepoFromURL(u string) string {
+	u = strings.TrimSpace(u)
+	for _, p := range []string{"https://github.com/", "http://github.com/", "git@github.com:", "ssh://git@github.com/"} {
+		if rest, ok := strings.CutPrefix(u, p); ok {
+			rest = strings.TrimSuffix(strings.TrimSuffix(rest, "/"), ".git")
+			parts := strings.Split(rest, "/")
+			if len(parts) == 2 && parts[0] != "" && parts[1] != "" {
+				return parts[0] + "/" + parts[1]
+			}
+			return ""
 		}
 	}
-
-	// Tag the bead
-	if beadID != "" {
-		cmd = exec.CommandContext(ctx, "bd", "update", beadID, "--tags", "bootstrap,prd-expansion")
-		cmd.Dir = projectPath
-		_ = cmd.Run() // Ignore errors on tagging
-	}
-
-	// Commit the bead
-	cmd = exec.CommandContext(ctx, "git", "-C", projectPath, "add", ".beads/")
-	_ = cmd.Run()
-
-	cmd = exec.CommandContext(ctx, "git", "-C", projectPath, "commit", "-m",
-		"chore: create PM bead for PRD expansion\n\nCo-Authored-By: Loom <noreply@loom.dev>")
-	_ = cmd.Run()
-
-	return beadID, nil
-}
-
-// CreateEpicBreakdownBead creates the epic/story breakdown bead (called by PM after PRD expansion)
-func (bs *BootstrapService) CreateEpicBreakdownBead(ctx context.Context, projectPath string) (string, error) {
-	cmd := exec.CommandContext(ctx, "bd", "create",
-		"--title", "[Bootstrap] Create Epics and Stories from PRD",
-		"--type", "task",
-		"--priority", "0",
-		"--description", `Break down the comprehensive PRD into actionable epics and stories as beads.
-
-## Input
-- Comprehensive PRD: plans/ORIGINAL_PRD.md
-- responsible-vibe-mcp guidance
-
-## Tasks
-1. Identify major features (epics)
-2. Break down each epic into user stories (tasks)
-3. Create bead hierarchy:
-   - Epic beads (type: epic, P1-P2)
-   - Story beads (type: task, P2-P3, parent: epic-id)
-4. Assign beads to appropriate roles:
-   - UI/UX work → web-designer or web-designer-engineer
-   - Core engineering → engineering-manager
-   - Infrastructure → devops-engineer
-   - Testing strategy → qa-engineer
-5. Set dependencies between beads
-6. Ensure MVP features are P1, enhancements are P2-P3
-
-## Acceptance Criteria
-- All major features have epic beads
-- Epics broken into concrete, actionable story beads
-- Beads assigned to appropriate agent roles
-- Dependencies set correctly (blockers, blocked-by)
-- Clear acceptance criteria on each story bead
-
-## Guidelines
-- Follow responsible-vibe-mcp decomposition best practices
-- Keep stories small and focused (1-3 days max)
-- Set realistic priorities based on MVP definition
-- Include documentation and testing stories`,
-	)
-	cmd.Dir = projectPath
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("failed to create epic breakdown bead: %w (output: %s)", err, string(output))
-	}
-
-	return string(output), nil
-}
-
-// CreateCEODemoBead creates the CEO demo/review bead when MVP is ready
-func (bs *BootstrapService) CreateCEODemoBead(ctx context.Context, projectPath, projectID string, completedFeatures []string) (string, error) {
-	featuresText := "- " + fmt.Sprintf("%v", completedFeatures)
-
-	description := fmt.Sprintf(`The initial implementation is ready for review and testing.
-
-## What's Been Built
-%s
-
-## How to Launch
-See docs/DEPLOYMENT.md or README.md for instructions.
-
-Example:
-`+"```bash\n"+`npm install
-npm run dev
-# Open http://localhost:3000
-`+"```\n"+`
-
-## Testing Checklist
-- [ ] Application launches successfully
-- [ ] Core features work as expected
-- [ ] UI is presentable and functional
-- [ ] No critical bugs observed
-- [ ] Meets MVP acceptance criteria
-
-## Next Steps
-Choose one:
-1. **Approve and Complete**: Mark project MVP as done
-2. **Request Changes**: Create follow-up beads for improvements
-3. **Pivot**: Major changes needed, update PRD and restart
-
-## Feedback
-[Provide detailed feedback here]`, featuresText)
-
-	cmd := exec.CommandContext(ctx, "bd", "create",
-		"--title", "[Demo] Review and Test Application",
-		"--type", "decision",
-		"--priority", "0",
-		"--assignee", "ceo",
-		"--description", description,
-	)
-	cmd.Dir = projectPath
-
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		return "", fmt.Errorf("failed to create CEO demo bead: %w (output: %s)", err, string(output))
-	}
-
-	return string(output), nil
+	return ""
 }

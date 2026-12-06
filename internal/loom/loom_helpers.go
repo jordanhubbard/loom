@@ -113,7 +113,7 @@ func normalizeRole(role string) string {
 // tryAutoApproveCodeFix evaluates a code fix proposal for auto-approval.
 // Low-risk fixes (single file, no security impact, small diff) are closed
 // immediately. Higher-risk fixes stay open for agent review.
-func (a *Loom) tryAutoApproveCodeFix(bead *models.Bead) {
+func (a *Loom) tryAutoApproveCodeFix(bead *models.Task) {
 	risk, reasons := assessFixRisk(bead.Description)
 	log.Printf("[AutoApproval] Bead %s risk=%s reasons=%v", bead.ID, risk, reasons)
 
@@ -230,7 +230,7 @@ func (a *Loom) UnblockDependents(decisionID string) error {
 	blocked := a.decisionManager.GetBlockedBeads(decisionID)
 
 	for _, beadID := range blocked {
-		if err := a.beadsManager.UnblockBead(beadID, decisionID); err != nil {
+		if err := a.taskService.UnblockTask(beadID, decisionID); err != nil {
 			return fmt.Errorf("failed to unblock bead %s: %w", beadID, err)
 		}
 	}

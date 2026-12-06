@@ -14,7 +14,7 @@ Comprehensive tests for complete agentic workflows:
 
 #### 1. Bug Fix Workflow (`TestBugFixWorkflow`)
 Tests the complete bug fix cycle:
-- Agent receives bug report bead
+- Agent receives bug report task
 - Reads code to understand the issue
 - Fixes the bug with code edits
 - Runs tests to verify the fix
@@ -43,14 +43,14 @@ Tests the EPCC (Explore, Plan, Code, Commit) workflow:
 
 #### 3. Multi-Agent Collaboration (`TestMultiAgentCollaboration`)
 Tests coordination between multiple agent personas:
-- Product Manager creates PRD bead
+- Product Manager creates PRD task
 - Engineering Manager creates technical breakdown
 - Implementation agent writes code
 - QA agent tests the implementation
 - Code Reviewer reviews the PR
 
 **Validates:**
-- Bead-based coordination
+- Task-based coordination
 - Inter-agent dependencies
 - Work handoff between agents
 - Parallel agent operations
@@ -58,13 +58,13 @@ Tests coordination between multiple agent personas:
 #### 4. Escalation Workflow (`TestEscalationWorkflow`)
 Tests the decision escalation system:
 - Agent encounters decision point
-- Creates decision bead with options
+- Creates decision task with options
 - Escalates to CEO with `escalate_ceo` action
 - CEO approves or rejects with reasons
 - Agent proceeds based on decision
 
 **Validates:**
-- Decision bead creation
+- Decision task creation
 - Escalation mechanism
 - Approval/rejection handling
 - Workflow continuation after decision
@@ -100,18 +100,18 @@ Tests resuming work after conversation breaks:
 
 #### 7. Complete End-to-End Scenario (`TestCompleteEndToEndScenario`)
 Realistic scenario: Bug report → Investigation → Fix → PR → Close:
-1. User reports bug via bead
+1. User reports bug via task
 2. Agent investigates (read files, search)
 3. Agent fixes bug
 4. Agent runs tests/linter
 5. Agent commits and creates PR
-6. Agent closes bead
+6. Agent closes task
 
 **Validates:**
 - Complete workflow from start to finish
 - All action types working together
 - Realistic agent behavior
-- Proper bead lifecycle
+- Proper task lifecycle
 
 ## Running Tests
 
@@ -157,7 +157,7 @@ go test ./tests/integration/... -v -timeout 60s
 ✅ **Integration Points**
 - Git operations integrate with actions
 - Workflow system integrates with actions
-- Bead system integrates with actions
+- Task system integrates with actions
 - Test/lint/build feedback integrates
 
 ✅ **Realistic Scenarios**
@@ -208,7 +208,7 @@ When adding new workflow tests:
 3. **Test action sequence**: Verify actions are in logical order
 4. **Validate structure**: Use `actions.Validate()` for each envelope
 5. **Test JSON round-trip**: Ensure encoding/decoding works
-6. **Use realistic data**: Bead IDs, paths, commit messages should be realistic
+6. **Use realistic data**: Task IDs, paths, commit messages should be realistic
 
 ### Template
 

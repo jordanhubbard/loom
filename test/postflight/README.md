@@ -69,9 +69,9 @@ The test suite validates these endpoints:
 ### Agents
 - `GET /api/v1/agents` - List all agents
 
-### Beads (Work Items)
-- `GET /api/v1/beads` - List all beads
-- `GET /api/v1/beads/{id}` - Get bead by ID
+### Tasks (Work Items)
+- `GET /api/v1/beads` - List tasks (`/api/v1/beads` is the alias of `/api/v1/tasks`)
+- `GET /api/v1/beads/{id}` - Get one task
 
 ### Decisions
 - `GET /api/v1/decisions` - List all decisions
@@ -145,8 +145,7 @@ apk add jq
 
 ## Sticky Test Behavior
 
-This test suite is marked as a **sticky test** in bead `bd-038-postflight-api-tests.yaml`.
-It should be run:
+Run this suite:
 - After every container startup
 - After any API endpoint changes
 - Before declaring a deployment ready
@@ -162,7 +161,6 @@ To add new endpoint tests:
    ```
 
 2. Update this README with the new endpoint
-3. Update test count in bead acceptance criteria
 
 ## License
 

@@ -687,36 +687,6 @@ func TestCreatePR_Placeholder(t *testing.T) {
 	}
 }
 
-// TestLoadBeadsFromProject_ExistingButEmpty covers loading beads from existing dir.
-func TestLoadBeadsFromProject_ExistingButEmpty(t *testing.T) {
-	tmpDir := t.TempDir()
-	mgr, err := NewManager(tmpDir, filepath.Join(tmpDir, "keys"), nil, nil)
-	if err != nil {
-		t.Fatalf("NewManager failed: %v", err)
-	}
-
-	// Create the expected beads directory
-	projectDir := filepath.Join(tmpDir, "proj-beads")
-	beadsDir := filepath.Join(projectDir, ".beads", "beads")
-	if err := os.MkdirAll(beadsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	project := &models.Project{
-		ID:        "proj-beads",
-		BeadsPath: ".beads",
-	}
-
-	beads, err := mgr.LoadBeadsFromProject(project)
-	if err != nil {
-		t.Errorf("LoadBeadsFromProject should not error: %v", err)
-	}
-	// Currently returns nil, nil (placeholder implementation)
-	if beads != nil {
-		t.Error("expected nil beads from placeholder implementation")
-	}
-}
-
 // TestStatus_NotCloned covers Status when project not cloned.
 func TestStatus_NotCloned(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -1461,7 +1431,6 @@ func TestCloneProject_LocalRepoClone(t *testing.T) {
 		Name:          "Clone Test",
 		GitRepo:       bareDir,
 		Branch:        branch,
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 
@@ -1541,7 +1510,6 @@ func TestCloneProject_NonEmptyDir(t *testing.T) {
 		Name:          "NonEmpty Clone",
 		GitRepo:       bareDir,
 		Branch:        branch,
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 
@@ -1605,7 +1573,6 @@ func TestPullProject_InRealRepo(t *testing.T) {
 		Name:          "Pull Test Real",
 		GitRepo:       bareDir,
 		Branch:        branch,
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 

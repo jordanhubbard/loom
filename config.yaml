@@ -22,21 +22,15 @@ database:
   type: sqlite
   path: ./data/loom.db  # Resolves to /app/data/loom.db in container, ./data/loom.db natively
 
-beads:
-  bd_path: bd  # Path to bd executable
-  auto_sync: true
-  sync_interval: 5m
-  compact_old_days: 90  # Compact closed beads older than 90 days
-  backend: yaml          # Use YAML files directly for git-centric storage
-  beads_branch: "beads-sync"    # Global default for beads branch
-  use_git_storage: true         # Enable git-centric storage
-  federation:
-    enabled: true        # Enable git-based federation
-    auto_sync: true
-    sync_interval: 30s   # Pull beads-sync branch every 30 seconds
-    sync_strategy: ours
-    sync_mode: git-native  # Changed from dolt-native
-    peers: []            # Add peers via API or config for multi-container sync
+# Tasks live in a central tracker that every Loom instance shares. GitHub
+# Issues is the default: a project's tasks are the issues in its github_repo.
+# Override per project with task_backend / task_backend_options.
+tasks:
+  backend: github
+  cache_ttl: 30s
+  backends:
+    github:
+      token_env: GITHUB_TOKEN
 
 agents:
   max_concurrent: 12
@@ -215,8 +209,6 @@ projects:
     git_repo: "https://github.com/jordanhubbard/loom.git"  # HTTPS for token-based auth
     github_repo: "jordanhubbard/loom"  # owner/repo for GitHub API (CI monitor, PR ops)
     branch: develop
-    beads_path: "/.beads"  # Path within beads worktree
-    beads_branch: "beads-sync"  # Branch for beads storage
     use_worktrees: true  # Enable git worktree isolation
     use_container: false  # TaskExecutor runs in-process; no per-project container needed
     git_auth_method: token  # Use token authentication (GITHUB_TOKEN or GITLAB_TOKEN env var)
@@ -232,8 +224,6 @@ projects:
     git_repo: "https://github.com/jordanhubbard/Aviation.git"
     github_repo: "jordanhubbard/Aviation"  # owner/repo for GitHub API (CI monitor, PR ops)
     branch: main
-    beads_path: ".beads"
-    beads_branch: "beads-sync"
     use_worktrees: true
     use_container: true
     git_auth_method: token
@@ -247,8 +237,6 @@ projects:
     git_repo: "https://github.com/jordanhubbard/tokenhub.git"
     github_repo: "jordanhubbard/tokenhub"  # owner/repo for GitHub API (CI monitor, PR ops)
     branch: main
-    beads_path: ".beads"
-    beads_branch: "beads-sync"
     use_worktrees: true
     use_container: true
     git_auth_method: token
@@ -263,7 +251,6 @@ projects:
   #   name: Example Project
   #   git_repo: /path/to/repo
   #   branch: main
-  #   beads_path: data/.beads  # Store in persisted volume
   #   context:
   #     build_command: "make build"
   #     test_command: "make test"

@@ -34,6 +34,25 @@ agents:
 dispatch:
   max_hops: 20
 
+tasks:
+  backend: github              # central tracker for every project; github is the default
+  cache_ttl: 30s               # how long I serve a project's open tasks from memory
+  backends:
+    github:
+      token_env: GITHUB_TOKEN  # env var holding a token with issues read/write
+      # api_url: https://github.example.com/api/v3   # GitHub Enterprise
+
+projects:
+  - id: myapp
+    name: My App
+    git_repo: https://github.com/user/myapp.git
+    github_repo: user/myapp    # the GitHub backend files tasks as issues here
+    branch: main
+    task_prefix: myapp         # task IDs: myapp-<issue number>; default is the project ID
+    # task_backend: github     # overrides tasks.backend
+    # task_backend_options:    # overrides tasks.backends.<name>
+    #   repo: user/other-tracker
+
 security:
   jwt_secret: ""               # Set a strong random secret
   token_expiry: 24h
@@ -81,6 +100,7 @@ readiness:
 | `POSTGRES_PASSWORD` | config value | PostgreSQL password |
 | `POSTGRES_DB` | config value | PostgreSQL database |
 | `CONFIG_PATH` | `config.yaml` | Path to config file |
+| `GITHUB_TOKEN` | | Token the GitHub task backend uses (name set by `tasks.backends.github.token_env`) |
 
 ### Agent Environment Variables
 
@@ -97,3 +117,7 @@ readiness:
 | `MAX_LOOP_ITERATIONS` | `20` | Max action loop iterations |
 | `WORK_DIR` | `/workspace` | Agent workspace directory |
 | `OTEL_ENDPOINT` | | OTel Collector endpoint |
+
+## Task backends
+
+Every backend must be a central tracker that all Loom instances share. Options under `tasks.backends.<name>` go to that backend's factory, merged with a project's `task_backend_options`. See [Task backends](../developer/task-backends.md) for the GitHub mapping and for writing a new backend.

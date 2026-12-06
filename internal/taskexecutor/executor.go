@@ -20,12 +20,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jordanhubbard/loom/internal/actions"
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/database"
 	"github.com/jordanhubbard/loom/internal/loopdetector"
 	"github.com/jordanhubbard/loom/internal/persona"
 	"github.com/jordanhubbard/loom/internal/project"
 	"github.com/jordanhubbard/loom/internal/provider"
+	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/internal/worker"
 	"github.com/jordanhubbard/loom/pkg/models"
 )
@@ -98,7 +98,7 @@ type projectState struct {
 // Executor is the direct bead execution engine.
 type Executor struct {
 	providerRegistry *provider.Registry
-	beadManager      *beads.Manager
+	beadManager      *tasks.Service
 	actionRouter     *actions.Router
 	projectManager   *project.Manager
 	personaManager   *persona.Manager
@@ -117,7 +117,7 @@ type Executor struct {
 // New creates an Executor.
 func New(
 	providerRegistry *provider.Registry,
-	beadManager *beads.Manager,
+	beadManager *tasks.Service,
 	actionRouter *actions.Router,
 	projectManager *project.Manager,
 	db *database.Database,
@@ -379,8 +379,9 @@ func (e *Executor) watcherLoop(ctx context.Context, projectID string) {
 			e.maybeSpawnWorkers(ctx, projectID)
 
 		case <-gitTicker.C:
-			// Periodic git fetch to detect beads pushed externally
-			e.fetchAndReloadBeads(ctx, projectID)
+			// Tasks filed in the tracker by people or other Loom instances:
+			// drop the cache so the next read sees them.
+			e.beadManager.Refresh(projectID)
 			e.maybeSpawnWorkers(ctx, projectID)
 
 		case <-recoveryTicker.C:
@@ -395,7 +396,7 @@ func (e *Executor) watcherLoop(ctx context.Context, projectID string) {
 
 // maybeSpawnWorkers spawns workers for projectID if there is work and none are active.
 func (e *Executor) maybeSpawnWorkers(ctx context.Context, projectID string) {
-	readyBeads, err := e.beadManager.GetReadyBeads(projectID)
+	readyBeads, err := e.beadManager.GetReadyTasks(projectID)
 	if err != nil || len(readyBeads) == 0 {
 		return
 	}
@@ -418,57 +419,6 @@ func (e *Executor) maybeSpawnWorkers(ctx context.Context, projectID string) {
 	}
 }
 
-// fetchAndReloadBeads does a git fetch on the project's beads worktree and reloads
-// if the remote has new commits.
-func (e *Executor) fetchAndReloadBeads(ctx context.Context, projectID string) {
-	beadsPath := e.beadManager.GetProjectBeadsPath(projectID)
-	if beadsPath == "" {
-		return
-	}
-	// The beads path is the .beads directory inside the worktree.
-	// Git operations run on the parent (the worktree root).
-	worktreeRoot := filepath.Dir(beadsPath)
-
-	// Get current HEAD before fetch
-	headBefore, err := os.ReadFile(filepath.Join(worktreeRoot, ".git", "HEAD"))
-	if err != nil {
-		// Not a git worktree or no HEAD — skip
-		return
-	}
-
-	// Fetch from origin (non-blocking: if it fails we skip gracefully)
-	fetchCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-
-	cmd := fmt.Sprintf("cd %q && git fetch origin 2>/dev/null", worktreeRoot)
-	if err := runShell(fetchCtx, cmd); err != nil {
-		return
-	}
-
-	// Check FETCH_HEAD vs current HEAD
-	fetchHead, err := os.ReadFile(filepath.Join(worktreeRoot, ".git", "FETCH_HEAD"))
-	if err != nil {
-		return
-	}
-	if strings.TrimSpace(string(headBefore)) == strings.TrimSpace(strings.Fields(string(fetchHead))[0]) {
-		return // No new commits
-	}
-
-	// New commits: reset to FETCH_HEAD and reload
-	resetCtx, cancel2 := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel2()
-	if err := runShell(resetCtx, fmt.Sprintf("cd %q && git reset --hard FETCH_HEAD 2>/dev/null", worktreeRoot)); err != nil {
-		log.Printf("[TaskExecutor] git reset failed for project %s: %v", projectID, err)
-		return
-	}
-
-	log.Printf("[TaskExecutor] New beads detected for project %s, reloading", projectID)
-	e.beadManager.ClearProjectBeads(projectID)
-	if err := e.beadManager.LoadBeadsFromGit(ctx, projectID, beadsPath); err != nil {
-		log.Printf("[TaskExecutor] reload failed for project %s: %v", projectID, err)
-	}
-}
-
 // runShell executes a shell command, returning an error on non-zero exit.
 func runShell(ctx context.Context, cmd string) error {
 	c := exec.CommandContext(ctx, "sh", "-c", cmd)
@@ -487,9 +437,9 @@ func runShell(ctx context.Context, cmd string) error {
 // distinct workers, all of which failed with non-infrastructure errors. This
 // means every agent that tried has given up — only a human can unblock it.
 func (e *Executor) recoverBlockedBeads(projectID string) {
-	allBeads, err := e.beadManager.ListBeads(map[string]interface{}{
+	allBeads, err := e.beadManager.ListTasks(map[string]interface{}{
 		"project_id": projectID,
-		"status":     models.BeadStatusBlocked,
+		"status":     models.TaskStatusBlocked,
 	})
 	if err != nil {
 		return
@@ -498,7 +448,7 @@ func (e *Executor) recoverBlockedBeads(projectID string) {
 	recovered := 0
 	escalated := 0
 	for _, b := range allBeads {
-		if b == nil || b.Status != models.BeadStatusBlocked {
+		if b == nil || b.Status != models.TaskStatusBlocked {
 			continue
 		}
 		if b.Context == nil {
@@ -513,8 +463,8 @@ func (e *Executor) recoverBlockedBeads(projectID string) {
 		if isTransientFailure(b) {
 			// Transient infra error: reset to open, clear loop state, let
 			// the next worker pick it up with a clean slate.
-			_ = e.beadManager.UpdateBead(b.ID, map[string]interface{}{
-				"status":      models.BeadStatusOpen,
+			_ = e.beadManager.UpdateTask(b.ID, map[string]interface{}{
+				"status":      models.TaskStatusOpen,
 				"assigned_to": "",
 				"context": map[string]string{
 					"loop_detected":        "false",
@@ -557,7 +507,7 @@ func (e *Executor) recoverBlockedBeads(projectID string) {
 // isTransientFailure returns true if the bead was blocked by infrastructure
 // errors that are expected to resolve on their own (provider outages, rate
 // limits, budget exhaustion).
-func isTransientFailure(b *models.Bead) bool {
+func isTransientFailure(b *models.Task) bool {
 	reason := b.Context["loop_detected_reason"]
 	if reason == "" {
 		reason = b.Context["loop_detection_reason"]
@@ -595,7 +545,7 @@ func isTransientFailure(b *models.Bead) bool {
 // isIrrecoverable returns true if the bead has been attempted by many distinct
 // workers and all failed with non-infrastructure errors — meaning no agent can
 // make progress and a human must intervene.
-func isIrrecoverable(b *models.Bead) bool {
+func isIrrecoverable(b *models.Task) bool {
 	dc := 0
 	fmt.Sscanf(b.Context["dispatch_count"], "%d", &dc)
 	if dc < irrecoverableDispatchThreshold {
@@ -643,9 +593,9 @@ func truncate(s string, maxLen int) string {
 
 // claimNextBead returns the next available bead for the project, or nil.
 // Beads are sorted by priority (P0 first) so urgent work is claimed first.
-func (e *Executor) claimNextBead(ctx context.Context, projectID, workerID string) *models.Bead {
+func (e *Executor) claimNextBead(ctx context.Context, projectID, workerID string) *models.Task {
 	_ = ctx // reserved for future use
-	readyBeads, err := e.beadManager.GetReadyBeads(projectID)
+	readyBeads, err := e.beadManager.GetReadyTasks(projectID)
 	if err != nil {
 		log.Printf("[TaskExecutor] GetReadyBeads(%s) error: %v", projectID, err)
 		return nil
@@ -668,29 +618,29 @@ func (e *Executor) claimNextBead(ctx context.Context, projectID, workerID string
 		// are created per goroutine and die without cleanup when loom restarts or the
 		// goroutine is killed. If the bead has not been updated in zombieBeadThreshold,
 		// the executor is gone and we reset it back to open so it can be reclaimed.
-		if b.Status == models.BeadStatusInProgress && b.AssignedTo != "" {
+		if b.Status == models.TaskStatusInProgress && b.AssignedTo != "" {
 			if strings.HasPrefix(b.AssignedTo, "exec-") && time.Since(b.UpdatedAt) > zombieBeadThreshold {
 				log.Printf("[TaskExecutor] Reclaiming zombie bead %s (stale executor %s, age %v)",
 					b.ID, b.AssignedTo, time.Since(b.UpdatedAt).Round(time.Second))
-				_ = e.beadManager.UpdateBead(b.ID, map[string]interface{}{
-					"status":      models.BeadStatusOpen,
+				_ = e.beadManager.UpdateTask(b.ID, map[string]interface{}{
+					"status":      models.TaskStatusOpen,
 					"assigned_to": "",
 				})
-				b.Status = models.BeadStatusOpen
+				b.Status = models.TaskStatusOpen
 				b.AssignedTo = ""
 			} else {
 				continue
 			}
 		}
 		// Fix inconsistent state: open bead with stale assignment — reset it
-		if b.Status == models.BeadStatusOpen && b.AssignedTo != "" {
-			_ = e.beadManager.UpdateBead(b.ID, map[string]interface{}{
+		if b.Status == models.TaskStatusOpen && b.AssignedTo != "" {
+			_ = e.beadManager.UpdateTask(b.ID, map[string]interface{}{
 				"assigned_to": "",
 			})
 			b.AssignedTo = ""
 		}
 		// Try to claim; another worker goroutine may win the race
-		if err := e.beadManager.ClaimBead(b.ID, workerID); err != nil {
+		if err := e.beadManager.ClaimTask(b.ID, workerID); err != nil {
 			continue
 		}
 		return b
@@ -708,12 +658,12 @@ func (e *Executor) claimNextBead(ctx context.Context, projectID, workerID string
 //
 // When no AgentManager is configured (or no matching agent is found), it falls
 // back to creating an anonymous worker like the original implementation.
-func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID string) (needsBackoff bool) {
+func (e *Executor) executeBead(ctx context.Context, bead *models.Task, workerID string) (needsBackoff bool) {
 	defer func() {
 		if r := recover(); r != nil {
 			log.Printf("[TaskExecutor] PANIC for bead %s: %v", bead.ID, r)
-			_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-				"status":      models.BeadStatusOpen,
+			_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
+				"status":      models.TaskStatusOpen,
 				"assigned_to": "",
 			})
 		}
@@ -722,8 +672,8 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 	providers := e.providerRegistry.ListActive()
 	if len(providers) == 0 {
 		log.Printf("[TaskExecutor] No active providers, releasing bead %s", bead.ID)
-		_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+		_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
+			"status":      models.TaskStatusOpen,
 			"assigned_to": "",
 		})
 		return true
@@ -832,7 +782,7 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 		DB:              e.db,
 		TextMode:        !isFullModeCapable(prov),
 		OnProgress: func() {
-			_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
+			_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
 				"updated_at": time.Now().UTC(),
 			})
 		},
@@ -869,13 +819,13 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 		// the next agent would hit the same wall. If the escalation didn't
 		// actually land, there's no decision coming: treat it as an
 		// unfinished run so the owner keeps going.
-		if fresh, ferr := e.beadManager.GetBead(bead.ID); ferr != nil || fresh == nil ||
+		if fresh, ferr := e.beadManager.GetTask(bead.ID); ferr != nil || fresh == nil ||
 			fresh.Context == nil || fresh.Context["escalated_to_ceo_at"] == "" {
 			e.recordUnfinishedRun(bead, "escalation_failed")
 			break
 		}
-		_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-			"status":      models.BeadStatusBlocked,
+		_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
+			"status":      models.TaskStatusBlocked,
 			"assigned_to": "",
 			"context": map[string]string{
 				ctxLastOutcome:   "escalated",
@@ -895,7 +845,7 @@ func (e *Executor) executeBead(ctx context.Context, bead *models.Bead, workerID 
 // recordOwnership marks agentID as the bead's owner. If someone else owned
 // it, that's a handoff; I count them because handoffs are the churn I'm
 // trying to eliminate.
-func (e *Executor) recordOwnership(bead *models.Bead, agentID string) {
+func (e *Executor) recordOwnership(bead *models.Task, agentID string) {
 	if bead.Context == nil {
 		bead.Context = map[string]string{}
 	}
@@ -913,19 +863,19 @@ func (e *Executor) recordOwnership(bead *models.Bead, agentID string) {
 	for k, v := range update {
 		bead.Context[k] = v
 	}
-	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{"context": update})
+	_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{"context": update})
 }
 
 // markDelivered closes the bead and records who delivered it and whether it
 // was on time.
-func (e *Executor) markDelivered(bead *models.Bead, agentID string, due *time.Time) {
+func (e *Executor) markDelivered(bead *models.Task, agentID string, due *time.Time) {
 	now := time.Now().UTC()
 	late := "false"
 	if due != nil && now.After(*due) {
 		late = "true"
 	}
-	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-		"status":      models.BeadStatusClosed,
+	_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
+		"status":      models.TaskStatusClosed,
 		"assigned_to": "",
 		"context": map[string]string{
 			ctxDeliveredBy:   agentID,
@@ -939,8 +889,8 @@ func (e *Executor) markDelivered(bead *models.Bead, agentID string, due *time.Ti
 
 // recordUnfinishedRun reopens a bead after a run that didn't close it,
 // keeping its owner and counting the run.
-func (e *Executor) recordUnfinishedRun(bead *models.Bead, reason string) {
-	fresh, err := e.beadManager.GetBead(bead.ID)
+func (e *Executor) recordUnfinishedRun(bead *models.Task, reason string) {
+	fresh, err := e.beadManager.GetTask(bead.ID)
 	if err != nil || fresh == nil {
 		fresh = bead
 	}
@@ -955,7 +905,7 @@ func (e *Executor) recordUnfinishedRun(bead *models.Bead, reason string) {
 	if runs >= shipNowAfterRuns {
 		update[ctxShipNow] = "true"
 	}
-	status := models.BeadStatusOpen
+	status := models.TaskStatusOpen
 	if runs >= maxRunsPerOwner {
 		if atoiSafe(fresh.Context[ctxHandoffs]) == 0 {
 			// Fresh eyes, once. Clear the owner so routing picks the best
@@ -970,11 +920,11 @@ func (e *Executor) recordUnfinishedRun(bead *models.Bead, reason string) {
 			}
 		} else {
 			log.Printf("[TaskExecutor] Bead %s stalled after %d runs with a second owner; blocking for a human", bead.ID, runs)
-			status = models.BeadStatusBlocked
+			status = models.TaskStatusBlocked
 			update["blocked_reason"] = fmt.Sprintf("stalled: %d runs without landing a change (last: %s)", runs, reason)
 		}
 	}
-	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
+	_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
 		"status":      status,
 		"assigned_to": "",
 		"context":     update,
@@ -991,7 +941,7 @@ func projectDue(proj *models.Project) *time.Time {
 // findAgentForBead picks the named idle agent that should work this bead:
 // its owner if idle, else the best skill fit, else anyone idle. Returns nil
 // if no AgentManager is configured or nobody is idle.
-func (e *Executor) findAgentForBead(bead *models.Bead) *models.Agent {
+func (e *Executor) findAgentForBead(bead *models.Task) *models.Agent {
 	e.mu.Lock()
 	am := e.agentManager
 	e.mu.Unlock()
@@ -1022,7 +972,7 @@ func (e *Executor) projectDueDate(projectID string) *time.Time {
 // roleHintForBead returns the role whose lens best fits a bead's tags or
 // type, or "" when nothing points anywhere in particular. It is a hint for
 // skill scoring, not a gate: any agent can take any bead.
-func roleHintForBead(bead *models.Bead) string {
+func roleHintForBead(bead *models.Task) string {
 	for _, tag := range bead.Tags {
 		switch strings.ToLower(tag) {
 		case "devops", "infra", "infrastructure", "ci", "cd", "pipeline":
@@ -1074,18 +1024,18 @@ func roleMatches(agentRole, targetRole string) bool {
 // handleBeadError records the error in bead context and detects dispatch loops.
 // Context-canceled errors (from loom shutdown) are silently reset.
 // Repeated provider/infra errors trigger loop detection and eventual blocking.
-func (e *Executor) handleBeadError(bead *models.Bead, execErr error) {
+func (e *Executor) handleBeadError(bead *models.Task, execErr error) {
 	// Context cancellations are from loom shutdown — silently reset, no history needed.
 	if errors.Is(execErr, context.Canceled) || errors.Is(execErr, context.DeadlineExceeded) {
-		_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
-			"status":      models.BeadStatusOpen,
+		_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
+			"status":      models.TaskStatusOpen,
 			"assigned_to": "",
 		})
 		return
 	}
 
 	// Reload the bead to get fresh context (dispatch_count, error_history).
-	fresh, loadErr := e.beadManager.GetBead(bead.ID)
+	fresh, loadErr := e.beadManager.GetTask(bead.ID)
 	if loadErr != nil || fresh == nil {
 		fresh = bead
 	}
@@ -1139,11 +1089,11 @@ func (e *Executor) handleBeadError(bead *models.Bead, execErr error) {
 		log.Printf("[TaskExecutor] Loop detected for bead %s: %s", bead.ID, loopReason)
 	}
 
-	newStatus := models.BeadStatusOpen
+	newStatus := models.TaskStatusOpen
 	if isStuck {
-		newStatus = models.BeadStatusBlocked
+		newStatus = models.TaskStatusBlocked
 	}
-	_ = e.beadManager.UpdateBead(bead.ID, map[string]interface{}{
+	_ = e.beadManager.UpdateTask(bead.ID, map[string]interface{}{
 		"status":      newStatus,
 		"assigned_to": "",
 		"context":     ctxUpdate,
@@ -1151,7 +1101,7 @@ func (e *Executor) handleBeadError(bead *models.Bead, execErr error) {
 }
 
 // personaForBead picks a persona name for an anonymous fallback worker.
-func personaForBead(bead *models.Bead) string {
+func personaForBead(bead *models.Task) string {
 	if hint := roleHintForBead(bead); hint != "" {
 		if _, ok := personas[hint]; ok {
 			return hint
@@ -1161,13 +1111,13 @@ func personaForBead(bead *models.Bead) string {
 }
 
 // buildBeadDescription formats a bead as a task description for the LLM.
-func buildBeadDescription(bead *models.Bead) string {
+func buildBeadDescription(bead *models.Task) string {
 	return fmt.Sprintf("Work on bead %s: %s\n\n%s", bead.ID, bead.Title, bead.Description)
 }
 
 // buildBeadContext builds the context string for a bead, including project info,
 // architecture reference, and lessons learned from past executions.
-func buildBeadContext(bead *models.Bead, proj *models.Project) string {
+func buildBeadContext(bead *models.Task, proj *models.Project) string {
 	var sb strings.Builder
 
 	if proj != nil {

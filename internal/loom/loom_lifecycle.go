@@ -15,13 +15,13 @@ import (
 	"github.com/jordanhubbard/loom/internal/activity"
 	"github.com/jordanhubbard/loom/internal/agent"
 	"github.com/jordanhubbard/loom/internal/analytics"
-	"github.com/jordanhubbard/loom/internal/beads"
 	"github.com/jordanhubbard/loom/internal/collaboration"
 	"github.com/jordanhubbard/loom/internal/comments"
 	"github.com/jordanhubbard/loom/internal/consensus"
 	"github.com/jordanhubbard/loom/internal/containers"
 	"github.com/jordanhubbard/loom/internal/database"
 	"github.com/jordanhubbard/loom/internal/decision"
+	"github.com/jordanhubbard/loom/internal/tasks"
 
 	"github.com/jordanhubbard/loom/internal/dispatch"
 	"github.com/jordanhubbard/loom/internal/eventbus"
@@ -197,11 +197,18 @@ func New(cfg *config.Config) (*Loom, error) {
 	motivationRegistry := motivation.NewRegistry(motivation.DefaultConfig())
 	idleDetector := motivation.NewIdleDetector(motivation.DefaultIdleConfig())
 
+	// One task service for the whole process. Tasks live in each project's
+	// central tracker (GitHub Issues unless configured otherwise).
+	taskSvc := tasks.NewService(tasks.Options{
+		DefaultBackend: cfg.Tasks.Backend,
+		BackendOptions: cfg.Tasks.Backends,
+		CacheTTL:       cfg.Tasks.CacheTTL,
+	})
+
 	// Initialize workflow engine (if database is available)
 	var workflowEngine *workflow.Engine
 	if db != nil {
-		beadsMgr := beads.NewManager(cfg.Beads.BDPath)
-		workflowEngine = workflow.NewEngine(db, beadsMgr)
+		workflowEngine = workflow.NewEngine(db, taskSvc)
 	}
 
 	// Initialize activity, notification, and comments managers
@@ -232,17 +239,6 @@ func New(cfg *config.Config) (*Loom, error) {
 		}
 	}
 
-	// Initialize Dolt coordinator for multi-reader/multi-writer bead management
-	// DISABLED: Let bd CLI manage Dolt in embedded mode to avoid lock conflicts
-	var doltCoord *beads.DoltCoordinator
-	// if cfg.Beads.Backend == "dolt" {
-	// 	masterProject := cfg.GetSelfProjectID()
-	// 	if len(cfg.Projects) > 0 {
-	// 		masterProject = cfg.Projects[0].ID
-	// 	}
-	// 	doltCoord = beads.NewDoltCoordinator(masterProject, cfg.Beads.BDPath, 3307)
-	// }
-
 	// Initialize OpenClaw messaging gateway client and bridge (nil when disabled).
 	ocClient := openclaw.NewClient(&cfg.OpenClaw)
 	ocBridge := openclaw.NewBridge(ocClient, eb, &cfg.OpenClaw)
@@ -268,9 +264,6 @@ func New(cfg *config.Config) (*Loom, error) {
 	// Start health monitoring for all connectors
 	connectorMgr.StartHealthMonitoring(30 * time.Second)
 
-	beadsMgr := beads.NewManager(cfg.Beads.BDPath)
-	beadsMgr.SetBackend(cfg.Beads.Backend)
-
 	collaborationStore := collaboration.NewContextStore()
 	consensusManager := consensus.NewDecisionManager()
 	statusBoard := statusboard.New()
@@ -287,7 +280,7 @@ func New(cfg *config.Config) (*Loom, error) {
 		agentManager:          agentMgr,
 		projectManager:        project.NewManager(),
 		personaManager:        persona.NewManager(personaPath),
-		beadsManager:          beadsMgr,
+		taskService:           taskSvc,
 		decisionManager:       decision.NewManager(),
 		fileLockManager:       NewFileLockManager(cfg.Agents.FileLockTimeout),
 		orgChartManager:       orgchart.NewManager(),
@@ -310,7 +303,6 @@ func New(cfg *config.Config) (*Loom, error) {
 		workflowEngine:        workflowEngine,
 		patternManager:        patternMgr,
 		metrics:               metrics.NewMetrics(),
-		doltCoordinator:       doltCoord,
 		openclawClient:        ocClient,
 		openclawBridge:        ocBridge,
 		containerOrchestrator: containerOrch,
@@ -432,21 +424,23 @@ func (a *Loom) Initialize(ctx context.Context) error {
 					continue
 				}
 				proj := &models.Project{
-					ID:              p.ID,
-					Name:            p.Name,
-					GitRepo:         p.GitRepo,
-					GitHubRepo:      p.GitHubRepo,
-					Branch:          p.Branch,
-					BeadsPath:       p.BeadsPath,
-					GitAuthMethod:   models.GitAuthMethod(p.GitAuthMethod),
-					GitStrategy:     normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
-					GitCredentialID: p.GitCredentialID,
-					IsPerpetual:     p.IsPerpetual,
-					IsSticky:        p.IsSticky,
-					UseContainer:    p.UseContainer,
-					UseWorktrees:    p.UseWorktrees,
-					Context:         p.Context,
-					Status:          models.ProjectStatusOpen,
+					ID:                 p.ID,
+					Name:               p.Name,
+					GitRepo:            p.GitRepo,
+					GitHubRepo:         p.GitHubRepo,
+					Branch:             p.Branch,
+					TaskBackend:        p.TaskBackend,
+					TaskBackendOptions: p.TaskBackendOpts,
+					TaskPrefix:         p.TaskPrefix,
+					GitAuthMethod:      models.GitAuthMethod(p.GitAuthMethod),
+					GitStrategy:        normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
+					GitCredentialID:    p.GitCredentialID,
+					IsPerpetual:        p.IsPerpetual,
+					IsSticky:           p.IsSticky,
+					UseContainer:       p.UseContainer,
+					UseWorktrees:       p.UseWorktrees,
+					Context:            p.Context,
+					Status:             models.ProjectStatusOpen,
 				}
 				if err := a.database.UpsertProject(proj); err != nil {
 					log.Printf("[Loom] Warning: failed to persist project %s to database: %v", proj.ID, err)
@@ -457,21 +451,23 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			// Bootstrap from config.yaml into the configuration database.
 			for _, p := range a.config.Projects {
 				proj := &models.Project{
-					ID:              p.ID,
-					Name:            p.Name,
-					GitRepo:         p.GitRepo,
-					GitHubRepo:      p.GitHubRepo,
-					Branch:          p.Branch,
-					BeadsPath:       p.BeadsPath,
-					GitAuthMethod:   models.GitAuthMethod(p.GitAuthMethod),
-					GitStrategy:     normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
-					GitCredentialID: p.GitCredentialID,
-					IsPerpetual:     p.IsPerpetual,
-					IsSticky:        p.IsSticky,
-					UseWorktrees:    p.UseWorktrees,
-					UseContainer:    p.UseContainer,
-					Context:         p.Context,
-					Status:          models.ProjectStatusOpen,
+					ID:                 p.ID,
+					Name:               p.Name,
+					GitRepo:            p.GitRepo,
+					GitHubRepo:         p.GitHubRepo,
+					Branch:             p.Branch,
+					TaskBackend:        p.TaskBackend,
+					TaskBackendOptions: p.TaskBackendOpts,
+					TaskPrefix:         p.TaskPrefix,
+					GitAuthMethod:      models.GitAuthMethod(p.GitAuthMethod),
+					GitStrategy:        normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
+					GitCredentialID:    p.GitCredentialID,
+					IsPerpetual:        p.IsPerpetual,
+					IsSticky:           p.IsSticky,
+					UseWorktrees:       p.UseWorktrees,
+					UseContainer:       p.UseContainer,
+					Context:            p.Context,
+					Status:             models.ProjectStatusOpen,
 				}
 				if err := a.database.UpsertProject(proj); err != nil {
 					log.Printf("[Loom] Warning: failed to persist project %s to database: %v", proj.ID, err)
@@ -482,21 +478,23 @@ func (a *Loom) Initialize(ctx context.Context) error {
 	} else {
 		for _, p := range a.config.Projects {
 			projects = append(projects, &models.Project{
-				ID:              p.ID,
-				Name:            p.Name,
-				GitRepo:         p.GitRepo,
-				GitHubRepo:      p.GitHubRepo,
-				Branch:          p.Branch,
-				BeadsPath:       p.BeadsPath,
-				GitAuthMethod:   models.GitAuthMethod(p.GitAuthMethod),
-				GitStrategy:     normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
-				GitCredentialID: p.GitCredentialID,
-				IsPerpetual:     p.IsPerpetual,
-				UseWorktrees:    p.UseWorktrees,
-				IsSticky:        p.IsSticky,
-				UseContainer:    p.UseContainer,
-				Context:         p.Context,
-				Status:          models.ProjectStatusOpen,
+				ID:                 p.ID,
+				Name:               p.Name,
+				GitRepo:            p.GitRepo,
+				GitHubRepo:         p.GitHubRepo,
+				Branch:             p.Branch,
+				TaskBackend:        p.TaskBackend,
+				TaskBackendOptions: p.TaskBackendOpts,
+				TaskPrefix:         p.TaskPrefix,
+				GitAuthMethod:      models.GitAuthMethod(p.GitAuthMethod),
+				GitStrategy:        normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
+				GitCredentialID:    p.GitCredentialID,
+				IsPerpetual:        p.IsPerpetual,
+				UseWorktrees:       p.UseWorktrees,
+				IsSticky:           p.IsSticky,
+				UseContainer:       p.UseContainer,
+				Context:            p.Context,
+				Status:             models.ProjectStatusOpen,
 			})
 		}
 	}
@@ -508,28 +506,29 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			continue
 		}
 		copy := *p
-		copy.BeadsPath = normalizeBeadsPath(copy.BeadsPath)
 		copy.GitAuthMethod = normalizeGitAuthMethod(copy.GitRepo, copy.GitAuthMethod)
 		projectValues = append(projectValues, copy)
 	}
 	if len(projectValues) == 0 && len(a.config.Projects) > 0 {
 		for _, p := range a.config.Projects {
 			projectValues = append(projectValues, models.Project{
-				ID:              p.ID,
-				Name:            p.Name,
-				GitRepo:         p.GitRepo,
-				GitHubRepo:      p.GitHubRepo,
-				Branch:          p.Branch,
-				BeadsPath:       normalizeBeadsPath(p.BeadsPath),
-				GitAuthMethod:   normalizeGitAuthMethod(p.GitRepo, models.GitAuthMethod(p.GitAuthMethod)),
-				GitStrategy:     normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
-				GitCredentialID: p.GitCredentialID,
-				UseWorktrees:    p.UseWorktrees,
-				IsPerpetual:     p.IsPerpetual,
-				IsSticky:        p.IsSticky,
-				UseContainer:    p.UseContainer,
-				Context:         p.Context,
-				Status:          models.ProjectStatusOpen,
+				ID:                 p.ID,
+				Name:               p.Name,
+				GitRepo:            p.GitRepo,
+				GitHubRepo:         p.GitHubRepo,
+				Branch:             p.Branch,
+				TaskBackend:        p.TaskBackend,
+				TaskBackendOptions: p.TaskBackendOpts,
+				TaskPrefix:         p.TaskPrefix,
+				GitAuthMethod:      normalizeGitAuthMethod(p.GitRepo, models.GitAuthMethod(p.GitAuthMethod)),
+				GitStrategy:        normalizeGitStrategy(models.GitStrategy(p.GitStrategy)),
+				GitCredentialID:    p.GitCredentialID,
+				UseWorktrees:       p.UseWorktrees,
+				IsPerpetual:        p.IsPerpetual,
+				IsSticky:           p.IsSticky,
+				UseContainer:       p.UseContainer,
+				Context:            p.Context,
+				Status:             models.ProjectStatusOpen,
 			})
 		}
 	}
@@ -546,7 +545,6 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			Name:          "Loom",
 			GitRepo:       ".",
 			Branch:        "main",
-			BeadsPath:     normalizeBeadsPath(".beads"),
 			GitAuthMethod: normalizeGitAuthMethod(".", ""),
 			GitStrategy:   models.GitStrategyDirect,
 			IsPerpetual:   true,
@@ -571,12 +569,11 @@ func (a *Loom) Initialize(ctx context.Context) error {
 		}
 	}
 
-	// Load beads from registered projects.
-	log.Printf("[Loom] DEBUG: Starting project loop, %d projects", len(projectValues))
+	// Clone each project and bind it to its task tracker.
 	for i := range projectValues {
 		p := &projectValues[i]
-		if p.BeadsPath == "" {
-			continue
+		if err := a.taskService.AttachProject(p); err != nil {
+			log.Printf("[Loom] Project %s has no task tracker, so I won't schedule work for it: %v", p.ID, err)
 		}
 
 		// All projects are now treated consistently - clone from git
@@ -662,93 +659,11 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			}
 		}
 
-		// Initialize beads database if needed.
-		// For dolt backend, ensure bd is initialized with the correct prefix
-		// so that bead creation doesn't fail with "database not initialized".
-		{
-			beadsDir := filepath.Join(workDir, p.BeadsPath)
-			if _, err := os.Stat(beadsDir); err == nil {
-				bdPath := a.config.Beads.BDPath
-				if bdPath == "" {
-					bdPath = "bd"
-				}
-				// Determine prefix for this project
-				bdPrefix := p.BeadPrefix
-				if bdPrefix == "" {
-					bdPrefix = p.ID
-				}
-				initArgs := []string{"init", "--prefix", bdPrefix}
-				if a.config.Beads.Backend != "dolt" {
-					initArgs = append(initArgs, "--from-jsonl")
-				}
-				initCmd := exec.Command(bdPath, initArgs...)
-				initCmd.Dir = workDir
-				if out, err := initCmd.CombinedOutput(); err != nil {
-					outStr := strings.TrimSpace(string(out))
-					if !strings.Contains(outStr, "already initialized") {
-						fmt.Fprintf(os.Stderr, "Warning: bd init failed for %s: %v (%s)\n", p.ID, err, outStr)
-					}
-				} else {
-					fmt.Printf("Initialized beads database for project %s\n", p.ID)
-				}
-			}
-		}
-
 		// Update project in database with git metadata
 		if a.database != nil {
 			if err := a.database.UpsertProject(p); err != nil {
 				log.Printf("[Loom] Warning: failed to persist project %s to database: %v", p.ID, err)
 			}
-		}
-
-		// Setup git worktrees for project
-		// Main branch at /app/data/projects/{id}/main
-		// Beads branch at /app/data/projects/{id}/beads
-		wtManager := gitops.NewGitWorktreeManager("/app/data/projects")
-		beadsBranch := p.BeadsBranch
-		if beadsBranch == "" {
-			beadsBranch = a.config.Beads.BeadsBranch
-		}
-		if beadsBranch == "" {
-			beadsBranch = "beads-sync" // Default
-		}
-		if err := wtManager.SetupBeadsWorktree(p.ID, p.Branch, beadsBranch); err != nil {
-			fmt.Fprintf(os.Stderr, "Warning: Failed to setup beads worktree for %s: %v\n", p.ID, err)
-		} else {
-			log.Printf("[Loom] Setup beads worktree for project %s", p.ID)
-		}
-
-		// Load beads from the beads worktree
-		beadsWorktree := wtManager.GetWorktreePath(p.ID, "beads")
-		beadsPath := filepath.Join(beadsWorktree, p.BeadsPath)
-		a.beadsManager.SetBeadsPath(beadsPath)
-		// Track per-project beads path to avoid last-writer-wins across projects
-		a.beadsManager.SetProjectBeadsPath(p.ID, beadsPath)
-		// Configure git storage for this project
-		a.beadsManager.SetGitStorage(p.ID, wtManager, beadsBranch, a.config.Beads.UseGitStorage, string(p.GitAuthMethod), p.GitRepo)
-		// Load project prefix from config
-		configPath := filepath.Join(beadsWorktree, p.BeadsPath)
-		if err := a.beadsManager.LoadProjectPrefixFromConfig(p.ID, configPath); err != nil {
-			log.Printf("[Loom] Warning: failed to load project prefix for %s: %v", p.ID, err)
-		}
-		// Use project's BeadPrefix if set in the model
-		if p.BeadPrefix != "" {
-			a.beadsManager.SetProjectPrefix(p.ID, p.BeadPrefix)
-		}
-		// Load historical beads from main worktree first (baseline).
-		// These may not yet be on the beads-sync branch.
-		mainWorktree := wtManager.GetWorktreePath(p.ID, "main")
-		mainBeadsPath := filepath.Join(mainWorktree, p.BeadsPath)
-		if mainBeadsPath != beadsPath {
-			if err := a.beadsManager.LoadBeadsFromFilesystem(p.ID, mainBeadsPath); err != nil {
-				log.Printf("[Loom] Warning: failed to load beads from filesystem for %s: %v", p.ID, err)
-			}
-		}
-
-		// Load from beads worktree (beads-sync branch) last - overwrites stale
-		// main-worktree copies with authoritative beads-sync state.
-		if err := a.beadsManager.LoadBeadsFromGit(ctx, p.ID, beadsPath); err != nil {
-			log.Printf("[Loom] Warning: failed to load beads from git for %s: %v", p.ID, err)
 		}
 
 		// Spawn isolated container for project if configured.
@@ -773,21 +688,6 @@ func (a *Loom) Initialize(ctx context.Context) error {
 				// Add a mechanism to signal completion or error
 				// For example, using a channel to notify when done
 			}()
-		}
-
-		// Start git-based federation (replaces Dolt)
-		if a.config.Beads.Federation.Enabled && a.config.Beads.Federation.SyncMode == "git-native" {
-			syncInterval := a.config.Beads.Federation.SyncInterval
-			if syncInterval == 0 {
-				syncInterval = 30 * time.Second // Default to 30 seconds
-			}
-			a.goroutineWg.Add(1)
-			coordinator := beads.NewGitCoordinator(p.ID, wtManager, syncInterval)
-			go func() {
-				defer a.goroutineWg.Done()
-				coordinator.StartSyncLoop(ctx, a.beadsManager)
-			}()
-			log.Printf("[Loom] Started GitCoordinator for project %s", p.ID)
 		}
 
 	}
@@ -1001,7 +901,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 
 	// Start the Ralph Loop — a plain goroutine ticker that runs maintenance
 	// every 10 seconds (resets stuck agents, auto-blocks looped beads, etc.).
-	ralphActs := ralph.New(a.database, a.beadsManager, a.agentManager)
+	ralphActs := ralph.New(a.database, a.taskService, a.agentManager)
 	a.goroutineWg.Add(1)
 	go func() {
 		defer a.goroutineWg.Done()
@@ -1041,7 +941,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 		if proj == nil {
 			continue
 		}
-		beads, _ := a.beadsManager.ListBeads(map[string]interface{}{"project_id": proj.ID})
+		beads, _ := a.taskService.ListTasks(map[string]interface{}{"project_id": proj.ID})
 		if len(beads) > 0 {
 			hasBeads = true
 			break
@@ -1053,7 +953,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 		proj := allProjects[0]
 		log.Printf("[Loom] No beads found - creating sample diagnostic bead for project %s", proj.ID)
 
-		bead, err := a.beadsManager.CreateBead(
+		bead, err := a.taskService.CreateTask(
 			"System diagnostic check",
 			`This is an automated diagnostic task to verify the Loom workflow is operational.
 
@@ -1065,7 +965,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 4. If either fails, use the 'done' action with reason explaining what failed
 
 This is a simple verification task. Do NOT search for bugs or make changes. Just verify build and test, then mark done.`,
-			models.BeadPriorityP2,
+			models.TaskPriorityP2,
 			"task",
 			proj.ID,
 		)
@@ -1121,7 +1021,7 @@ This is a simple verification task. Do NOT search for bugs or make changes. Just
 			} else {
 				planner = &orchestrator.StaticPlanner{}
 			}
-			adapter := orchestrator.NewBeadManagerAdapter(a.beadsManager)
+			adapter := orchestrator.NewTaskServiceAdapter(a.taskService)
 			a.pdaOrchestrator = orchestrator.NewPDAOrchestrator(mb, planner, adapter, adapter)
 			if err := a.pdaOrchestrator.Start(ctx); err != nil {
 				log.Printf("[Loom] Warning: Failed to start PDA orchestrator: %v", err)
@@ -1199,9 +1099,6 @@ func (a *Loom) Shutdown() {
 		}
 		if a.openclawBridge != nil {
 			a.openclawBridge.Close()
-		}
-		if a.doltCoordinator != nil {
-			a.doltCoordinator.Shutdown()
 		}
 		if a.eventBus != nil {
 			a.eventBus.Close()
@@ -1299,7 +1196,7 @@ func (a *Loom) GetFileLockManager() *FileLockManager {
 
 // GetWorkGraph returns the dependency graph of beads for a project.
 func (a *Loom) GetWorkGraph(projectID string) (*models.WorkGraph, error) {
-	return a.beadsManager.GetWorkGraph(projectID)
+	return a.taskService.GetWorkGraph(projectID)
 }
 
 // SetKeyManager sets the key manager for encrypted credential storage.
@@ -1323,10 +1220,6 @@ func (a *Loom) GetDispatcher() *dispatch.Dispatcher {
 // GetPersonaManager returns the persona manager
 func (a *Loom) GetPersonaManager() *persona.Manager {
 	return a.personaManager
-}
-
-func (a *Loom) GetDoltCoordinator() *beads.DoltCoordinator {
-	return a.doltCoordinator
 }
 
 // GetOrgChartManager returns the org chart manager
@@ -1669,8 +1562,6 @@ func (a *Loom) StartMaintenanceLoop(ctx context.Context) {
 	ticker := time.NewTicker(1 * time.Minute)
 	defer ticker.Stop()
 
-	var lastFederationSync time.Time
-
 	for {
 		select {
 		case <-ctx.Done():
@@ -1704,26 +1595,9 @@ func (a *Loom) StartMaintenanceLoop(ctx context.Context) {
 			// (LoomHeartbeatActivity). CEO escalation is only available via
 			// explicit CLI/REPL commands.
 
-			// Refresh bead cache to pick up beads created externally
-			for _, p := range a.projectManager.ListProjects() {
-				beadsRoot := a.beadsManager.GetProjectBeadsPath(p.ID)
-				if beadsRoot == "" {
-					continue
-				}
-				if err := a.beadsManager.RefreshBeads(p.ID, beadsRoot); err != nil {
-					log.Printf("[Maintenance] Bead refresh failed for %s: %v", p.ID, err)
-				}
-			}
-
-			// Periodic federation sync
-			if a.config.Beads.Federation.Enabled && a.config.Beads.Federation.SyncInterval > 0 {
-				if time.Since(lastFederationSync) >= a.config.Beads.Federation.SyncInterval {
-					if err := a.beadsManager.SyncFederation(ctx, &a.config.Beads.Federation); err != nil {
-						log.Printf("[Federation] Periodic sync failed: %v", err)
-					}
-					lastFederationSync = time.Now()
-				}
-			}
+			// Drop cached task lists so tasks filed in the tracker by people
+			// or other Loom instances show up.
+			a.taskService.Refresh("")
 
 			// Self-removal for inactive agents: a persona agent that has had no
 			// work for 30 days removes itself from the org chart so the slot can
@@ -1760,7 +1634,7 @@ func (a *Loom) StartTaskExecutor(ctx context.Context) {
 
 	exec := taskexecutor.New(
 		a.providerRegistry,
-		a.beadsManager,
+		a.taskService,
 		a.actionRouter,
 		a.projectManager,
 		a.database,

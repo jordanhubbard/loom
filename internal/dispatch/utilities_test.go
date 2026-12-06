@@ -76,7 +76,7 @@ func TestFindSubstring(t *testing.T) {
 
 func TestLoopDetector_GetErrorHistory_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{}
+	bead := &models.Task{}
 	history := ld.getErrorHistory(bead)
 	if len(history) != 0 {
 		t.Errorf("expected empty history, got %d records", len(history))
@@ -85,7 +85,7 @@ func TestLoopDetector_GetErrorHistory_NilContext(t *testing.T) {
 
 func TestLoopDetector_GetErrorHistory_EmptyJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{Context: map[string]string{"error_history": ""}}
+	bead := &models.Task{Context: map[string]string{"error_history": ""}}
 	history := ld.getErrorHistory(bead)
 	if len(history) != 0 {
 		t.Errorf("expected empty history, got %d records", len(history))
@@ -99,7 +99,7 @@ func TestLoopDetector_GetErrorHistory_ValidJSON(t *testing.T) {
 		{Timestamp: time.Now(), Error: "timeout", Dispatch: 2},
 	}
 	data, _ := json.Marshal(records)
-	bead := &models.Bead{Context: map[string]string{"error_history": string(data)}}
+	bead := &models.Task{Context: map[string]string{"error_history": string(data)}}
 
 	history := ld.getErrorHistory(bead)
 	if len(history) != 2 {
@@ -109,7 +109,7 @@ func TestLoopDetector_GetErrorHistory_ValidJSON(t *testing.T) {
 
 func TestLoopDetector_GetErrorHistory_InvalidJSON(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{Context: map[string]string{"error_history": "{invalid"}}
+	bead := &models.Task{Context: map[string]string{"error_history": "{invalid"}}
 	history := ld.getErrorHistory(bead)
 	if len(history) != 0 {
 		t.Errorf("expected empty history for invalid JSON, got %d", len(history))
@@ -120,7 +120,7 @@ func TestLoopDetector_SaveErrorHistory(t *testing.T) {
 	ld := NewLoopDetector()
 
 	// Test with nil context
-	bead := &models.Bead{}
+	bead := &models.Task{}
 	records := []ErrorRecord{{Timestamp: time.Now(), Error: "test", Dispatch: 1}}
 	ld.saveErrorHistory(bead, records)
 	if bead.Context == nil {
@@ -142,7 +142,7 @@ func TestLoopDetector_SaveErrorHistory(t *testing.T) {
 
 func TestLoopDetector_SaveErrorHistory_ExistingContext(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{Context: map[string]string{"other_key": "value"}}
+	bead := &models.Task{Context: map[string]string{"other_key": "value"}}
 	records := []ErrorRecord{{Timestamp: time.Now(), Error: "err", Dispatch: 1}}
 	ld.saveErrorHistory(bead, records)
 
@@ -156,7 +156,7 @@ func TestLoopDetector_SaveErrorHistory_ExistingContext(t *testing.T) {
 
 func TestLoopDetector_CheckRepeatedErrors_NilContext(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{}
+	bead := &models.Task{}
 	stuck, _ := ld.checkRepeatedErrors(bead)
 	if stuck {
 		t.Error("nil context should not be stuck")
@@ -165,7 +165,7 @@ func TestLoopDetector_CheckRepeatedErrors_NilContext(t *testing.T) {
 
 func TestLoopDetector_CheckRepeatedErrors_LowDispatchCount(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "3",
 		"last_run_error": "some error",
 	}}
@@ -177,7 +177,7 @@ func TestLoopDetector_CheckRepeatedErrors_LowDispatchCount(t *testing.T) {
 
 func TestLoopDetector_CheckRepeatedErrors_NoLastError(t *testing.T) {
 	ld := NewLoopDetector()
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "10",
 	}}
 	stuck, _ := ld.checkRepeatedErrors(bead)
@@ -200,7 +200,7 @@ func TestLoopDetector_CheckRepeatedErrors_AuthErrors(t *testing.T) {
 	}
 	histJSON, _ := json.Marshal(records)
 
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "10",
 		"last_run_error": "401 Unauthorized: No api key provided",
 		"error_history":  string(histJSON),
@@ -228,7 +228,7 @@ func TestLoopDetector_CheckRepeatedErrors_ProviderErrors(t *testing.T) {
 	}
 	histJSON, _ := json.Marshal(records)
 
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "10",
 		"last_run_error": "502 Bad Gateway",
 		"error_history":  string(histJSON),
@@ -253,7 +253,7 @@ func TestLoopDetector_CheckRepeatedErrors_RateLimitErrors(t *testing.T) {
 	}
 	histJSON, _ := json.Marshal(records)
 
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "10",
 		"last_run_error": "429 Rate limit exceeded",
 		"error_history":  string(histJSON),
@@ -278,7 +278,7 @@ func TestLoopDetector_CheckRepeatedErrors_SameError(t *testing.T) {
 	}
 	histJSON, _ := json.Marshal(records)
 
-	bead := &models.Bead{Context: map[string]string{
+	bead := &models.Task{Context: map[string]string{
 		"dispatch_count": "10",
 		"last_run_error": "some unknown error",
 		"error_history":  string(histJSON),

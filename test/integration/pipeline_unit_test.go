@@ -21,13 +21,13 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 
 	tests := []struct {
 		name        string
-		bead        *models.Bead
+		bead        *models.Task
 		wantRoute   bool
 		wantPersona string
 	}{
 		{
 			name: "frontend JS error routes to web-designer",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] [frontend] ReferenceError: apiCall is not defined",
 				Description: "Stack trace:\nat app.js:3769:45\nat loadMotivations",
 				Tags:        []string{"auto-filed", "frontend", "js_error"},
@@ -37,7 +37,7 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 		},
 		{
 			name: "backend Go panic routes to backend-engineer",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] [backend] panic: runtime error: nil pointer dereference",
 				Description: "goroutine 1 [running]",
 				Tags:        []string{"auto-filed", "backend"},
@@ -47,7 +47,7 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 		},
 		{
 			name: "API 500 error routes to backend-engineer",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] [frontend] API Error: 500 Internal Server Error",
 				Description: "POST /api/v1/beads returned 500",
 				Tags:        []string{"auto-filed"},
@@ -57,7 +57,7 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 		},
 		{
 			name: "build failure routes to devops-engineer",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[auto-filed] build failed - Docker compilation error",
 				Description: "Dockerfile:34 - RUN go build failed",
 				Tags:        []string{"auto-filed", "build"},
@@ -67,7 +67,7 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 		},
 		{
 			name: "already triaged bug is not re-routed",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[backend-engineer] [auto-filed] panic in handler",
 				Tags:  []string{"auto-filed"},
 			},
@@ -75,7 +75,7 @@ func TestPipeline_AutoFileToRoute(t *testing.T) {
 		},
 		{
 			name: "non-auto-filed bug is not routed",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Regular bug report",
 			},
 			wantRoute: false,

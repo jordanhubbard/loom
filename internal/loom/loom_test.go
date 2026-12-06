@@ -43,6 +43,7 @@ func testLoom(t *testing.T, opts ...func(*config.Config)) (*Loom, string) {
 		Git: config.GitConfig{
 			ProjectKeyDir: tmpDir,
 		},
+		Tasks: config.TasksConfig{Backend: "memory"},
 	}
 	for _, opt := range opts {
 		opt(cfg)
@@ -221,8 +222,8 @@ func TestLoom_GetBeadsManager(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	if loom.GetBeadsManager() == nil {
-		t.Error("GetBeadsManager() returned nil")
+	if loom.TaskService() == nil {
+		t.Error("TaskService() returned nil")
 	}
 }
 
@@ -398,14 +399,6 @@ func TestLoom_SetKeyManager(t *testing.T) {
 	}
 }
 
-func TestLoom_GetDoltCoordinator(t *testing.T) {
-	loom, tmpDir := testLoom(t)
-	defer os.RemoveAll(tmpDir)
-
-	// DoltCoordinator may or may not be initialized depending on config
-	_ = loom.GetDoltCoordinator()
-}
-
 func TestLoom_GetIdleDetector(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
@@ -522,7 +515,7 @@ func TestLoom_ConcurrentGetters(t *testing.T) {
 		func() { _ = loom.GetProviderRegistry(); done <- true },
 		func() { _ = loom.GetPersonaManager(); done <- true },
 		func() { _ = loom.GetProjectManager(); done <- true },
-		func() { _ = loom.GetBeadsManager(); done <- true },
+		func() { _ = loom.TaskService(); done <- true },
 		func() { _ = loom.GetEventBus(); done <- true },
 		func() { _ = loom.GetDispatcher(); done <- true },
 		func() { _ = loom.GetModelCatalog(); done <- true },
@@ -601,7 +594,16 @@ func TestLoom_GetReadyBeads(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	beads, err := loom.GetReadyBeads("test-project")
+	// A project without a tracker has no ready work (readiness reports why).
+	if got, err := loom.GetReadyBeads("test-project"); err != nil || len(got) != 0 {
+		t.Errorf("GetReadyBeads() on a project with no tracker = %v, %v; want empty, nil", got, err)
+	}
+
+	project, err := loom.CreateProject("ready-project", ".", "", nil)
+	if err != nil {
+		t.Fatalf("CreateProject() error = %v", err)
+	}
+	beads, err := loom.GetReadyBeads(project.ID)
 	if err != nil {
 		t.Fatalf("GetReadyBeads() error = %v", err)
 	}
@@ -614,7 +616,16 @@ func TestLoom_GetWorkGraph(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	graph, err := loom.GetWorkGraph("test-project")
+	// A project without a tracker is an error, not an empty answer.
+	if _, err := loom.GetWorkGraph("test-project"); err == nil {
+		t.Errorf("GetWorkGraph() on a project with no tracker should fail")
+	}
+
+	project, err := loom.CreateProject("ready-project", ".", "", nil)
+	if err != nil {
+		t.Fatalf("CreateProject() error = %v", err)
+	}
+	graph, err := loom.GetWorkGraph(project.ID)
 	if err != nil {
 		t.Fatalf("GetWorkGraph() error = %v", err)
 	}
@@ -628,12 +639,12 @@ func TestLoom_CreateBead(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	// Create a project first (CreateBead requires a project)
-	project, err := loom.CreateProject("bead-project", ".", "", "", nil)
+	project, err := loom.CreateProject("bead-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	bead, err := loom.CreateBead("Test Bead", "Test description", models.BeadPriorityP2, "task", project.ID)
+	bead, err := loom.CreateBead("Test Bead", "Test description", models.TaskPriorityP2, "task", project.ID)
 	if err != nil {
 		t.Fatalf("CreateBead() error = %v", err)
 	}
@@ -648,7 +659,7 @@ func TestLoom_CreateBead(t *testing.T) {
 	}
 
 	// CreateBead with non-existent project should error
-	_, err = loom.CreateBead("Bad", "desc", models.BeadPriorityP2, "task", "nonexistent")
+	_, err = loom.CreateBead("Bad", "desc", models.TaskPriorityP2, "task", "nonexistent")
 	if err == nil {
 		t.Error("CreateBead with nonexistent project should fail")
 	}
@@ -658,12 +669,12 @@ func TestLoom_CreateBead_Priorities(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	project, err := loom.CreateProject("priority-project", ".", "", "", nil)
+	project, err := loom.CreateProject("priority-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	priorities := []models.BeadPriority{models.BeadPriorityP0, models.BeadPriorityP1, models.BeadPriorityP2, models.BeadPriorityP3}
+	priorities := []models.TaskPriority{models.TaskPriorityP0, models.TaskPriorityP1, models.TaskPriorityP2, models.TaskPriorityP3}
 	for i, p := range priorities {
 		t.Run(fmt.Sprintf("priority_%d", i), func(t *testing.T) {
 			bead, err := loom.CreateBead("Test", "desc", p, "task", project.ID)
@@ -681,12 +692,12 @@ func TestLoom_CloseBead(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	project, err := loom.CreateProject("close-project", ".", "", "", nil)
+	project, err := loom.CreateProject("close-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	bead, err := loom.CreateBead("To Close", "will be closed", models.BeadPriorityP3, "task", project.ID)
+	bead, err := loom.CreateBead("To Close", "will be closed", models.TaskPriorityP3, "task", project.ID)
 	if err != nil {
 		t.Fatalf("CreateBead() error = %v", err)
 	}
@@ -714,11 +725,11 @@ func TestLoom_ClaimBead(t *testing.T) {
 	}
 
 	// Claiming with non-existent agent should also error
-	project, err := loom.CreateProject("claim-project", ".", "", "", nil)
+	project, err := loom.CreateProject("claim-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
-	bead, err := loom.CreateBead("To Claim", "will be claimed", models.BeadPriorityP2, "task", project.ID)
+	bead, err := loom.CreateBead("To Claim", "will be claimed", models.TaskPriorityP2, "task", project.ID)
 	if err != nil {
 		t.Fatalf("CreateBead() error = %v", err)
 	}
@@ -732,12 +743,12 @@ func TestLoom_UpdateBead(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	project, err := loom.CreateProject("update-project", ".", "", "", nil)
+	project, err := loom.CreateProject("update-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
 
-	bead, err := loom.CreateBead("To Update", "original desc", models.BeadPriorityP2, "task", project.ID)
+	bead, err := loom.CreateBead("To Update", "original desc", models.TaskPriorityP2, "task", project.ID)
 	if err != nil {
 		t.Fatalf("CreateBead() error = %v", err)
 	}
@@ -764,7 +775,7 @@ func TestLoom_CreateProject(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
 
-	project, err := loom.CreateProject("test-project", ".", "", "", nil)
+	project, err := loom.CreateProject("test-project", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}
@@ -781,7 +792,7 @@ func TestLoom_DeleteProject(t *testing.T) {
 	defer os.RemoveAll(tmpDir)
 
 	// Create project first
-	project, err := loom.CreateProject("to-delete", ".", "", "", nil)
+	project, err := loom.CreateProject("to-delete", ".", "", nil)
 	if err != nil {
 		t.Fatalf("CreateProject() error = %v", err)
 	}

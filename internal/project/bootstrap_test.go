@@ -6,6 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/jordanhubbard/loom/internal/tasks"
+	"github.com/jordanhubbard/loom/pkg/models"
 )
 
 // ---------------------------------------------------------------------------
@@ -14,7 +18,7 @@ import (
 
 func TestNewBootstrapService(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/templates", "/workspace", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/templates", "/workspace", nil, nil)
 
 	if bs == nil {
 		t.Fatal("Expected non-nil BootstrapService")
@@ -31,26 +35,18 @@ func TestNewBootstrapService(t *testing.T) {
 	if bs.gitopsManager != nil {
 		t.Error("Expected gitopsManager to be nil")
 	}
-	if bs.beadsBackend != "sqlite" {
-		t.Errorf("Expected beadsBackend 'sqlite', got %q", bs.beadsBackend)
+	if bs.tasks != nil {
+		t.Error("Expected tasks to be nil")
 	}
 }
 
-func TestNewBootstrapService_DoltBackend(t *testing.T) {
+func TestNewBootstrapService_WithTaskFiler(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "dolt")
+	svc := tasks.NewService(tasks.Options{})
+	bs := NewBootstrapService(pm, "", "", nil, svc)
 
-	if bs.beadsBackend != "dolt" {
-		t.Errorf("Expected beadsBackend 'dolt', got %q", bs.beadsBackend)
-	}
-}
-
-func TestNewBootstrapService_EmptyBackend(t *testing.T) {
-	pm := NewManager()
-	bs := NewBootstrapService(pm, "", "", nil, "")
-
-	if bs.beadsBackend != "" {
-		t.Errorf("Expected empty beadsBackend, got %q", bs.beadsBackend)
+	if bs.tasks == nil {
+		t.Error("Expected tasks to be set")
 	}
 	if bs.templateDir != "" {
 		t.Errorf("Expected empty templateDir, got %q", bs.templateDir)
@@ -63,7 +59,7 @@ func TestNewBootstrapService_EmptyBackend(t *testing.T) {
 
 func TestBootstrap_MissingGitHubURL(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{
 		Name:    "Test Project",
@@ -82,7 +78,7 @@ func TestBootstrap_MissingGitHubURL(t *testing.T) {
 
 func TestBootstrap_MissingName(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{
 		GitHubURL: "https://github.com/test/repo",
@@ -101,7 +97,7 @@ func TestBootstrap_MissingName(t *testing.T) {
 
 func TestBootstrap_MissingBranch(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{
 		GitHubURL: "https://github.com/test/repo",
@@ -120,7 +116,7 @@ func TestBootstrap_MissingBranch(t *testing.T) {
 
 func TestBootstrap_MissingPRD(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{
 		GitHubURL: "https://github.com/test/repo",
@@ -139,7 +135,7 @@ func TestBootstrap_MissingPRD(t *testing.T) {
 
 func TestBootstrap_AllFieldsMissing(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{}
 
@@ -154,7 +150,7 @@ func TestBootstrap_AllFieldsMissing(t *testing.T) {
 
 func TestBootstrap_EmptyPRDTextAndEmptyPRDFile(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	req := BootstrapRequest{
 		GitHubURL: "https://github.com/test/repo",
@@ -255,7 +251,7 @@ func TestBootstrapResult_WithError(t *testing.T) {
 
 func TestCopyTemplateFiles(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	// Create a temp directory for testing
 	tmpDir := filepath.Join(os.TempDir(), "loom-test-copy-template")
@@ -299,7 +295,7 @@ func TestCopyTemplateFiles(t *testing.T) {
 
 func TestInitializeProjectStructure(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	// Create a temp directory for testing
 	tmpDir := filepath.Join(os.TempDir(), "loom-test-init-structure")
@@ -345,7 +341,7 @@ func TestInitializeProjectStructure(t *testing.T) {
 
 func TestInitializeProjectStructure_InvalidPath(t *testing.T) {
 	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, nil)
 
 	ctx := context.Background()
 	// Use a path that cannot be created (null byte in path)
@@ -365,7 +361,7 @@ func TestBootstrap_ContextCancelled(t *testing.T) {
 	tmpDir := filepath.Join(os.TempDir(), "loom-test-bootstrap-cancel")
 	defer os.RemoveAll(tmpDir)
 
-	bs := NewBootstrapService(pm, "/tpl", tmpDir, nil, "sqlite")
+	bs := NewBootstrapService(pm, "/tpl", tmpDir, nil, nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // Cancel immediately
@@ -385,24 +381,83 @@ func TestBootstrap_ContextCancelled(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// initializeBeads tests (indirect — backend selection)
+// fileKickoffTask tests
 // ---------------------------------------------------------------------------
 
-func TestInitializeBeads_SqliteBackend(t *testing.T) {
-	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "sqlite")
+func TestFileKickoffTask_NilFiler(t *testing.T) {
+	bs := NewBootstrapService(NewManager(), "/tpl", "/ws", nil, nil)
 
-	// We can't run bd init in a test, but verify the backend is stored correctly
-	if bs.beadsBackend != "sqlite" {
-		t.Errorf("Expected beadsBackend 'sqlite', got %q", bs.beadsBackend)
+	id, err := bs.fileKickoffTask(&models.Project{ID: "p1"})
+	if err != nil {
+		t.Fatalf("Expected no error without a filer, got %v", err)
+	}
+	if id != "" {
+		t.Errorf("Expected empty task ID without a filer, got %q", id)
 	}
 }
 
-func TestInitializeBeads_DoltBackend(t *testing.T) {
-	pm := NewManager()
-	bs := NewBootstrapService(pm, "/tpl", "/ws", nil, "dolt")
+func TestFileKickoffTask_FilesIntoTracker(t *testing.T) {
+	svc := tasks.NewService(tasks.Options{})
+	bs := NewBootstrapService(NewManager(), "/tpl", "/ws", nil, svc)
 
-	if bs.beadsBackend != "dolt" {
-		t.Errorf("Expected beadsBackend 'dolt', got %q", bs.beadsBackend)
+	due := time.Now().Add(48 * time.Hour).Truncate(time.Second)
+	p := &models.Project{ID: "boot", TaskBackend: "memory", DueDate: &due}
+
+	id, err := bs.fileKickoffTask(p)
+	if err != nil {
+		t.Fatalf("fileKickoffTask failed: %v", err)
+	}
+	if id != "boot-1" {
+		t.Errorf("Expected task ID boot-1, got %q", id)
+	}
+
+	task, err := svc.GetTask(id)
+	if err != nil {
+		t.Fatalf("GetTask failed: %v", err)
+	}
+	if task.ProjectID != "boot" {
+		t.Errorf("Expected project boot, got %q", task.ProjectID)
+	}
+	if task.Priority != models.TaskPriorityP0 {
+		t.Errorf("Expected P0, got %v", task.Priority)
+	}
+	if task.Status != models.TaskStatusOpen {
+		t.Errorf("Expected open status, got %q", task.Status)
+	}
+	if len(task.Tags) != 1 || task.Tags[0] != "bootstrap" {
+		t.Errorf("Expected tags [bootstrap], got %v", task.Tags)
+	}
+	if task.DueDate == nil || !task.DueDate.Equal(due) {
+		t.Errorf("Expected due date %v, got %v", due, task.DueDate)
+	}
+	if !strings.Contains(task.Description, "plans/BOOTSTRAP.md") {
+		t.Error("Expected kickoff description to point at plans/BOOTSTRAP.md")
+	}
+}
+
+func TestFileKickoffTask_AttachError(t *testing.T) {
+	svc := tasks.NewService(tasks.Options{})
+	bs := NewBootstrapService(NewManager(), "/tpl", "/ws", nil, svc)
+
+	_, err := bs.fileKickoffTask(&models.Project{ID: "boot", TaskBackend: "no-such-backend"})
+	if err == nil {
+		t.Fatal("Expected an error for an unknown task backend")
+	}
+}
+
+func TestGithubRepoFromURL(t *testing.T) {
+	cases := map[string]string{
+		"https://github.com/acme/web":        "acme/web",
+		"https://github.com/acme/web.git":    "acme/web",
+		"git@github.com:acme/web.git":        "acme/web",
+		"ssh://git@github.com/acme/web.git":  "acme/web",
+		"https://gitlab.com/acme/web":        "",
+		"https://github.com/acme":            "",
+		"https://github.com/acme/web/tree/x": "",
+	}
+	for in, want := range cases {
+		if got := githubRepoFromURL(in); got != want {
+			t.Errorf("githubRepoFromURL(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

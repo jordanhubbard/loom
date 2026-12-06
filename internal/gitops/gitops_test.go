@@ -54,7 +54,6 @@ func TestCloneProject(t *testing.T) {
 		Name:          "Test Clone",
 		GitRepo:       "https://github.com/jordanhubbard/loom.git",
 		Branch:        "main",
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 
@@ -98,7 +97,6 @@ func TestCommitChanges(t *testing.T) {
 		Name:          "Test Commit",
 		GitRepo:       "https://github.com/jordanhubbard/loom.git",
 		Branch:        "main",
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 
@@ -155,7 +153,6 @@ func TestCommitChangesNoChanges(t *testing.T) {
 		Name:          "Test No Changes",
 		GitRepo:       "https://github.com/jordanhubbard/loom.git",
 		Branch:        "main",
-		BeadsPath:     ".beads",
 		GitAuthMethod: models.GitAuthNone,
 	}
 

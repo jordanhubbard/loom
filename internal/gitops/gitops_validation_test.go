@@ -386,23 +386,3 @@ func TestPlaceholderMethods(t *testing.T) {
 	_, err = mgr.CreatePR(ctx, "bead-1", "test PR", "body", "main", "feature", nil, false)
 	_ = err
 }
-
-func TestLoadBeadsFromProject_NoWorkDir(t *testing.T) {
-	tmpDir := t.TempDir()
-	mgr, err := NewManager(tmpDir, filepath.Join(tmpDir, "keys"), nil, nil)
-	if err != nil {
-		t.Fatalf("NewManager failed: %v", err)
-	}
-
-	project := &models.Project{
-		ID:        "no-workdir",
-		Name:      "No WorkDir",
-		BeadsPath: ".beads",
-	}
-
-	beads, err := mgr.LoadBeadsFromProject(project)
-	// Should return empty or error - no work dir set
-	if err == nil && len(beads) > 0 {
-		t.Error("expected empty beads for project without work dir")
-	}
-}

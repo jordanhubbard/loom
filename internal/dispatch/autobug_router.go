@@ -23,7 +23,7 @@ type BugRouteInfo struct {
 }
 
 // AnalyzeBugForRouting analyzes an auto-filed bug and determines routing
-func (r *AutoBugRouter) AnalyzeBugForRouting(bead *models.Bead) *BugRouteInfo {
+func (r *AutoBugRouter) AnalyzeBugForRouting(bead *models.Task) *BugRouteInfo {
 	if bead == nil {
 		return &BugRouteInfo{ShouldRoute: false}
 	}
@@ -99,7 +99,7 @@ func (r *AutoBugRouter) AnalyzeBugForRouting(bead *models.Bead) *BugRouteInfo {
 	return info
 }
 
-func (r *AutoBugRouter) isAutoFiledBug(bead *models.Bead) bool {
+func (r *AutoBugRouter) isAutoFiledBug(bead *models.Task) bool {
 	if strings.Contains(strings.ToLower(bead.Title), "[auto-filed]") {
 		return true
 	}
@@ -111,7 +111,7 @@ func (r *AutoBugRouter) isAutoFiledBug(bead *models.Bead) bool {
 	return false
 }
 
-func (r *AutoBugRouter) hasPersonaHint(bead *models.Bead) bool {
+func (r *AutoBugRouter) hasPersonaHint(bead *models.Task) bool {
 	// Check for existing persona hints in title
 	title := strings.ToLower(bead.Title)
 	personas := []string{"web-designer", "backend-engineer", "devops-engineer", "qa-engineer", "ceo", "cfo"}
@@ -123,7 +123,7 @@ func (r *AutoBugRouter) hasPersonaHint(bead *models.Bead) bool {
 	return false
 }
 
-func (r *AutoBugRouter) getTagsLower(bead *models.Bead) map[string]bool {
+func (r *AutoBugRouter) getTagsLower(bead *models.Task) map[string]bool {
 	tags := make(map[string]bool)
 	for _, tag := range bead.Tags {
 		tags[strings.ToLower(tag)] = true

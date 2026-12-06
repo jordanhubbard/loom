@@ -67,7 +67,7 @@ nav:
     - Overview: guide/user/index.md
     - Dashboard: guide/user/dashboard.md
     - Projects: guide/user/projects.md
-    - Beads (Work Items): guide/user/beads.md
+    - Tasks: guide/user/beads.md
     - Agents & Personas: guide/user/agents.md
     - Workflows: guide/user/workflows.md
     - CEO Dashboard: guide/user/ceo.md
@@ -89,6 +89,7 @@ nav:
   - Developer Guide:
     - Overview: guide/developer/index.md
     - Architecture: guide/developer/architecture.md
+    - Task Backends: guide/developer/task-backends.md
     - Microservices: guide/developer/microservices.md
     - API Reference: guide/developer/api.md
     - Agent Actions: guide/developer/agent-actions.md

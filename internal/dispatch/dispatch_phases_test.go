@@ -12,7 +12,7 @@ import (
 // --- sortReadyBeads ---
 
 func TestSortReadyBeads_ByPriority(t *testing.T) {
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "p2", Priority: 2, UpdatedAt: time.Now()},
 		{ID: "p0", Priority: 0, UpdatedAt: time.Now()},
 		{ID: "p1", Priority: 1, UpdatedAt: time.Now()},
@@ -25,7 +25,7 @@ func TestSortReadyBeads_ByPriority(t *testing.T) {
 
 func TestSortReadyBeads_SamePriorityByRecency(t *testing.T) {
 	now := time.Now()
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "old", Priority: 1, UpdatedAt: now.Add(-1 * time.Hour)},
 		{ID: "new", Priority: 1, UpdatedAt: now},
 	}
@@ -37,7 +37,7 @@ func TestSortReadyBeads_SamePriorityByRecency(t *testing.T) {
 
 func TestSortReadyBeads_NilsToEnd(t *testing.T) {
 	now := time.Now()
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		nil,
 		{ID: "a", Priority: 1, UpdatedAt: now},
 		nil,
@@ -57,11 +57,11 @@ func TestSortReadyBeads_NilsToEnd(t *testing.T) {
 
 func TestSortReadyBeads_Empty(t *testing.T) {
 	sortReadyBeads(nil)
-	sortReadyBeads([]*models.Bead{})
+	sortReadyBeads([]*models.Task{})
 }
 
 func TestSortReadyBeads_AllNil(t *testing.T) {
-	beads := []*models.Bead{nil, nil, nil}
+	beads := []*models.Task{nil, nil, nil}
 	sortReadyBeads(beads)
 	for i, b := range beads {
 		if b != nil {
@@ -71,7 +71,7 @@ func TestSortReadyBeads_AllNil(t *testing.T) {
 }
 
 func TestSortReadyBeads_SingleElement(t *testing.T) {
-	beads := []*models.Bead{{ID: "only", Priority: 1, UpdatedAt: time.Now()}}
+	beads := []*models.Task{{ID: "only", Priority: 1, UpdatedAt: time.Now()}}
 	sortReadyBeads(beads)
 	if beads[0].ID != "only" {
 		t.Errorf("Expected 'only', got %s", beads[0].ID)
@@ -88,7 +88,7 @@ func TestBeadSkipCheck_NilBead(t *testing.T) {
 }
 
 func TestBeadSkipCheck_DecisionType(t *testing.T) {
-	b := &models.Bead{ID: "b1", Type: "decision"}
+	b := &models.Task{ID: "b1", Type: "decision"}
 	skip, reason := beadSkipCheck(b, 20)
 	if !skip || reason != "decision_type" {
 		t.Errorf("Expected (true, decision_type), got (%v, %s)", skip, reason)
@@ -96,7 +96,7 @@ func TestBeadSkipCheck_DecisionType(t *testing.T) {
 }
 
 func TestBeadSkipCheck_CooldownAfterFailure(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:   "b1",
 		Type: "task",
 		Context: map[string]string{
@@ -110,7 +110,7 @@ func TestBeadSkipCheck_CooldownAfterFailure(t *testing.T) {
 }
 
 func TestBeadSkipCheck_CooldownExpired(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:   "b1",
 		Type: "task",
 		Context: map[string]string{
@@ -125,7 +125,7 @@ func TestBeadSkipCheck_CooldownExpired(t *testing.T) {
 
 func TestBeadSkipCheck_AlreadyRun(t *testing.T) {
 	// "open" beads that ran recently should be in retry_cooldown
-	bRecent := &models.Bead{
+	bRecent := &models.Task{
 		ID:     "b1",
 		Type:   "task",
 		Status: "open",
@@ -140,7 +140,7 @@ func TestBeadSkipCheck_AlreadyRun(t *testing.T) {
 	}
 
 	// "open" beads that ran long ago should be eligible for retry
-	bOld := &models.Bead{
+	bOld := &models.Task{
 		ID:     "b1b",
 		Type:   "task",
 		Status: "open",
@@ -155,7 +155,7 @@ func TestBeadSkipCheck_AlreadyRun(t *testing.T) {
 	}
 
 	// "done" beads should be skipped
-	bDone := &models.Bead{
+	bDone := &models.Task{
 		ID:     "b2",
 		Type:   "task",
 		Status: "done",
@@ -171,7 +171,7 @@ func TestBeadSkipCheck_AlreadyRun(t *testing.T) {
 
 func TestBeadSkipCheck_RedispatchRequested(t *testing.T) {
 	// A "done" bead would normally be skipped, but redispatch_requested overrides
-	b := &models.Bead{
+	b := &models.Task{
 		ID:     "b1",
 		Type:   "task",
 		Status: "done",
@@ -187,7 +187,7 @@ func TestBeadSkipCheck_RedispatchRequested(t *testing.T) {
 }
 
 func TestBeadSkipCheck_InProgress(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:     "b1",
 		Type:   "task",
 		Status: "in_progress",
@@ -202,7 +202,7 @@ func TestBeadSkipCheck_InProgress(t *testing.T) {
 }
 
 func TestBeadSkipCheck_NoContextPasses(t *testing.T) {
-	b := &models.Bead{ID: "b1", Type: "task"}
+	b := &models.Task{ID: "b1", Type: "task"}
 	skip, _ := beadSkipCheck(b, 20)
 	if skip {
 		t.Error("Expected bead with no context to pass")
@@ -210,7 +210,7 @@ func TestBeadSkipCheck_NoContextPasses(t *testing.T) {
 }
 
 func TestBeadSkipCheck_InvalidTimestamp(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:   "b1",
 		Type: "task",
 		Context: map[string]string{
@@ -232,21 +232,21 @@ func TestDispatchCountForBead_NilBead(t *testing.T) {
 }
 
 func TestDispatchCountForBead_NilContext(t *testing.T) {
-	b := &models.Bead{ID: "b1"}
+	b := &models.Task{ID: "b1"}
 	if dispatchCountForBead(b) != 0 {
 		t.Error("Expected 0 for nil context")
 	}
 }
 
 func TestDispatchCountForBead_MissingKey(t *testing.T) {
-	b := &models.Bead{ID: "b1", Context: map[string]string{}}
+	b := &models.Task{ID: "b1", Context: map[string]string{}}
 	if dispatchCountForBead(b) != 0 {
 		t.Error("Expected 0 for missing dispatch_count key")
 	}
 }
 
 func TestDispatchCountForBead_ValidCount(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:      "b1",
 		Context: map[string]string{"dispatch_count": "7"},
 	}
@@ -256,7 +256,7 @@ func TestDispatchCountForBead_ValidCount(t *testing.T) {
 }
 
 func TestDispatchCountForBead_InvalidCount(t *testing.T) {
-	b := &models.Bead{
+	b := &models.Task{
 		ID:      "b1",
 		Context: map[string]string{"dispatch_count": "abc"},
 	}
@@ -268,7 +268,7 @@ func TestDispatchCountForBead_InvalidCount(t *testing.T) {
 // --- matchAssignedAgent ---
 
 func TestMatchAssignedAgent_NotAssigned(t *testing.T) {
-	b := &models.Bead{ID: "b1", AssignedTo: ""}
+	b := &models.Task{ID: "b1", AssignedTo: ""}
 	matched, skip, reason := matchAssignedAgent(b, nil, nil)
 	if matched != nil || skip || reason != "" {
 		t.Errorf("Expected (nil, false, ''), got (%v, %v, %s)", matched, skip, reason)
@@ -276,7 +276,7 @@ func TestMatchAssignedAgent_NotAssigned(t *testing.T) {
 }
 
 func TestMatchAssignedAgent_DeadAgent(t *testing.T) {
-	b := &models.Bead{ID: "b1", AssignedTo: "dead-agent"}
+	b := &models.Task{ID: "b1", AssignedTo: "dead-agent"}
 	allByID := map[string]*models.Agent{}
 	matched, skip, reason := matchAssignedAgent(b, nil, allByID)
 	if matched != nil || skip || reason != "dead_agent" {
@@ -285,7 +285,7 @@ func TestMatchAssignedAgent_DeadAgent(t *testing.T) {
 }
 
 func TestMatchAssignedAgent_BusyAgent(t *testing.T) {
-	b := &models.Bead{ID: "b1", AssignedTo: "a1"}
+	b := &models.Task{ID: "b1", AssignedTo: "a1"}
 	idleByID := map[string]*models.Agent{}
 	allByID := map[string]*models.Agent{"a1": {ID: "a1"}}
 	matched, skip, reason := matchAssignedAgent(b, idleByID, allByID)
@@ -296,7 +296,7 @@ func TestMatchAssignedAgent_BusyAgent(t *testing.T) {
 
 func TestMatchAssignedAgent_IdleAgent(t *testing.T) {
 	ag := &models.Agent{ID: "a1"}
-	b := &models.Bead{ID: "b1", AssignedTo: "a1"}
+	b := &models.Task{ID: "b1", AssignedTo: "a1"}
 	idleByID := map[string]*models.Agent{"a1": ag}
 	allByID := map[string]*models.Agent{"a1": ag}
 	matched, skip, reason := matchAssignedAgent(b, idleByID, allByID)
@@ -309,7 +309,7 @@ func TestMatchAssignedAgent_IdleAgent(t *testing.T) {
 
 func TestMatchAgentForBead_PrefersEngineeringManager(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: "proj-1"}
+	b := &models.Task{ID: "b1", ProjectID: "proj-1"}
 	agents := []*models.Agent{
 		{ID: "a1", Role: "Backend Engineer", ProjectID: "proj-1"},
 		{ID: "a2", Role: "Engineering Manager", ProjectID: "proj-1"},
@@ -323,7 +323,7 @@ func TestMatchAgentForBead_PrefersEngineeringManager(t *testing.T) {
 
 func TestMatchAgentForBead_FallbackToAny(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: "proj-1"}
+	b := &models.Task{ID: "b1", ProjectID: "proj-1"}
 	agents := []*models.Agent{
 		{ID: "a1", Role: "Backend Engineer", ProjectID: "proj-1"},
 	}
@@ -336,7 +336,7 @@ func TestMatchAgentForBead_FallbackToAny(t *testing.T) {
 
 func TestMatchAgentForBead_NoMatchingProject(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: "proj-1"}
+	b := &models.Task{ID: "b1", ProjectID: "proj-1"}
 	agents := []*models.Agent{
 		{ID: "a1", Role: "Backend Engineer", ProjectID: "proj-2"},
 	}
@@ -349,7 +349,7 @@ func TestMatchAgentForBead_NoMatchingProject(t *testing.T) {
 
 func TestMatchAgentForBead_AgentWithEmptyProject(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: "proj-1"}
+	b := &models.Task{ID: "b1", ProjectID: "proj-1"}
 	agents := []*models.Agent{
 		{ID: "a1", Role: "Backend Engineer", ProjectID: ""},
 	}
@@ -362,7 +362,7 @@ func TestMatchAgentForBead_AgentWithEmptyProject(t *testing.T) {
 
 func TestMatchAgentForBead_BeadWithEmptyProject(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: ""}
+	b := &models.Task{ID: "b1", ProjectID: ""}
 	agents := []*models.Agent{
 		{ID: "a1", Role: "Backend Engineer", ProjectID: "proj-1"},
 	}
@@ -375,7 +375,7 @@ func TestMatchAgentForBead_BeadWithEmptyProject(t *testing.T) {
 
 func TestMatchAgentForBead_EmptyAgents(t *testing.T) {
 	d := &Dispatcher{personaMatcher: NewPersonaMatcher()}
-	b := &models.Bead{ID: "b1", ProjectID: "proj-1"}
+	b := &models.Task{ID: "b1", ProjectID: "proj-1"}
 
 	ag := d.matchAgentForBead(b, nil)
 	if ag != nil {
@@ -387,7 +387,7 @@ func TestMatchAgentForBead_EmptyAgents(t *testing.T) {
 
 func TestFilterBeadsByReadiness_NilCheck(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{{ID: "b1"}, {ID: "b2"}}
+	beads := []*models.Task{{ID: "b1"}, {ID: "b2"}}
 	result := d.filterBeadsByReadiness(context.Background(), beads, nil, ReadinessBlock)
 	if len(result) != 2 {
 		t.Errorf("Expected all beads with nil check, got %d", len(result))
@@ -396,7 +396,7 @@ func TestFilterBeadsByReadiness_NilCheck(t *testing.T) {
 
 func TestFilterBeadsByReadiness_BlockMode_AllReady(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", ProjectID: "p1"},
 		{ID: "b2", ProjectID: "p1"},
 	}
@@ -411,7 +411,7 @@ func TestFilterBeadsByReadiness_BlockMode_AllReady(t *testing.T) {
 
 func TestFilterBeadsByReadiness_BlockMode_NoneReady(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", ProjectID: "p1"},
 	}
 	check := func(ctx context.Context, pid string) (bool, []string) {
@@ -425,7 +425,7 @@ func TestFilterBeadsByReadiness_BlockMode_NoneReady(t *testing.T) {
 
 func TestFilterBeadsByReadiness_BlockMode_MixedProjects(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", ProjectID: "ready-proj"},
 		{ID: "b2", ProjectID: "not-ready-proj"},
 		{ID: "b3", ProjectID: "ready-proj"},
@@ -441,7 +441,7 @@ func TestFilterBeadsByReadiness_BlockMode_MixedProjects(t *testing.T) {
 
 func TestFilterBeadsByReadiness_BlockMode_NilBeadPassesThrough(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{nil, {ID: "b1", ProjectID: "p1"}}
+	beads := []*models.Task{nil, {ID: "b1", ProjectID: "p1"}}
 	check := func(ctx context.Context, pid string) (bool, []string) {
 		return true, nil
 	}
@@ -453,7 +453,7 @@ func TestFilterBeadsByReadiness_BlockMode_NilBeadPassesThrough(t *testing.T) {
 
 func TestFilterBeadsByReadiness_WarnMode_AllPassThrough(t *testing.T) {
 	d := &Dispatcher{}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", ProjectID: "p1"},
 		{ID: "b2", ProjectID: "p2"},
 	}
@@ -469,7 +469,7 @@ func TestFilterBeadsByReadiness_WarnMode_AllPassThrough(t *testing.T) {
 func TestFilterBeadsByReadiness_BlockMode_CachesPerProject(t *testing.T) {
 	d := &Dispatcher{}
 	callCount := 0
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", ProjectID: "p1"},
 		{ID: "b2", ProjectID: "p1"},
 		{ID: "b3", ProjectID: "p1"},
@@ -575,7 +575,7 @@ func TestCheckProjectReadiness_BlockNoIssueList(t *testing.T) {
 
 func TestCheckHopLimit_UnderLimit(t *testing.T) {
 	d := &Dispatcher{loopDetector: NewLoopDetector()}
-	b := &models.Bead{ID: "b1"}
+	b := &models.Task{ID: "b1"}
 	exceeded, stuck, reason := d.checkHopLimit(b, 5, 20)
 	if exceeded || stuck || reason != "" {
 		t.Errorf("Expected (false, false, ''), got (%v, %v, %s)", exceeded, stuck, reason)
@@ -584,7 +584,7 @@ func TestCheckHopLimit_UnderLimit(t *testing.T) {
 
 func TestCheckHopLimit_AlreadyEscalated(t *testing.T) {
 	d := &Dispatcher{loopDetector: NewLoopDetector()}
-	b := &models.Bead{
+	b := &models.Task{
 		ID: "b1",
 		Context: map[string]string{
 			"escalated_to_ceo_decision_id": "d-1",
@@ -598,7 +598,7 @@ func TestCheckHopLimit_AlreadyEscalated(t *testing.T) {
 
 func TestCheckHopLimit_ProgressingBeyondLimit(t *testing.T) {
 	d := &Dispatcher{loopDetector: NewLoopDetector()}
-	b := &models.Bead{
+	b := &models.Task{
 		ID: "b1",
 		Context: map[string]string{
 			"agent_output": "investigating further, found new clue",
@@ -615,7 +615,7 @@ func TestCheckHopLimit_ProgressingBeyondLimit(t *testing.T) {
 
 func TestCheckHopLimit_ExactlyAtLimit(t *testing.T) {
 	d := &Dispatcher{loopDetector: NewLoopDetector()}
-	b := &models.Bead{ID: "b1"}
+	b := &models.Task{ID: "b1"}
 	exceeded, _, _ := d.checkHopLimit(b, 20, 20)
 	if !exceeded {
 		t.Error("Expected exceeded=true at exact limit")
@@ -624,7 +624,7 @@ func TestCheckHopLimit_ExactlyAtLimit(t *testing.T) {
 
 func TestCheckHopLimit_JustUnder(t *testing.T) {
 	d := &Dispatcher{loopDetector: NewLoopDetector()}
-	b := &models.Bead{ID: "b1"}
+	b := &models.Task{ID: "b1"}
 	exceeded, _, _ := d.checkHopLimit(b, 19, 20)
 	if exceeded {
 		t.Error("Expected exceeded=false just under limit")
@@ -663,7 +663,7 @@ func TestSelectCandidate_AllNilBeads(t *testing.T) {
 		autoBugRouter:  NewAutoBugRouter(),
 		loopDetector:   NewLoopDetector(),
 	}
-	beads := []*models.Bead{nil, nil}
+	beads := []*models.Task{nil, nil}
 	sel := d.selectCandidate(context.Background(), beads, nil, nil, nil)
 	if sel.Bead != nil {
 		t.Error("Expected nil bead from all-nil beads")
@@ -679,7 +679,7 @@ func TestSelectCandidate_SkipsDecisions(t *testing.T) {
 		autoBugRouter:  NewAutoBugRouter(),
 		loopDetector:   NewLoopDetector(),
 	}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", Type: "decision"},
 	}
 	sel := d.selectCandidate(context.Background(), beads, nil, nil, nil)
@@ -697,7 +697,7 @@ func TestSelectCandidate_SkipsHumanConfig(t *testing.T) {
 		autoBugRouter:  NewAutoBugRouter(),
 		loopDetector:   NewLoopDetector(),
 	}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", Type: "task", Tags: []string{"requires-human-config"}},
 	}
 	sel := d.selectCandidate(context.Background(), beads, nil, nil, nil)
@@ -716,7 +716,7 @@ func TestSelectCandidate_MatchesAssignedIdleAgent(t *testing.T) {
 		loopDetector:   NewLoopDetector(),
 	}
 	ag := &models.Agent{ID: "a1", ProjectID: "proj-1"}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{
 			ID:         "b1",
 			Type:       "task",
@@ -747,7 +747,7 @@ func TestSelectCandidate_PicksAgentForUnassigned(t *testing.T) {
 		loopDetector:   NewLoopDetector(),
 	}
 	ag := &models.Agent{ID: "a1", Role: "Engineering Manager", ProjectID: "proj-1"}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{
 			ID:        "b1",
 			Type:      "task",
@@ -773,7 +773,7 @@ func TestSelectCandidate_NoIdleAgents(t *testing.T) {
 		autoBugRouter:  NewAutoBugRouter(),
 		loopDetector:   NewLoopDetector(),
 	}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{ID: "b1", Type: "task", ProjectID: "proj-1", Status: "open"},
 	}
 
@@ -792,7 +792,7 @@ func TestSelectCandidate_SkipsCooldownBead(t *testing.T) {
 		autoBugRouter:  NewAutoBugRouter(),
 		loopDetector:   NewLoopDetector(),
 	}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{
 			ID:   "b1",
 			Type: "task",
@@ -818,7 +818,7 @@ func TestSelectCandidate_AssignedBusyAgent(t *testing.T) {
 		loopDetector:   NewLoopDetector(),
 	}
 	ag := &models.Agent{ID: "a1"}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		{
 			ID:         "b1",
 			Type:       "task",
@@ -857,7 +857,7 @@ func TestSelectCandidate_MixedBeads(t *testing.T) {
 		loopDetector:   NewLoopDetector(),
 	}
 	ag := &models.Agent{ID: "a1", Role: "Engineering Manager", ProjectID: "proj-1"}
-	beads := []*models.Bead{
+	beads := []*models.Task{
 		nil,
 		{ID: "b1", Type: "decision"},
 		{ID: "b2", Type: "task", Tags: []string{"requires-human-config"}},
@@ -897,7 +897,7 @@ func TestApplyLoopMetadata_Completed(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{"redispatch_requested": "true"}
 	result := &worker.TaskResult{LoopIterations: 5, LoopTerminalReason: "completed"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, nil, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, nil, result)
 	if ctx["redispatch_requested"] != "false" {
 		t.Error("Expected redispatch_requested=false after completion")
 	}
@@ -909,7 +909,7 @@ func TestApplyLoopMetadata_Completed(t *testing.T) {
 func TestApplyLoopMetadata_MaxIterationsFirstTime(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
-	bead := &models.Bead{ID: "b1", Context: map[string]string{}}
+	bead := &models.Task{ID: "b1", Context: map[string]string{}}
 	result := &worker.TaskResult{LoopIterations: 10, LoopTerminalReason: "max_iterations"}
 	d.applyLoopMetadata(ctx, bead, nil, result)
 	if ctx["redispatch_requested"] != "true" {
@@ -923,7 +923,7 @@ func TestApplyLoopMetadata_MaxIterationsFirstTime(t *testing.T) {
 func TestApplyLoopMetadata_MaxIterationsSecondTime(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID: "b1",
 		Context: map[string]string{
 			"max_iterations_retries": "1",
@@ -943,7 +943,7 @@ func TestApplyLoopMetadata_ParseFailures(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 3, LoopTerminalReason: "parse_failures"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, nil, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, nil, result)
 	if ctx["last_failed_at"] == "" {
 		t.Error("Expected last_failed_at to be set for parse_failures")
 	}
@@ -953,7 +953,7 @@ func TestApplyLoopMetadata_ValidationFailures(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 1, LoopTerminalReason: "validation_failures"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, nil, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, nil, result)
 	if ctx["last_failed_at"] == "" {
 		t.Error("Expected last_failed_at to be set for validation_failures")
 	}
@@ -963,7 +963,7 @@ func TestApplyLoopMetadata_Error(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 1, LoopTerminalReason: "error"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, nil, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, nil, result)
 	if ctx["last_failed_at"] == "" {
 		t.Error("Expected last_failed_at to be set for error")
 	}
@@ -973,7 +973,7 @@ func TestApplyLoopMetadata_ProgressStagnant(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 5, LoopTerminalReason: "progress_stagnant"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, &models.Agent{ID: "a1"}, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, &models.Agent{ID: "a1"}, result)
 	if ctx["last_failed_at"] == "" {
 		t.Error("Expected last_failed_at to be set")
 	}
@@ -986,7 +986,7 @@ func TestApplyLoopMetadata_InnerLoop(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 5, LoopTerminalReason: "inner_loop"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, &models.Agent{ID: "a1"}, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, &models.Agent{ID: "a1"}, result)
 	if ctx["remediation_needed"] != "true" {
 		t.Error("Expected remediation_needed=true for inner_loop")
 	}
@@ -995,7 +995,7 @@ func TestApplyLoopMetadata_InnerLoop(t *testing.T) {
 func TestApplyLoopMetadata_MaxIterNilContext(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
-	bead := &models.Bead{ID: "b1", Context: nil}
+	bead := &models.Task{ID: "b1", Context: nil}
 	result := &worker.TaskResult{LoopIterations: 10, LoopTerminalReason: "max_iterations"}
 	d.applyLoopMetadata(ctx, bead, nil, result)
 	if ctx["max_iterations_retries"] != "1" {
@@ -1007,7 +1007,7 @@ func TestApplyLoopMetadata_UnknownTerminalReason(t *testing.T) {
 	d := &Dispatcher{}
 	ctx := map[string]string{}
 	result := &worker.TaskResult{LoopIterations: 1, LoopTerminalReason: "unknown_reason"}
-	d.applyLoopMetadata(ctx, &models.Bead{ID: "b1"}, nil, result)
+	d.applyLoopMetadata(ctx, &models.Task{ID: "b1"}, nil, result)
 	if ctx["terminal_reason"] != "unknown_reason" {
 		t.Error("Expected terminal_reason to be set even for unknown reason")
 	}
@@ -1034,7 +1034,7 @@ func simulateProcessTaskSuccessUpdates(termReason string) map[string]interface{}
 		"redispatch_requested": "true",
 	}
 	result := &worker.TaskResult{LoopTerminalReason: termReason}
-	bead := &models.Bead{ID: "b-stuck", Status: models.BeadStatusInProgress}
+	bead := &models.Task{ID: "b-stuck", Status: models.TaskStatusInProgress}
 	ag := &models.Agent{ID: "agent-x"}
 
 	d.applyLoopMetadata(ctxUpdates, bead, ag, result)
@@ -1044,10 +1044,10 @@ func simulateProcessTaskSuccessUpdates(termReason string) map[string]interface{}
 	switch termReason {
 	case "inner_loop", "progress_stagnant":
 		ctxUpdates["redispatch_requested"] = "false"
-		updates["status"] = models.BeadStatusOpen
+		updates["status"] = models.TaskStatusOpen
 		updates["assigned_to"] = ""
 	case "completed":
-		updates["status"] = models.BeadStatusClosed
+		updates["status"] = models.TaskStatusClosed
 	}
 	return updates
 }
@@ -1058,8 +1058,8 @@ func TestProcessTaskSuccess_InnerLoop_BeadMovedToOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("inner_loop must set status in updates")
 	}
-	if status != models.BeadStatusOpen {
-		t.Errorf("inner_loop: expected status=%q, got %q", models.BeadStatusOpen, status)
+	if status != models.TaskStatusOpen {
+		t.Errorf("inner_loop: expected status=%q, got %q", models.TaskStatusOpen, status)
 	}
 	ctx := updates["context"].(map[string]string)
 	if ctx["redispatch_requested"] != "false" {
@@ -1073,8 +1073,8 @@ func TestProcessTaskSuccess_ProgressStagnant_BeadMovedToOpen(t *testing.T) {
 	if !ok {
 		t.Fatal("progress_stagnant must set status in updates")
 	}
-	if status != models.BeadStatusOpen {
-		t.Errorf("progress_stagnant: expected status=%q, got %q", models.BeadStatusOpen, status)
+	if status != models.TaskStatusOpen {
+		t.Errorf("progress_stagnant: expected status=%q, got %q", models.TaskStatusOpen, status)
 	}
 	ctx := updates["context"].(map[string]string)
 	if ctx["redispatch_requested"] != "false" {
@@ -1084,7 +1084,7 @@ func TestProcessTaskSuccess_ProgressStagnant_BeadMovedToOpen(t *testing.T) {
 
 func TestProcessTaskSuccess_Completed_BeadClosed(t *testing.T) {
 	updates := simulateProcessTaskSuccessUpdates("completed")
-	if updates["status"] != models.BeadStatusClosed {
+	if updates["status"] != models.TaskStatusClosed {
 		t.Errorf("completed: expected status=closed, got %v", updates["status"])
 	}
 }
@@ -1105,7 +1105,7 @@ func TestProcessTaskSuccess_CompletedTakesPrecedenceOverLoopDetected(t *testing.
 	// LoopTerminalReason=="completed" BEFORE checking loopDetected.
 	// The agent did its job successfully, so the bead should be closed.
 	updates := simulateProcessTaskSuccessUpdates("completed")
-	if updates["status"] != models.BeadStatusClosed {
+	if updates["status"] != models.TaskStatusClosed {
 		t.Errorf("completed: expected status=closed even if loopDetected would be true, got %v", updates["status"])
 	}
 }

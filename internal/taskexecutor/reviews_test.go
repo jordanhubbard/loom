@@ -7,21 +7,21 @@ import (
 	"github.com/jordanhubbard/loom/pkg/models"
 )
 
-type fakeReviewBeads struct{ beads []*models.Bead }
+type fakeReviewBeads struct{ beads []*models.Task }
 
-func (f *fakeReviewBeads) ListBeads(map[string]interface{}) ([]*models.Bead, error) {
+func (f *fakeReviewBeads) ListTasks(map[string]interface{}) ([]*models.Task, error) {
 	return f.beads, nil
 }
-func (f *fakeReviewBeads) CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error) {
-	return &models.Bead{ID: "new"}, nil
+func (f *fakeReviewBeads) CreateTask(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error) {
+	return &models.Task{ID: "new"}, nil
 }
 
-func closedBead(id, agent string, ctx map[string]string, due *time.Time) *models.Bead {
+func closedBead(id, agent string, ctx map[string]string, due *time.Time) *models.Task {
 	c := map[string]string{ctxDeliveredBy: agent}
 	for k, v := range ctx {
 		c[k] = v
 	}
-	return &models.Bead{ID: id, Status: models.BeadStatusClosed, Priority: models.BeadPriorityP2,
+	return &models.Task{ID: id, Status: models.TaskStatusClosed, Priority: models.TaskPriorityP2,
 		UpdatedAt: time.Now(), Context: c, DueDate: due}
 }
 
@@ -29,7 +29,7 @@ func TestReviewRewardsShippingNotChurn(t *testing.T) {
 	ag := &models.Agent{ID: "a1", Name: "Shipper"}
 	past := time.Now().Add(-time.Hour)
 
-	shipper := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Bead{
+	shipper := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Task{
 		closedBead("b1", "a1", nil, nil),
 		closedBead("b2", "a1", nil, nil),
 		closedBead("b3", "a1", map[string]string{ctxDeliveredLate: "false"}, &past),
@@ -39,7 +39,7 @@ func TestReviewRewardsShippingNotChurn(t *testing.T) {
 		t.Fatalf("one-run, on-time deliveries should grade A, got %+v", r)
 	}
 
-	churner := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Bead{
+	churner := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Task{
 		closedBead("b1", "a1", map[string]string{ctxRuns: "4", ctxHandoffs: "2"}, nil),
 		closedBead("b2", "a1", map[string]string{ctxRuns: "5", ctxHandoffs: "1"}, nil),
 		closedBead("b3", "a1", map[string]string{ctxRuns: "3", ctxDeliveredLate: "true"}, &past),
@@ -52,7 +52,7 @@ func TestReviewRewardsShippingNotChurn(t *testing.T) {
 		t.Errorf("handoffs=%d on_time=%.2f, want 3 and 0", r2.Handoffs, r2.OnTimeRate)
 	}
 
-	someoneElse := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Bead{
+	someoneElse := &ReviewManager{reviews: map[string][]*AgentReview{}, beadManager: &fakeReviewBeads{beads: []*models.Task{
 		closedBead("b1", "a2", map[string]string{ctxOwnerAgent: "a1"}, nil),
 		closedBead("b2", "a2", nil, nil),
 		closedBead("b3", "a2", nil, nil),

@@ -34,7 +34,7 @@ const maxRunsPerOwner = 4
 
 // effectiveDueDate returns the deadline that applies to a bead: its own due
 // date if set, otherwise the project's. Nil means no deadline.
-func effectiveDueDate(b *models.Bead, projectDue *time.Time) *time.Time {
+func effectiveDueDate(b *models.Task, projectDue *time.Time) *time.Time {
 	if b != nil && b.DueDate != nil && !b.DueDate.IsZero() {
 		return b.DueDate
 	}
@@ -54,7 +54,7 @@ func effectiveDueDate(b *models.Bead, projectDue *time.Time) *time.Time {
 //
 // A P0 bug with no deadline still outranks a P3 with no deadline, but a P2
 // due tomorrow outranks a P1 with no date. Deadlines are the focus.
-func sortByUrgency(beads []*models.Bead, projectDue *time.Time, now time.Time) {
+func sortByUrgency(beads []*models.Task, projectDue *time.Time, now time.Time) {
 	sort.SliceStable(beads, func(i, j int) bool {
 		a, b := beads[i], beads[j]
 		if a == nil || b == nil {
@@ -86,14 +86,14 @@ func sortByUrgency(beads []*models.Bead, projectDue *time.Time, now time.Time) {
 	})
 }
 
-func hasOwner(b *models.Bead) bool {
+func hasOwner(b *models.Task) bool {
 	return b != nil && b.Context != nil && b.Context[ctxOwnerAgent] != ""
 }
 
 // skillScore rates how well an agent's skills fit a bead. Routing is by
 // skill, not by org-chart box: a bead tagged "ci" goes to whoever lists CI as
 // a specialty, whatever their title.
-func skillScore(ag *models.Agent, b *models.Bead) int {
+func skillScore(ag *models.Agent, b *models.Task) int {
 	if ag == nil || b == nil {
 		return 0
 	}
@@ -138,7 +138,7 @@ func normalizeSkill(s string) string {
 //  3. Any idle agent. Everyone can build.
 //
 // Ties go to the agent listed first, which keeps routing stable.
-func pickAgent(idle []*models.Agent, b *models.Bead) *models.Agent {
+func pickAgent(idle []*models.Agent, b *models.Task) *models.Agent {
 	if len(idle) == 0 || b == nil {
 		return nil
 	}
@@ -162,7 +162,7 @@ func pickAgent(idle []*models.Agent, b *models.Bead) *models.Agent {
 	return best
 }
 
-func ownerOf(b *models.Bead) string {
+func ownerOf(b *models.Task) string {
 	if b == nil || b.Context == nil {
 		return ""
 	}

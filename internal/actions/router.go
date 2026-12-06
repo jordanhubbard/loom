@@ -15,14 +15,22 @@ import (
 )
 
 type BeadCreator interface {
-	CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error)
+	CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error)
+}
+
+// TaskChangeLinker is optionally implemented by the BeadCreator. When
+// present, create_pr adds the tracker's close reference to the PR body (so
+// merging the PR closes the task) and records the PR on the task.
+type TaskChangeLinker interface {
+	TaskCloseReference(taskID string) string
+	LinkTaskChange(taskID, changeURL string) error
 }
 
 // BeadUpdater is optionally implemented by the BeadCreator. When present I
 // use it to record a delegated bead's target role and parent so routing can
 // see them.
 type BeadUpdater interface {
-	UpdateBead(id string, updates map[string]interface{}) (*models.Bead, error)
+	UpdateBead(id string, updates map[string]interface{}) (*models.Task, error)
 }
 
 type BeadCloser interface {
@@ -104,7 +112,7 @@ type MessageSender interface {
 }
 
 type BeadReader interface {
-	GetBead(beadID string) (*models.Bead, error)
+	GetBead(beadID string) (*models.Task, error)
 	GetBeadConversation(beadID string) ([]models.ChatMessage, error)
 }
 
@@ -257,9 +265,9 @@ func (r *Router) AutoFileParseFailure(ctx context.Context, actx ActionContext, e
 	if r.Beads == nil {
 		return Result{ActionType: ActionCreateBead, Status: "error", Message: "bead creator not configured"}
 	}
-	priority := models.BeadPriority(0)
+	priority := models.TaskPriority(0)
 	if !r.DefaultP0 {
-		priority = models.BeadPriority(2)
+		priority = models.TaskPriority(2)
 	}
 	description := fmt.Sprintf("Failed to parse strict JSON actions.\n\nError:\n%s\n\nRaw response:\n%s", err.Error(), raw)
 	bead, beadErr := r.Beads.CreateBead("Action parse failed", description, priority, "bug", actx.ProjectID)
@@ -616,6 +624,13 @@ func (r *Router) executeAction(ctx context.Context, action Action, actx ActionCo
 			body = fmt.Sprintf("Automated pull request from bead %s\n\nAgent: %s", actx.BeadID, actx.AgentID)
 		}
 
+		linker, _ := r.Beads.(TaskChangeLinker)
+		if linker != nil && actx.BeadID != "" {
+			if ref := linker.TaskCloseReference(actx.BeadID); ref != "" && !strings.Contains(body, ref) {
+				body += "\n\n" + ref
+			}
+		}
+
 		// Set default base branch
 		base := action.PRBase
 		if base == "" {
@@ -625,6 +640,13 @@ func (r *Router) executeAction(ctx context.Context, action Action, actx ActionCo
 		result, err := r.Git.CreatePR(ctx, actx.BeadID, title, body, base, action.Branch, action.PRReviewers, false)
 		if err != nil {
 			return Result{ActionType: action.Type, Status: "error", Message: err.Error()}
+		}
+		if linker != nil && actx.BeadID != "" {
+			if url, ok := result["pr_url"].(string); ok && url != "" {
+				if err := linker.LinkTaskChange(actx.BeadID, url); err != nil {
+					log.Printf("[Actions] PR %s opened but not linked to task %s: %v", url, actx.BeadID, err)
+				}
+			}
 		}
 
 		return Result{
@@ -899,7 +921,7 @@ func (r *Router) executeAction(ctx context.Context, action Action, actx ActionCo
 		if beadType == "" {
 			beadType = "task"
 		}
-		priority := models.BeadPriority(action.Bead.Priority)
+		priority := models.TaskPriority(action.Bead.Priority)
 		bead, err := r.Beads.CreateBead(action.Bead.Title, action.Bead.Description, priority, beadType, action.Bead.ProjectID)
 		if err != nil {
 			return Result{ActionType: action.Type, Status: "error", Message: err.Error()}
@@ -1260,9 +1282,9 @@ func (r *Router) createBeadFromAction(title, detail string, actx ActionContext) 
 	if beadType == "" {
 		beadType = "task"
 	}
-	priority := models.BeadPriority(2)
+	priority := models.TaskPriority(2)
 	if r.DefaultP0 {
-		priority = models.BeadPriority(0)
+		priority = models.TaskPriority(0)
 	}
 	bead, err := r.Beads.CreateBead(title, detail, priority, beadType, actx.ProjectID)
 	if err != nil {
@@ -1640,7 +1662,7 @@ func (r *Router) handleDelegateTask(ctx context.Context, action Action, actx Act
 	childBead, err := r.Beads.CreateBead(
 		action.TaskTitle,
 		action.TaskDescription,
-		models.BeadPriority(priority),
+		models.TaskPriority(priority),
 		"delegated", // Type
 		actx.ProjectID,
 	)

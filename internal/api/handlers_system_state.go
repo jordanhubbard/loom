@@ -89,8 +89,8 @@ func (s *Server) handleSystemState(w http.ResponseWriter, r *http.Request) {
 		projects := pm.ListProjects()
 		for _, p := range projects {
 			openBeads := 0
-			if bm := app.GetBeadsManager(); bm != nil {
-				beads, _ := bm.ListBeads(map[string]interface{}{
+			if bm := app.TaskService(); bm != nil {
+				beads, _ := bm.ListTasks(map[string]interface{}{
 					"project_id": p.ID,
 					"status":     "open",
 				})

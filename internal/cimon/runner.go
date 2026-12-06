@@ -23,8 +23,8 @@ type ProjectResolver interface {
 
 // BeadWriter provides bead read/write operations.
 type BeadWriter interface {
-	CreateBead(title, description string, priority models.BeadPriority, beadType, projectID string) (*models.Bead, error)
-	GetBeadsByProject(projectID string) ([]*models.Bead, error)
+	CreateBead(title, description string, priority models.TaskPriority, beadType, projectID string) (*models.Task, error)
+	GetBeadsByProject(projectID string) ([]*models.Task, error)
 }
 
 // Runner periodically sweeps all projects, checks their GitHub Actions status,
@@ -144,7 +144,7 @@ func (r *Runner) checkProject(ctx context.Context, projectID, repo, workDir, tok
 	}
 	openTitles := make(map[string]bool, len(existing))
 	for _, b := range existing {
-		if b.Status == models.BeadStatusOpen || b.Status == models.BeadStatusInProgress {
+		if b.Status == models.TaskStatusOpen || b.Status == models.TaskStatusInProgress {
 			openTitles[b.Title] = true
 		}
 	}
@@ -173,7 +173,7 @@ func (r *Runner) checkProject(ctx context.Context, projectID, repo, workDir, tok
 		bead, err := r.beads.CreateBead(
 			title,
 			desc,
-			models.BeadPriorityP0,
+			models.TaskPriorityP0,
 			"bug",
 			projectID,
 		)

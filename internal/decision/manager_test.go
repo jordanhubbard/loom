@@ -38,7 +38,7 @@ type decisionOpts struct {
 	requesterID    string
 	options        []string
 	recommendation string
-	priority       models.BeadPriority
+	priority       models.TaskPriority
 	projectID      string
 }
 
@@ -49,12 +49,12 @@ func defaultDecisionOpts() decisionOpts {
 		requesterID:    "agent-requester",
 		options:        []string{"PostgreSQL", "MySQL", "SQLite"},
 		recommendation: "PostgreSQL",
-		priority:       models.BeadPriorityP2,
+		priority:       models.TaskPriorityP2,
 		projectID:      "proj-1",
 	}
 }
 
-func withPriority(p models.BeadPriority) func(*decisionOpts) {
+func withPriority(p models.TaskPriority) func(*decisionOpts) {
 	return func(o *decisionOpts) { o.priority = p }
 }
 
@@ -93,7 +93,7 @@ func TestCreateDecision(t *testing.T) {
 		requesterID := "agent-007"
 		options := []string{"React", "Vue", "Angular"}
 		recommendation := "React"
-		priority := models.BeadPriorityP1
+		priority := models.TaskPriorityP1
 		projectID := "proj-web"
 
 		d, err := m.CreateDecision(question, parentID, requesterID, options, recommendation, priority, projectID)
@@ -107,7 +107,7 @@ func TestCreateDecision(t *testing.T) {
 		}
 
 		// Verify bead fields
-		if d.Bead == nil {
+		if d.Task == nil {
 			t.Fatal("CreateDecision() Bead is nil")
 		}
 		if d.Type != "decision" {
@@ -119,8 +119,8 @@ func TestCreateDecision(t *testing.T) {
 		if d.Description != question {
 			t.Errorf("CreateDecision() Description = %q, want %q", d.Description, question)
 		}
-		if d.Status != models.BeadStatusOpen {
-			t.Errorf("CreateDecision() Status = %q, want %q", d.Status, models.BeadStatusOpen)
+		if d.Status != models.TaskStatusOpen {
+			t.Errorf("CreateDecision() Status = %q, want %q", d.Status, models.TaskStatusOpen)
 		}
 		if d.Priority != priority {
 			t.Errorf("CreateDecision() Priority = %d, want %d", d.Priority, priority)
@@ -168,7 +168,7 @@ func TestCreateDecision(t *testing.T) {
 
 	t.Run("empty options and recommendation", func(t *testing.T) {
 		m := createTestManager()
-		d, err := m.CreateDecision("simple question?", "", "req-1", nil, "", models.BeadPriorityP3, "proj-1")
+		d, err := m.CreateDecision("simple question?", "", "req-1", nil, "", models.TaskPriorityP3, "proj-1")
 		if err != nil {
 			t.Fatalf("CreateDecision() error = %v", err)
 		}
@@ -191,7 +191,7 @@ func TestCreateDecision(t *testing.T) {
 		// the map grows correctly.
 		for i := 0; i < 5; i++ {
 			d, err := m.CreateDecision(
-				fmt.Sprintf("question %d", i), "", "req", nil, "", models.BeadPriorityP2, "proj",
+				fmt.Sprintf("question %d", i), "", "req", nil, "", models.TaskPriorityP2, "proj",
 			)
 			if err != nil {
 				t.Fatalf("CreateDecision() iteration %d error: %v", i, err)
@@ -250,19 +250,19 @@ func TestListDecisions(t *testing.T) {
 		m := createTestManager()
 
 		// Decision 1: Open, P2, proj-a, requester-1
-		d1, _ := m.CreateDecision("Q1?", "", "requester-1", nil, "", models.BeadPriorityP2, "proj-a")
+		d1, _ := m.CreateDecision("Q1?", "", "requester-1", nil, "", models.TaskPriorityP2, "proj-a")
 		_ = d1
 
 		// Decision 2: Open, P0, proj-b, requester-2
-		d2, _ := m.CreateDecision("Q2?", "", "requester-2", nil, "", models.BeadPriorityP0, "proj-b")
+		d2, _ := m.CreateDecision("Q2?", "", "requester-2", nil, "", models.TaskPriorityP0, "proj-b")
 		_ = d2
 
 		// Decision 3: Claimed (InProgress), P1, proj-a, requester-1
-		d3, _ := m.CreateDecision("Q3?", "", "requester-1", nil, "", models.BeadPriorityP1, "proj-a")
+		d3, _ := m.CreateDecision("Q3?", "", "requester-1", nil, "", models.TaskPriorityP1, "proj-a")
 		_ = m.ClaimDecision(d3.ID, "decider-1")
 
 		// Decision 4: Closed, P2, proj-b, requester-2
-		d4, _ := m.CreateDecision("Q4?", "", "requester-2", nil, "", models.BeadPriorityP2, "proj-b")
+		d4, _ := m.CreateDecision("Q4?", "", "requester-2", nil, "", models.TaskPriorityP2, "proj-b")
 		_ = m.ClaimDecision(d4.ID, "decider-2")
 		_ = m.MakeDecision(d4.ID, "decider-2", "Go with option A", "It is best")
 
@@ -294,7 +294,7 @@ func TestListDecisions(t *testing.T) {
 	t.Run("filter by status open", func(t *testing.T) {
 		m := setupManager(t)
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status": models.BeadStatusOpen,
+			"status": models.TaskStatusOpen,
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -307,7 +307,7 @@ func TestListDecisions(t *testing.T) {
 	t.Run("filter by status in_progress", func(t *testing.T) {
 		m := setupManager(t)
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status": models.BeadStatusInProgress,
+			"status": models.TaskStatusInProgress,
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -320,7 +320,7 @@ func TestListDecisions(t *testing.T) {
 	t.Run("filter by status closed", func(t *testing.T) {
 		m := setupManager(t)
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status": models.BeadStatusClosed,
+			"status": models.TaskStatusClosed,
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -333,7 +333,7 @@ func TestListDecisions(t *testing.T) {
 	t.Run("filter by priority", func(t *testing.T) {
 		m := setupManager(t)
 		results, err := m.ListDecisions(map[string]interface{}{
-			"priority": models.BeadPriorityP2,
+			"priority": models.TaskPriorityP2,
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -374,7 +374,7 @@ func TestListDecisions(t *testing.T) {
 		results, err := m.ListDecisions(map[string]interface{}{
 			"project_id":   "proj-a",
 			"requester_id": "requester-1",
-			"status":       models.BeadStatusOpen,
+			"status":       models.TaskStatusOpen,
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -402,7 +402,7 @@ func TestListDecisions(t *testing.T) {
 		// Passing a string where BeadStatus is expected -- type assertion
 		// in matchesFilters will fail, so the filter is effectively skipped.
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status": "open", // string, not models.BeadStatus
+			"status": "open", // string, not models.TaskStatus
 		})
 		if err != nil {
 			t.Fatalf("ListDecisions() error = %v", err)
@@ -438,8 +438,8 @@ func TestClaimDecision(t *testing.T) {
 		if got.DeciderID != "decider-1" {
 			t.Errorf("ClaimDecision() DeciderID = %q, want 'decider-1'", got.DeciderID)
 		}
-		if got.Status != models.BeadStatusInProgress {
-			t.Errorf("ClaimDecision() Status = %q, want %q", got.Status, models.BeadStatusInProgress)
+		if got.Status != models.TaskStatusInProgress {
+			t.Errorf("ClaimDecision() Status = %q, want %q", got.Status, models.TaskStatusInProgress)
 		}
 		if got.UpdatedAt.IsZero() {
 			t.Error("ClaimDecision() UpdatedAt is zero")
@@ -505,8 +505,8 @@ func TestMakeDecision(t *testing.T) {
 		if got.ClosedAt == nil {
 			t.Fatal("MakeDecision() ClosedAt is nil")
 		}
-		if got.Status != models.BeadStatusClosed {
-			t.Errorf("MakeDecision() Status = %q, want %q", got.Status, models.BeadStatusClosed)
+		if got.Status != models.TaskStatusClosed {
+			t.Errorf("MakeDecision() Status = %q, want %q", got.Status, models.TaskStatusClosed)
 		}
 		if got.DeciderID != "decider-1" {
 			t.Errorf("MakeDecision() DeciderID = %q, want 'decider-1'", got.DeciderID)
@@ -526,8 +526,8 @@ func TestMakeDecision(t *testing.T) {
 		if got.DeciderID != "decider-new" {
 			t.Errorf("MakeDecision() DeciderID = %q, want 'decider-new'", got.DeciderID)
 		}
-		if got.Status != models.BeadStatusClosed {
-			t.Errorf("MakeDecision() Status = %q, want %q", got.Status, models.BeadStatusClosed)
+		if got.Status != models.TaskStatusClosed {
+			t.Errorf("MakeDecision() Status = %q, want %q", got.Status, models.TaskStatusClosed)
 		}
 	})
 
@@ -558,7 +558,7 @@ func TestMakeDecision(t *testing.T) {
 
 func TestEscalateDecision(t *testing.T) {
 	t.Run("escalate existing decision", func(t *testing.T) {
-		m, d := createTestDecision(t, withPriority(models.BeadPriorityP2))
+		m, d := createTestDecision(t, withPriority(models.TaskPriorityP2))
 		originalDesc := d.Description
 
 		err := m.EscalateDecision(d.ID, "blocking release")
@@ -567,8 +567,8 @@ func TestEscalateDecision(t *testing.T) {
 		}
 
 		got, _ := m.GetDecision(d.ID)
-		if got.Priority != models.BeadPriorityP0 {
-			t.Errorf("EscalateDecision() Priority = %d, want %d (P0)", got.Priority, models.BeadPriorityP0)
+		if got.Priority != models.TaskPriorityP0 {
+			t.Errorf("EscalateDecision() Priority = %d, want %d (P0)", got.Priority, models.TaskPriorityP0)
 		}
 		if !strings.Contains(got.Description, "ESCALATED: blocking release") {
 			t.Errorf("EscalateDecision() Description = %q, want to contain 'ESCALATED: blocking release'", got.Description)
@@ -579,14 +579,14 @@ func TestEscalateDecision(t *testing.T) {
 	})
 
 	t.Run("escalate already P0 decision", func(t *testing.T) {
-		m, d := createTestDecision(t, withPriority(models.BeadPriorityP0))
+		m, d := createTestDecision(t, withPriority(models.TaskPriorityP0))
 
 		err := m.EscalateDecision(d.ID, "still urgent")
 		if err != nil {
 			t.Fatalf("EscalateDecision() error = %v", err)
 		}
 		got, _ := m.GetDecision(d.ID)
-		if got.Priority != models.BeadPriorityP0 {
+		if got.Priority != models.TaskPriorityP0 {
 			t.Errorf("EscalateDecision() Priority = %d, want P0", got.Priority)
 		}
 	})
@@ -610,20 +610,20 @@ func TestGetPendingDecisions(t *testing.T) {
 		decisions := make(map[string]*models.DecisionBead)
 
 		// Open P2
-		d1, _ := m.CreateDecision("Q1?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		d1, _ := m.CreateDecision("Q1?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 		decisions["open-p2"] = d1
 
 		// Open P0
-		d2, _ := m.CreateDecision("Q2?", "", "r2", nil, "", models.BeadPriorityP0, "p1")
+		d2, _ := m.CreateDecision("Q2?", "", "r2", nil, "", models.TaskPriorityP0, "p1")
 		decisions["open-p0"] = d2
 
 		// InProgress P1
-		d3, _ := m.CreateDecision("Q3?", "", "r1", nil, "", models.BeadPriorityP1, "p1")
+		d3, _ := m.CreateDecision("Q3?", "", "r1", nil, "", models.TaskPriorityP1, "p1")
 		_ = m.ClaimDecision(d3.ID, "decider-1")
 		decisions["inprogress-p1"] = d3
 
 		// Closed P2 (should not appear in pending)
-		d4, _ := m.CreateDecision("Q4?", "", "r2", nil, "", models.BeadPriorityP2, "p1")
+		d4, _ := m.CreateDecision("Q4?", "", "r2", nil, "", models.TaskPriorityP2, "p1")
 		_ = m.ClaimDecision(d4.ID, "decider-2")
 		_ = m.MakeDecision(d4.ID, "decider-2", "done", "reason")
 		decisions["closed-p2"] = d4
@@ -645,7 +645,7 @@ func TestGetPendingDecisions(t *testing.T) {
 
 	t.Run("filter by P0 priority", func(t *testing.T) {
 		m, _ := setupManager(t)
-		p0 := models.BeadPriorityP0
+		p0 := models.TaskPriorityP0
 		results, err := m.GetPendingDecisions(&p0)
 		if err != nil {
 			t.Fatalf("GetPendingDecisions() error = %v", err)
@@ -657,7 +657,7 @@ func TestGetPendingDecisions(t *testing.T) {
 
 	t.Run("filter by P1 priority", func(t *testing.T) {
 		m, _ := setupManager(t)
-		p1 := models.BeadPriorityP1
+		p1 := models.TaskPriorityP1
 		results, err := m.GetPendingDecisions(&p1)
 		if err != nil {
 			t.Fatalf("GetPendingDecisions() error = %v", err)
@@ -669,7 +669,7 @@ func TestGetPendingDecisions(t *testing.T) {
 
 	t.Run("filter by P3 returns empty", func(t *testing.T) {
 		m, _ := setupManager(t)
-		p3 := models.BeadPriorityP3
+		p3 := models.TaskPriorityP3
 		results, err := m.GetPendingDecisions(&p3)
 		if err != nil {
 			t.Fatalf("GetPendingDecisions() error = %v", err)
@@ -696,18 +696,18 @@ func TestGetP0Decisions(t *testing.T) {
 		m := createTestManager()
 
 		// Open P0
-		_, _ = m.CreateDecision("P0 open?", "", "r1", nil, "", models.BeadPriorityP0, "p1")
+		_, _ = m.CreateDecision("P0 open?", "", "r1", nil, "", models.TaskPriorityP0, "p1")
 
 		// Open P2 (should not appear)
-		_, _ = m.CreateDecision("P2 open?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("P2 open?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		// Closed P0 (should not appear - it is closed)
-		d3, _ := m.CreateDecision("P0 closed?", "", "r1", nil, "", models.BeadPriorityP0, "p1")
+		d3, _ := m.CreateDecision("P0 closed?", "", "r1", nil, "", models.TaskPriorityP0, "p1")
 		_ = m.ClaimDecision(d3.ID, "d1")
 		_ = m.MakeDecision(d3.ID, "d1", "done", "reason")
 
 		// InProgress P0 (should appear)
-		d4, _ := m.CreateDecision("P0 progress?", "", "r1", nil, "", models.BeadPriorityP0, "p1")
+		d4, _ := m.CreateDecision("P0 progress?", "", "r1", nil, "", models.TaskPriorityP0, "p1")
 		_ = m.ClaimDecision(d4.ID, "d2")
 
 		results, err := m.GetP0Decisions()
@@ -718,7 +718,7 @@ func TestGetP0Decisions(t *testing.T) {
 			t.Errorf("GetP0Decisions() count = %d, want 2", len(results))
 		}
 		for _, r := range results {
-			if r.Priority != models.BeadPriorityP0 {
+			if r.Priority != models.TaskPriorityP0 {
 				t.Errorf("GetP0Decisions() found non-P0 decision with priority %d", r.Priority)
 			}
 		}
@@ -726,7 +726,7 @@ func TestGetP0Decisions(t *testing.T) {
 
 	t.Run("no P0 decisions returns empty", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("P2 q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("P2 q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.GetP0Decisions()
 		if err != nil {
@@ -741,9 +741,9 @@ func TestGetP0Decisions(t *testing.T) {
 func TestGetDecisionsByProject(t *testing.T) {
 	t.Run("returns decisions for given project", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q1?", "", "r1", nil, "", models.BeadPriorityP2, "proj-alpha")
-		_, _ = m.CreateDecision("Q2?", "", "r1", nil, "", models.BeadPriorityP2, "proj-alpha")
-		_, _ = m.CreateDecision("Q3?", "", "r1", nil, "", models.BeadPriorityP2, "proj-beta")
+		_, _ = m.CreateDecision("Q1?", "", "r1", nil, "", models.TaskPriorityP2, "proj-alpha")
+		_, _ = m.CreateDecision("Q2?", "", "r1", nil, "", models.TaskPriorityP2, "proj-alpha")
+		_, _ = m.CreateDecision("Q3?", "", "r1", nil, "", models.TaskPriorityP2, "proj-beta")
 
 		results, err := m.GetDecisionsByProject("proj-alpha")
 		if err != nil {
@@ -773,7 +773,7 @@ func TestGetDecisionsByProject(t *testing.T) {
 	t.Run("empty project ID", func(t *testing.T) {
 		m := createTestManager()
 		// Create a decision with empty project ID
-		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "")
+		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "")
 
 		results, err := m.GetDecisionsByProject("")
 		if err != nil {
@@ -788,9 +788,9 @@ func TestGetDecisionsByProject(t *testing.T) {
 func TestGetDecisionsByRequester(t *testing.T) {
 	t.Run("returns decisions for given requester", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q1?", "", "agent-A", nil, "", models.BeadPriorityP2, "p1")
-		_, _ = m.CreateDecision("Q2?", "", "agent-A", nil, "", models.BeadPriorityP2, "p1")
-		_, _ = m.CreateDecision("Q3?", "", "agent-B", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q1?", "", "agent-A", nil, "", models.TaskPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q2?", "", "agent-A", nil, "", models.TaskPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q3?", "", "agent-B", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.GetDecisionsByRequester("agent-A")
 		if err != nil {
@@ -856,77 +856,77 @@ func TestGetBlockedBeads(t *testing.T) {
 func TestCanAutoDecide(t *testing.T) {
 	tests := []struct {
 		name       string
-		priority   models.BeadPriority
+		priority   models.TaskPriority
 		autonomy   models.AutonomyLevel
 		wantResult bool
 		wantReason string
 	}{
 		{
 			name:       "full autonomy can make P0 decisions",
-			priority:   models.BeadPriorityP0,
+			priority:   models.TaskPriorityP0,
 			autonomy:   models.AutonomyFull,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "full autonomy can make P1 decisions",
-			priority:   models.BeadPriorityP1,
+			priority:   models.TaskPriorityP1,
 			autonomy:   models.AutonomyFull,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "full autonomy can make P2 decisions",
-			priority:   models.BeadPriorityP2,
+			priority:   models.TaskPriorityP2,
 			autonomy:   models.AutonomyFull,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "full autonomy can make P3 decisions",
-			priority:   models.BeadPriorityP3,
+			priority:   models.TaskPriorityP3,
 			autonomy:   models.AutonomyFull,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "semi can make P2 decisions",
-			priority:   models.BeadPriorityP2,
+			priority:   models.TaskPriorityP2,
 			autonomy:   models.AutonomySemi,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "semi can make P3 decisions",
-			priority:   models.BeadPriorityP3,
+			priority:   models.TaskPriorityP3,
 			autonomy:   models.AutonomySemi,
 			wantResult: true,
 			wantReason: "",
 		},
 		{
 			name:       "semi cannot make P0 decisions",
-			priority:   models.BeadPriorityP0,
+			priority:   models.TaskPriorityP0,
 			autonomy:   models.AutonomySemi,
 			wantResult: false,
 			wantReason: "semi-autonomous agents cannot make P0/P1 decisions",
 		},
 		{
 			name:       "semi cannot make P1 decisions",
-			priority:   models.BeadPriorityP1,
+			priority:   models.TaskPriorityP1,
 			autonomy:   models.AutonomySemi,
 			wantResult: false,
 			wantReason: "semi-autonomous agents cannot make P0/P1 decisions",
 		},
 		{
 			name:       "supervised cannot make any decisions",
-			priority:   models.BeadPriorityP3,
+			priority:   models.TaskPriorityP3,
 			autonomy:   models.AutonomySupervised,
 			wantResult: false,
 			wantReason: "supervised agents cannot make decisions",
 		},
 		{
 			name:       "supervised cannot make P2 decisions",
-			priority:   models.BeadPriorityP2,
+			priority:   models.TaskPriorityP2,
 			autonomy:   models.AutonomySupervised,
 			wantResult: false,
 			wantReason: "supervised agents cannot make decisions",
@@ -960,7 +960,7 @@ func TestCanAutoDecide(t *testing.T) {
 }
 
 func TestCanAutoDecide_RequiresHuman(t *testing.T) {
-	m, d := createTestDecision(t, withPriority(models.BeadPriorityP2))
+	m, d := createTestDecision(t, withPriority(models.TaskPriorityP2))
 
 	// Without the flag, full autonomy decides freely
 	canAuto, _ := m.CanAutoDecide(d.ID, models.AutonomyFull)
@@ -1084,7 +1084,7 @@ func TestUpdateDecisionContext(t *testing.T) {
 func TestMatchesFilters_EdgeCases(t *testing.T) {
 	t.Run("filter with unknown key is ignored", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.ListDecisions(map[string]interface{}{
 			"unknown_filter": "some_value",
@@ -1099,7 +1099,7 @@ func TestMatchesFilters_EdgeCases(t *testing.T) {
 
 	t.Run("priority filter with wrong type is ignored", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.ListDecisions(map[string]interface{}{
 			"priority": "P2", // string instead of BeadPriority
@@ -1115,7 +1115,7 @@ func TestMatchesFilters_EdgeCases(t *testing.T) {
 
 	t.Run("project_id filter with int type is ignored", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.ListDecisions(map[string]interface{}{
 			"project_id": 123, // int instead of string
@@ -1130,12 +1130,12 @@ func TestMatchesFilters_EdgeCases(t *testing.T) {
 
 	t.Run("all four filters applied simultaneously", func(t *testing.T) {
 		m := createTestManager()
-		d, _ := m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		d, _ := m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 		_ = d
 
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status":       models.BeadStatusOpen,
-			"priority":     models.BeadPriorityP2,
+			"status":       models.TaskStatusOpen,
+			"priority":     models.TaskPriorityP2,
 			"project_id":   "p1",
 			"requester_id": "r1",
 		})
@@ -1149,11 +1149,11 @@ func TestMatchesFilters_EdgeCases(t *testing.T) {
 
 	t.Run("all four filters applied but one does not match", func(t *testing.T) {
 		m := createTestManager()
-		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.BeadPriorityP2, "p1")
+		_, _ = m.CreateDecision("Q?", "", "r1", nil, "", models.TaskPriorityP2, "p1")
 
 		results, err := m.ListDecisions(map[string]interface{}{
-			"status":       models.BeadStatusOpen,
-			"priority":     models.BeadPriorityP2,
+			"status":       models.TaskStatusOpen,
+			"priority":     models.TaskPriorityP2,
 			"project_id":   "p1",
 			"requester_id": "r2", // does not match
 		})
@@ -1177,13 +1177,13 @@ func TestManagerWorkflow(t *testing.T) {
 		"agent-architect",
 		[]string{"Yes, full rewrite", "Partial refactor", "No, keep as is"},
 		"Partial refactor",
-		models.BeadPriorityP1,
+		models.TaskPriorityP1,
 		"proj-auth",
 	)
 	if err != nil {
 		t.Fatalf("CreateDecision() error = %v", err)
 	}
-	if d.Status != models.BeadStatusOpen {
+	if d.Status != models.TaskStatusOpen {
 		t.Errorf("After create, Status = %q, want 'open'", d.Status)
 	}
 
@@ -1216,7 +1216,7 @@ func TestManagerWorkflow(t *testing.T) {
 	}
 
 	got, _ := m.GetDecision(d.ID)
-	if got.Status != models.BeadStatusInProgress {
+	if got.Status != models.TaskStatusInProgress {
 		t.Errorf("After claim, Status = %q, want 'in_progress'", got.Status)
 	}
 
@@ -1227,7 +1227,7 @@ func TestManagerWorkflow(t *testing.T) {
 	}
 
 	got, _ = m.GetDecision(d.ID)
-	if got.Status != models.BeadStatusClosed {
+	if got.Status != models.TaskStatusClosed {
 		t.Errorf("After decision, Status = %q, want 'closed'", got.Status)
 	}
 	if got.Decision != "Partial refactor" {
@@ -1253,7 +1253,7 @@ func TestManagerWorkflow(t *testing.T) {
 func TestManagerEscalationWorkflow(t *testing.T) {
 	m := createTestManager()
 
-	d, _ := m.CreateDecision("API design question", "", "agent-dev", nil, "", models.BeadPriorityP2, "proj-api")
+	d, _ := m.CreateDecision("API design question", "", "agent-dev", nil, "", models.TaskPriorityP2, "proj-api")
 
 	// Initially not a P0 decision
 	p0s, _ := m.GetP0Decisions()
@@ -1307,7 +1307,7 @@ func TestConcurrentAccess(t *testing.T) {
 				fmt.Sprintf("req-%d", n),
 				nil,
 				"",
-				models.BeadPriorityP2,
+				models.TaskPriorityP2,
 				"proj-concurrent",
 			)
 			if err != nil {
@@ -1362,14 +1362,14 @@ func TestGetDecisionsByProject_AllStatuses(t *testing.T) {
 	projID := "proj-mixed"
 
 	// Open
-	_, _ = m.CreateDecision("Q1?", "", "r1", nil, "", models.BeadPriorityP2, projID)
+	_, _ = m.CreateDecision("Q1?", "", "r1", nil, "", models.TaskPriorityP2, projID)
 
 	// InProgress
-	d2, _ := m.CreateDecision("Q2?", "", "r1", nil, "", models.BeadPriorityP2, projID)
+	d2, _ := m.CreateDecision("Q2?", "", "r1", nil, "", models.TaskPriorityP2, projID)
 	_ = m.ClaimDecision(d2.ID, "d1")
 
 	// Closed
-	d3, _ := m.CreateDecision("Q3?", "", "r1", nil, "", models.BeadPriorityP2, projID)
+	d3, _ := m.CreateDecision("Q3?", "", "r1", nil, "", models.TaskPriorityP2, projID)
 	_ = m.ClaimDecision(d3.ID, "d2")
 	_ = m.MakeDecision(d3.ID, "d2", "done", "reason")
 
@@ -1389,10 +1389,10 @@ func TestGetDecisionsByRequester_AllStatuses(t *testing.T) {
 	reqID := "agent-tester"
 
 	// Open
-	_, _ = m.CreateDecision("Q1?", "", reqID, nil, "", models.BeadPriorityP2, "p1")
+	_, _ = m.CreateDecision("Q1?", "", reqID, nil, "", models.TaskPriorityP2, "p1")
 
 	// Closed
-	d2, _ := m.CreateDecision("Q2?", "", reqID, nil, "", models.BeadPriorityP2, "p1")
+	d2, _ := m.CreateDecision("Q2?", "", reqID, nil, "", models.TaskPriorityP2, "p1")
 	_ = m.MakeDecision(d2.ID, "decider", "done", "reason")
 
 	results, err := m.GetDecisionsByRequester(reqID)
@@ -1407,7 +1407,7 @@ func TestGetDecisionsByRequester_AllStatuses(t *testing.T) {
 // TestCanAutoDecide_AfterEscalation verifies escalation behavior.
 // Full-autonomy agents still handle P0; semi agents lose authority.
 func TestCanAutoDecide_AfterEscalation(t *testing.T) {
-	m, d := createTestDecision(t, withPriority(models.BeadPriorityP2))
+	m, d := createTestDecision(t, withPriority(models.TaskPriorityP2))
 
 	// Before escalation: semi can decide P2
 	canAuto, _ := m.CanAutoDecide(d.ID, models.AutonomySemi)
@@ -1442,7 +1442,7 @@ func TestCreateDecision_FieldDetails(t *testing.T) {
 	requesterID := "agent-arch"
 	options := []string{"Yes", "No", "Hybrid"}
 	recommendation := "Hybrid"
-	priority := models.BeadPriorityP1
+	priority := models.TaskPriorityP1
 	projectID := "proj-infra"
 
 	d, err := m.CreateDecision(question, parentID, requesterID, options, recommendation, priority, projectID)
@@ -1512,7 +1512,7 @@ func TestClaimDecision_UpdatesTimestamp(t *testing.T) {
 // TestEscalateDecision_PreservesOtherFields verifies that escalation
 // does not modify fields other than Priority, Description, and UpdatedAt.
 func TestEscalateDecision_PreservesOtherFields(t *testing.T) {
-	m, d := createTestDecision(t, withPriority(models.BeadPriorityP2))
+	m, d := createTestDecision(t, withPriority(models.TaskPriorityP2))
 	originalQuestion := d.Question
 	originalRequester := d.RequesterID
 	originalStatus := d.Status

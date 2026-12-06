@@ -21,7 +21,7 @@ func TestExtractPersonaHint(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected string
 	}{
 		{
@@ -31,7 +31,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "no hint returns empty",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Fix login bug",
 				Description: "Users cannot login after update",
 			},
@@ -39,7 +39,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint in title - ask the pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "ask the backend-engineer to fix this",
 				Description: "",
 			},
@@ -47,7 +47,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint in title - bracket pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[web-designer] Fix CSS layout",
 				Description: "",
 			},
@@ -55,7 +55,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint in title - colon pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "backend-engineer: Fix API endpoint",
 				Description: "",
 			},
@@ -63,7 +63,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint in description when title has no hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Fix an issue",
 				Description: "ask the devops-engineer to deploy",
 			},
@@ -71,7 +71,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint with 'for' pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "for qa-engineer: review this",
 				Description: "",
 			},
@@ -79,7 +79,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint with 'for agent' pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "for backend agent: fix this",
 				Description: "",
 			},
@@ -87,7 +87,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "hint with markdown bold pattern",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "**FOR web-designer AGENT** Fix layout",
 				Description: "",
 			},
@@ -95,7 +95,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "persona tag with for- prefix",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Some task",
 				Description: "Some description",
 				Tags:        []string{"persona-for-ceo"},
@@ -104,7 +104,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "persona tag with -only suffix",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Some task",
 				Description: "Some description",
 				Tags:        []string{"persona-web-designer-only"},
@@ -113,7 +113,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "title hint takes priority over description",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "[ceo] Review strategy",
 				Description: "ask the backend-engineer to do something",
 			},
@@ -121,7 +121,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "no tags with persona prefix",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "Some task",
 				Description: "Some description",
 				Tags:        []string{"bug", "frontend"},
@@ -130,7 +130,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "empty title and description",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "",
 				Description: "",
 			},
@@ -138,7 +138,7 @@ func TestExtractPersonaHint(t *testing.T) {
 		},
 		{
 			name: "agent suffix stripped from hint",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title:       "ask the backend engineer agent to fix this",
 				Description: "",
 			},

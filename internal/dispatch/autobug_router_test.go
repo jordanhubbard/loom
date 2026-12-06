@@ -9,13 +9,13 @@ import (
 func TestAutoBugRouter_FrontendJSError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "ac-001",
 		Title:       "[auto-filed] [frontend] UI Error: ReferenceError: apiCall is not defined",
 		Description: "JavaScript error occurred in the UI",
 		Tags:        []string{"auto-filed", "frontend", "js_error"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(1),
+		Priority:    models.TaskPriority(1),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -40,13 +40,13 @@ func TestAutoBugRouter_FrontendJSError(t *testing.T) {
 func TestAutoBugRouter_BackendGoError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "bd-002",
 		Title:       "[auto-filed] [backend] Runtime Error: panic in handler",
 		Description: "Go panic occurred: runtime error: invalid memory address",
 		Tags:        []string{"auto-filed", "backend"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(0),
+		Priority:    models.TaskPriority(0),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -63,13 +63,13 @@ func TestAutoBugRouter_BackendGoError(t *testing.T) {
 func TestAutoBugRouter_BuildError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "bd-003",
 		Title:       "[auto-filed] Build failed - Docker compilation error",
 		Description: "Docker build failed with exit code 1",
 		Tags:        []string{"auto-filed", "build", "docker"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(0),
+		Priority:    models.TaskPriority(0),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -86,13 +86,13 @@ func TestAutoBugRouter_BuildError(t *testing.T) {
 func TestAutoBugRouter_APIError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "ac-004",
 		Title:       "[auto-filed] [frontend] API Error: Error: API request failed",
 		Description: "HTTP 500 error from /api/v1/beads endpoint",
 		Tags:        []string{"auto-filed", "api_error"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(1),
+		Priority:    models.TaskPriority(1),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -109,13 +109,13 @@ func TestAutoBugRouter_APIError(t *testing.T) {
 func TestAutoBugRouter_NonAutoFiledBug(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "bd-005",
 		Title:       "Regular bug report",
 		Description: "This is not an auto-filed bug",
 		Tags:        []string{"bug"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(2),
+		Priority:    models.TaskPriority(2),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -128,13 +128,13 @@ func TestAutoBugRouter_NonAutoFiledBug(t *testing.T) {
 func TestAutoBugRouter_AlreadyHasPersonaHint(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "ac-006",
 		Title:       "[backend-engineer] [auto-filed] Already triaged bug",
 		Description: "This bug already has a persona hint",
 		Tags:        []string{"auto-filed", "backend"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(1),
+		Priority:    models.TaskPriority(1),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -147,13 +147,13 @@ func TestAutoBugRouter_AlreadyHasPersonaHint(t *testing.T) {
 func TestAutoBugRouter_UnclearBugType(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "ac-007",
 		Title:       "[auto-filed] Generic error",
 		Description: "Something went wrong but unclear what",
 		Tags:        []string{"auto-filed"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(2),
+		Priority:    models.TaskPriority(2),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -172,12 +172,12 @@ func TestAutoBugRouter_IsAutoFiledBug(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		bead     *models.Bead
+		bead     *models.Task
 		expected bool
 	}{
 		{
 			name: "auto-filed in title",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "[auto-filed] Bug report",
 				Tags:  []string{},
 			},
@@ -185,7 +185,7 @@ func TestAutoBugRouter_IsAutoFiledBug(t *testing.T) {
 		},
 		{
 			name: "auto-filed in tags",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Bug report",
 				Tags:  []string{"auto-filed", "frontend"},
 			},
@@ -193,7 +193,7 @@ func TestAutoBugRouter_IsAutoFiledBug(t *testing.T) {
 		},
 		{
 			name: "not auto-filed",
-			bead: &models.Bead{
+			bead: &models.Task{
 				Title: "Regular bug",
 				Tags:  []string{"bug"},
 			},
@@ -214,13 +214,13 @@ func TestAutoBugRouter_IsAutoFiledBug(t *testing.T) {
 func TestAutoBugRouter_DatabaseError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "bd-008",
 		Title:       "[auto-filed] Database connection refused",
 		Description: "PostgreSQL connection error: connection refused on port 5432",
 		Tags:        []string{"auto-filed", "database"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(0),
+		Priority:    models.TaskPriority(0),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
@@ -237,13 +237,13 @@ func TestAutoBugRouter_DatabaseError(t *testing.T) {
 func TestAutoBugRouter_CSSError(t *testing.T) {
 	router := NewAutoBugRouter()
 
-	bead := &models.Bead{
+	bead := &models.Task{
 		ID:          "ac-009",
 		Title:       "[auto-filed] [frontend] CSS layout broken",
 		Description: "Flexbox layout not rendering correctly",
 		Tags:        []string{"auto-filed", "css", "ui"},
 		Type:        "bug",
-		Priority:    models.BeadPriority(2),
+		Priority:    models.TaskPriority(2),
 	}
 
 	info := router.AnalyzeBugForRouting(bead)
