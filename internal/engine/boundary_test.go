@@ -54,8 +54,8 @@ func TestWorkRunsOnlyInTheEngine(t *testing.T) {
 			if strings.HasPrefix(rel, "internal/engine/") {
 				return nil
 			}
-			for _, pos := range concurrencyIn(t, path) {
-				found[rel] = append(found[rel], pos)
+			if hits := concurrencyIn(t, path); len(hits) > 0 {
+				found[rel] = hits
 			}
 			return nil
 		})

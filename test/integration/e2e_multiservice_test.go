@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"testing"
 	"time"
 
@@ -135,25 +134,4 @@ func TestE2E_ActionLoopParsing(t *testing.T) {
 
 	t.Logf("Mock LLM server at %s", mockLLM.URL)
 	t.Log("Action loop response formats validated (JSON, markdown fenced, embedded)")
-}
-
-// ── Mock helpers ─────────────────────────────────────────────────
-
-type mockBeadManager struct {
-	mu    sync.Mutex
-	beads map[string]string // id -> title
-	seq   int
-}
-
-func (m *mockBeadManager) CreateBead(projectID, title, description, beadType string, priority int, tags []string, parentID string) (string, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.seq++
-	id := fmt.Sprintf("mock-bead-%d", m.seq)
-	m.beads[id] = title
-	return id, nil
-}
-
-func (m *mockBeadManager) UpdateBead(id string, updates map[string]interface{}) error {
-	return nil
 }
