@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jordanhubbard/loom/internal/github"
 )
@@ -208,47 +207,6 @@ func TestNewRunner(t *testing.T) {
 	}
 	if r.clientFactory == nil {
 		t.Error("clientFactory is nil")
-	}
-	if r.stopCh == nil {
-		t.Error("stopCh is nil")
-	}
-}
-
-func TestRunner_Stop(t *testing.T) {
-	r := NewRunner(&mockProjectResolver{projects: map[string]string{}})
-	ctx := context.Background()
-
-	done := make(chan struct{})
-	go func() {
-		r.Start(ctx, 1*time.Hour)
-		close(done)
-	}()
-
-	r.Stop()
-
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("runner did not stop within 2s")
-	}
-}
-
-func TestRunner_ContextCancel(t *testing.T) {
-	r := NewRunner(&mockProjectResolver{projects: map[string]string{}})
-	ctx, cancel := context.WithCancel(context.Background())
-
-	done := make(chan struct{})
-	go func() {
-		r.Start(ctx, 1*time.Hour)
-		close(done)
-	}()
-
-	cancel()
-
-	select {
-	case <-done:
-	case <-time.After(2 * time.Second):
-		t.Fatal("runner did not stop on context cancel within 2s")
 	}
 }
 

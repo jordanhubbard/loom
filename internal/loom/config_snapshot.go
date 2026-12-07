@@ -215,6 +215,7 @@ func (a *Loom) ReloadFromDatabase(ctx context.Context) error {
 		if err := a.taskService.AttachProject(p); err != nil {
 			log.Printf("[Loom] Project %s has no task tracker: %v", p.ID, err)
 		}
+		a.engineAddProject(context.Background(), p)
 	}
 
 	providers, err := a.database.ListProviders()

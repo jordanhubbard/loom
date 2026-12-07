@@ -300,21 +300,27 @@ Sarah clicked **Approve** and that was it. The team started work.
 
 ## Chapter 6: How It All Works Behind the Scenes
 
-### The Dispatch Loop (Every 10 Seconds)
+### The Engine (Temporal)
 
 ```
-┌─────────────────────────────────────┐
-│   Dispatcher checks for ready work  │
-├─────────────────────────────────────┤
-│ 1. Find open tasks                  │
-│ 2. Match to idle agents by persona  │
-│ 3. Load conversation history        │
-│ 4. Send to LLM (Claude/GPT-4)      │
-│ 5. Agent returns JSON actions       │
-│ 6. Execute actions (read, write, commit) │
-│ 7. Update task with results         │
-└─────────────────────────────────────┘
+┌──────────────────────────────────────────┐
+│ ProjectWorkflow: every minute per project│
+├──────────────────────────────────────────┤
+│ 1. Find ready tasks                      │
+│ 2. Start a TaskWorkflow for each         │
+├──────────────────────────────────────────┤
+│ TaskWorkflow: one per task               │
+├──────────────────────────────────────────┤
+│ 3. Claim it and pick one owner           │
+│ 4. Load conversation history             │
+│ 5. Send to LLM (Claude/GPT-4)            │
+│ 6. Agent returns JSON actions            │
+│ 7. Execute actions (read, write, commit) │
+│ 8. Run again or close the task           │
+└──────────────────────────────────────────┘
 ```
+
+See [The workflow engine](../developer/temporal.md).
 
 ### The Agent Action System
 

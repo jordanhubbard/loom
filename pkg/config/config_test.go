@@ -49,19 +49,6 @@ func TestDefaultConfig_Dispatch(t *testing.T) {
 	if cfg.Dispatch.MaxHops != 20 {
 		t.Errorf("expected max hops 20, got %d", cfg.Dispatch.MaxHops)
 	}
-	if cfg.Dispatch.UseNATSDispatch {
-		t.Error("NATS dispatch should be disabled by default")
-	}
-}
-
-func TestDefaultConfig_PDAAndSwarm(t *testing.T) {
-	cfg := DefaultConfig()
-	if cfg.PDA.Enabled {
-		t.Error("PDA should be disabled by default")
-	}
-	if cfg.Swarm.Enabled {
-		t.Error("Swarm should be disabled by default")
-	}
 }
 
 func TestDefaultConfig_Temporal(t *testing.T) {
@@ -69,11 +56,11 @@ func TestDefaultConfig_Temporal(t *testing.T) {
 	if cfg.Temporal.Host != "localhost:7233" {
 		t.Errorf("got temporal host %q", cfg.Temporal.Host)
 	}
-	if cfg.Temporal.Namespace != "loom-default" {
-		t.Errorf("got namespace %q", cfg.Temporal.Namespace)
+	if cfg.Temporal.Namespace != "loom" || cfg.Temporal.TaskQueue != "loom" {
+		t.Errorf("got namespace %q, queue %q", cfg.Temporal.Namespace, cfg.Temporal.TaskQueue)
 	}
-	if !cfg.Temporal.EnableEventBus {
-		t.Error("event bus should be enabled")
+	if cfg.Temporal.MaxConcurrentRuns < 1 || cfg.Temporal.HeartbeatTimeout <= 0 || cfg.Temporal.RunTimeout <= cfg.Temporal.HeartbeatTimeout {
+		t.Errorf("bad run limits: %+v", cfg.Temporal)
 	}
 }
 
@@ -122,24 +109,6 @@ swarm:
 	if cfg.Dispatch.MaxHops != 30 {
 		t.Errorf("expected max hops 30, got %d", cfg.Dispatch.MaxHops)
 	}
-	if !cfg.Dispatch.UseNATSDispatch {
-		t.Error("NATS dispatch should be enabled")
-	}
-	if !cfg.PDA.Enabled {
-		t.Error("PDA should be enabled")
-	}
-	if cfg.PDA.PlannerModel != "gpt-4" {
-		t.Errorf("got planner model %q", cfg.PDA.PlannerModel)
-	}
-	if !cfg.Swarm.Enabled {
-		t.Error("Swarm should be enabled")
-	}
-	if cfg.Swarm.GatewayName != "test-loom" {
-		t.Errorf("got gateway name %q", cfg.Swarm.GatewayName)
-	}
-	if len(cfg.Swarm.PeerNATSURLs) != 1 || cfg.Swarm.PeerNATSURLs[0] != "nats://peer1:4222" {
-		t.Errorf("got peer URLs %v", cfg.Swarm.PeerNATSURLs)
-	}
 }
 
 func TestLoadConfigFromFile_EnvExpansion(t *testing.T) {
@@ -185,44 +154,10 @@ func TestLoadConfigFromFile_InvalidYAML(t *testing.T) {
 	}
 }
 
-func TestPDAConfig_Fields(t *testing.T) {
-	cfg := PDAConfig{
-		Enabled:         true,
-		PlannerModel:    "gpt-4o",
-		PlannerEndpoint: "http://localhost:8000/v1",
-		PlannerAPIKey:   "sk-test",
-	}
-
-	if !cfg.Enabled {
-		t.Error("should be enabled")
-	}
-	if cfg.PlannerModel != "gpt-4o" {
-		t.Errorf("got model %q", cfg.PlannerModel)
-	}
-}
-
-func TestSwarmConfig_Fields(t *testing.T) {
-	cfg := SwarmConfig{
-		Enabled:      true,
-		PeerNATSURLs: []string{"nats://a:4222", "nats://b:4222"},
-		GatewayName:  "gw-1",
-	}
-
-	if !cfg.Enabled {
-		t.Error("should be enabled")
-	}
-	if len(cfg.PeerNATSURLs) != 2 {
-		t.Errorf("got %d peers", len(cfg.PeerNATSURLs))
-	}
-}
-
 func TestDispatchConfig_Fields(t *testing.T) {
-	cfg := DispatchConfig{MaxHops: 50, UseNATSDispatch: true}
+	cfg := DispatchConfig{MaxHops: 50}
 	if cfg.MaxHops != 50 {
 		t.Errorf("got max hops %d", cfg.MaxHops)
-	}
-	if !cfg.UseNATSDispatch {
-		t.Error("NATS dispatch should be true")
 	}
 }
 
@@ -307,6 +242,9 @@ temporal:
   host: "temporal:7233"
   namespace: custom
   task_queue: custom-tasks
+  max_concurrent_runs: 7
+  run_timeout: 90m
+  heartbeat_timeout: 2m
 web_ui:
   enabled: true
   static_path: ./static
@@ -336,6 +274,9 @@ projects:
 	}
 	if cfg.Temporal.Host != "temporal:7233" {
 		t.Errorf("got temporal host %q", cfg.Temporal.Host)
+	}
+	if cfg.Temporal.MaxConcurrentRuns != 7 || cfg.Temporal.RunTimeout != 90*time.Minute || cfg.Temporal.HeartbeatTimeout != 2*time.Minute {
+		t.Errorf("temporal limits not parsed: %+v", cfg.Temporal)
 	}
 	if len(cfg.Projects) != 1 {
 		t.Fatalf("expected 1 project, got %d", len(cfg.Projects))

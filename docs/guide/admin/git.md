@@ -28,8 +28,8 @@ Loom performs these git operations automatically:
 
 | Operation | When |
 |---|---|
-| `clone` | First dispatch for a project |
-| `pull` | Before each dispatch cycle |
+| `clone` | On startup, and when a project's workspace container first starts |
+| `pull` | On startup |
 | `commit` | After agent completes code changes |
 | `push` | After successful commit |
 

@@ -8,7 +8,6 @@ When you open the CEO tab, I show you:
 
 - **Provider health** and how many agents are running
 - **Open tasks** across all projects, grouped by priority
-- **Active workflow executions** -- what's in flight right now
 - **Pending decisions** -- things waiting on you
 
 If something's wrong, you'll see it here first.

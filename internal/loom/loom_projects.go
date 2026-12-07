@@ -57,6 +57,7 @@ func (a *Loom) CreateProject(name, gitRepo, branch string, ctxMap map[string]str
 		log.Printf("[Loom] Project %s has no task tracker yet: %v", p.ID, err)
 	}
 	_ = a.ensureDefaultAgents(context.Background(), p.ID)
+	a.engineAddProject(context.Background(), p)
 	if a.database != nil {
 		_ = a.database.UpsertProject(p)
 	}
@@ -260,6 +261,10 @@ func (a *Loom) DeleteProject(projectID string) error {
 	if a.database != nil {
 		_ = a.database.DeleteProject(projectID)
 	}
+	if a.engine != nil {
+		a.engine.RemoveProject(context.Background(), projectID)
+	}
+	a.taskService.DetachProject(projectID)
 	if a.eventBus != nil {
 		_ = a.eventBus.Publish(&eventbus.Event{
 			Type:      eventbus.EventTypeProjectDeleted,
@@ -271,11 +276,6 @@ func (a *Loom) DeleteProject(projectID string) error {
 		})
 	}
 	return nil
-}
-func (a *Loom) WakeProject(projectID string) {
-	if a.taskExecutor != nil {
-		a.taskExecutor.WakeProject(projectID)
-	}
 }
 func (a *Loom) GetProjectIdle(projectID string, duration time.Duration) (bool, error) {
 	if projectID == "" {

@@ -102,16 +102,6 @@ Full image reference for connectors-service
 {{- end }}
 
 {{/*
-Full image reference for project agents
-*/}}
-{{- define "loom.agentImage" -}}
-{{- $reg := .Values.global.imageRegistry -}}
-{{- $repo := .Values.agents.image.repository -}}
-{{- $tag := .Values.agents.image.tag | default .Chart.AppVersion -}}
-{{- if $reg }}{{ $reg }}/{{ $repo }}:{{ $tag }}{{- else }}{{ $repo }}:{{ $tag }}{{- end }}
-{{- end }}
-
-{{/*
 Loom postgresql secret name
 */}}
 {{- define "loom.postgresqlSecretName" -}}

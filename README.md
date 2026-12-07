@@ -50,7 +50,7 @@ Once Loom is running, access the various interfaces:
 - **Grafana Dashboards**: http://localhost:3000 — Metrics visualization and monitoring (admin/admin)
 - **Prometheus**: http://localhost:9090 — Metrics queries and alerts
 - **Jaeger Tracing**: http://localhost:16686 — Distributed tracing and performance analysis
-- **Temporal UI**: http://localhost:8088 — Workflow monitoring and debugging
+- **Temporal UI**: http://localhost:8233 — every task's workflow: runs, owner, signals, timers
 
 ---
 
@@ -71,7 +71,7 @@ Loom is a lightweight AI coding agent orchestration system that manages workflow
 
 - **🔄 Workflow Engine**: Temporal-based reliable execution
   - Durable workflows that survive failures
-  - Complex multi-step processes
+  - One workflow per project and per task; Schedules for background jobs
   - Single-owner default workflows; humans only for real-world limits
 
 - **📊 Tasks in Your Tracker**: I keep no task store of my own
@@ -94,9 +94,9 @@ Full documentation is available at **[jordanhubbard.github.io/loom](https://jord
 
 | Guide | Audience | Content |
 |---|---|---|
-| [User Guide](docs/guide/user/index.md) | End users | Dashboard, projects, tasks, agents, workflows, decisions |
+| [User Guide](docs/guide/user/index.md) | End users | Dashboard, projects, tasks, agents, decisions |
 | [Admin Guide](docs/guide/admin/index.md) | Operators | Configuration, TokenHub integration, deployment, security, observability |
-| [Developer Guide](docs/guide/developer/index.md) | Contributors | Architecture, API, task backends, microservices, agent actions, plugins |
+| [Developer Guide](docs/guide/developer/index.md) | Contributors | Architecture, workflow engine, API, task backends, microservices, agent actions, plugins |
 | [Reference](docs/guide/reference/api-endpoints.md) | All | API endpoints, entities, config options |
 
 Build documentation locally:

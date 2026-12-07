@@ -69,7 +69,6 @@ nav:
     - Projects: guide/user/projects.md
     - Tasks: guide/user/beads.md
     - Agents & Personas: guide/user/agents.md
-    - Workflows: guide/user/workflows.md
     - CEO Dashboard: guide/user/ceo.md
     - Decisions & Approvals: guide/user/decisions.md
     - Analytics: guide/user/analytics.md
@@ -94,7 +93,6 @@ nav:
     - API Reference: guide/developer/api.md
     - Agent Actions: guide/developer/agent-actions.md
     - Autonomous Bug Fixing: guide/developer/auto-bug-fix.md
-    - Workflow System: guide/developer/workflows.md
     - Temporal Integration: guide/developer/temporal.md
     - Connectors: guide/developer/connectors.md
     - Plugins: guide/developer/plugins.md
@@ -104,7 +102,6 @@ nav:
     - Entities: guide/reference/entities.md
     - API Endpoints: guide/reference/api-endpoints.md
     - Configuration Reference: guide/reference/config.md
-    - Dispatch & Routing: guide/reference/dispatch.md
     - Git Operations: guide/reference/git.md
     - Webhook Events: guide/reference/webhooks.md
   - Tutorials:

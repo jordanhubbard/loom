@@ -217,11 +217,13 @@ func (s *Server) handlePairChat(w http.ResponseWriter, r *http.Request) {
 		}
 		env, parseErr := actions.DecodeLenient([]byte(responseText))
 		if parseErr == nil && env != nil && len(env.Actions) > 0 {
-			results, _ := router.Execute(ctx, env, actx)
-			actionData, _ := json.Marshal(map[string]any{
-				"actions": env.Actions,
-				"results": results,
-			})
+			payload := map[string]any{"actions": env.Actions}
+			if results, err := s.app.ExecuteActions(ctx, env, actx); err != nil {
+				payload["error"] = err.Error()
+			} else {
+				payload["results"] = results
+			}
+			actionData, _ := json.Marshal(payload)
 			fmt.Fprintf(w, "event: actions\ndata: %s\n\n", actionData)
 			flusher.Flush()
 		}

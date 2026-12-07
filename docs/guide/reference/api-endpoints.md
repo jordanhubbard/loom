@@ -13,11 +13,13 @@ All endpoints are prefixed with `/api/v1/`.
 | GET | `/tasks/{id}` | Get one task |
 | PATCH | `/tasks/{id}` | Update fields (title, status, priority, assigned_to, tags, blocked_by, due_date, context, ...) |
 | POST | `/tasks/{id}/claim` | Claim a task for an agent |
-| POST | `/tasks/{id}/redispatch` | Ask me to dispatch it again |
+| POST | `/tasks/{id}/redispatch` | Reopen it and clear its conversation and loop state |
+| GET | `/tasks/{id}/run` | Its `TaskWorkflow`: phase, owner, runs, deadline |
+| POST | `/tasks/{id}/unblock` | Restart a blocked task (`fresh_owner` for someone else) |
+| POST | `/tasks/{id}/reassign` | Change owner between runs |
 | POST | `/tasks/{id}/escalate` | Escalate to a decision |
 | GET, POST | `/tasks/{id}/comments` | Task comments |
 | GET | `/tasks/{id}/conversation` | Agent conversation for the task |
-| GET | `/beads/workflow?bead_id={id}` | Workflow execution for a task (no `/tasks` form yet) |
 | POST | `/beads/auto-file` | File a bug from an error report (no `/tasks` form yet) |
 | POST | `/projects/{id}/beads/reset` | Drop my cached tasks for a project and re-read the tracker (`loomctl project reload-tasks`) |
 
@@ -91,7 +93,17 @@ All endpoints are prefixed with `/api/v1/`.
 | Method | Path | Description |
 |---|---|---|
 | GET | `/analytics/change-velocity` | Change velocity metrics |
-| GET | `/workflows/analytics` | Workflow analytics |
+
+## Engine
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/engine/runs` | Task workflows, filtered by `project` and `phase` |
+| GET | `/engine/projects/{id}` | A project's running tasks, capacity and last scan |
+| GET | `/system/status` | Engine state: `running` or `stopped`, with `reason`, `namespace`, `task_queue` |
+| POST | `/work` | Run a prompt against a project; returns 409 if its checkout stays busy for 2 minutes |
+
+See [The workflow engine](../developer/temporal.md).
 
 ## Events
 

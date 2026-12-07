@@ -11,10 +11,9 @@ This document specifies the workflow for agents to investigate auto-filed bugs, 
 - Bug reports auto-filed via `/api/v1/beads/auto-file`
 - Tasks created with structured error information
 
-### Phase 2: Auto-Routing (✅ Complete)
-- AutoBugRouter analyzes bug type
-- Persona hints added to task titles
-- Tasks dispatched to specialist agents
+### Phase 2: Routing (✅ Complete)
+- The task's `TaskWorkflow` routes it to an owner (`Route` activity, `internal/taskexecutor/routing.go`)
+- The owner keeps the task until it closes
 
 ### Phase 3: Investigation & Fix (✅ Complete)
 - Agent analyzes bug context via LLM action loop
@@ -442,7 +441,7 @@ CEO examines:
    - Assigned to the agent who created the proposal
    - Contains full instructions and original proposal
    - Tagged: `apply-fix`, `auto-created`, `code-fix`
-3. Dispatcher automatically picks up and executes the task
+3. The engine picks up the task and runs it
 
 **What Happens Automatically:**
 - System detects approval task closure
@@ -548,10 +547,9 @@ Priority: P1
 Assigned: qa-engineer
 ```
 
-### 2. Auto-Routed
+### 2. Routed
 ```
-Title updated: [web-designer] [auto-filed] [frontend] ReferenceError: apiCall is not defined
-Dispatched to: agent-web-designer-001
+Owner: agent-web-designer-001
 ```
 
 ### 3. Investigation
@@ -618,6 +616,5 @@ Update metrics
 ## See Also
 
 - [Auto-Filing System](./auto-filing.md)
-- [Auto-Bug Dispatch](./auto-bug-dispatch.md)
 - [Agent Actions](./agent-actions.md)
 - [CEO Workflows](./ceo-workflows.md)

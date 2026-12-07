@@ -1,7 +1,7 @@
 # Lightweight builder image for development operations (build, test, lint, fmt).
 # Matches the builder stage of the production Dockerfile minus the source copy
 # and compile steps, so it can be used with a bind-mounted working directory.
-FROM golang:1.25
+FROM golang:1.26
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     git ca-certificates tzdata gcc g++ libicu-dev openssh-client bash bc \

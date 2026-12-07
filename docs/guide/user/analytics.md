@@ -9,7 +9,6 @@ The Analytics tab shows you:
 - **Change velocity** -- How many tasks are getting closed per day, per week, per sprint. Is work flowing or stalling?
 - **Cost tracking** -- How many tokens I'm burning, what that costs per provider, and whether the trend is up or down
 - **Agent performance** -- Iterations per task, success rates, how long things take. Which agents are efficient? Which ones struggle?
-- **Workflow metrics** -- Throughput, latency, completion rates. Are my workflows well-designed or do they have bottlenecks?
 
 ## API
 
@@ -17,8 +16,8 @@ The Analytics tab shows you:
 # How fast is work moving?
 curl "http://localhost:8080/api/v1/analytics/change-velocity?project_id=my-project&time_window=7d"
 
-# How are workflows performing?
-curl http://localhost:8080/api/v1/workflows/analytics
+# Which tasks are blocked right now?
+curl "http://localhost:8080/api/v1/engine/runs?phase=blocked"
 
 # What are providers costing me?
 curl http://localhost:8080/api/v1/providers/stats

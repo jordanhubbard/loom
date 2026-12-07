@@ -349,6 +349,5 @@ For large codebases (>10,000 files), consider:
 
 ## See Also
 
-- [Auto-Bug Dispatch](./auto-bug-dispatch.md)
 - [Agent Bug Fix Workflow](./agent-bug-fix-workflow.md)
 - [Development Setup](../QUICKSTART.md)

@@ -55,28 +55,6 @@ connectorsService:
   image:
     tag: "1.0.0"
 
-agents:
-  enabled: true
-  image:
-    tag: "1.0.0"
-  roles:
-    coder:
-      replicaCount: 3
-      persistence:
-        enabled: true
-        size: 20Gi
-        storageClass: fast-ssd
-    reviewer:
-      replicaCount: 2
-    qa:
-      replicaCount: 2
-    pm:
-      enabled: true
-      replicaCount: 1
-    architect:
-      enabled: true
-      replicaCount: 1
-
 postgresql:
   enabled: false  # Use external managed PostgreSQL in production
 

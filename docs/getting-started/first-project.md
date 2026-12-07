@@ -47,7 +47,7 @@ Add this key as a **deploy key with write access** in your git hosting service:
 
 ## 3. Verify Git Connectivity
 
-Once the deploy key is added, Loom will clone the repository on its next dispatch cycle (every 10 seconds). You can check the status:
+Once the deploy key is added, Loom will clone the repository before it runs the project's first task. You can check the status:
 
 ```bash
 curl -s http://localhost:8080/api/v1/projects/<project-id> | jq '.git_status'
@@ -85,10 +85,11 @@ curl -X POST http://localhost:8080/api/v1/tasks \
 
 ## 6. Watch It Work
 
-The dispatcher will automatically assign the task to a matching agent. Monitor progress:
+I pick the task up within a minute and give it to a matching agent. Monitor progress:
 
 - **Web UI**: Watch the task move through kanban columns (Open -> In Progress -> Done)
 - **Logs**: `make logs` to see agent activity
+- **Temporal UI**: http://localhost:8233 shows the task's workflow: runs, owner, signals, timers
 - **API**: `loomctl task list --project <id>` to check status
 
 ## Next Steps

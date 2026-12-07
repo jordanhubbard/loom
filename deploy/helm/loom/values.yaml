@@ -31,10 +31,11 @@ loom:
     httpPort: 8081
     grpcPort: 9090
     temporalHost: temporal:7233
-    temporalNamespace: default
-    temporalTaskQueue: loom-tasks
-    workflowExecutionTimeout: 24h
-    workflowTaskTimeout: 10s
+    temporalNamespace: loom          # registered on startup if missing
+    temporalTaskQueue: loom
+    temporalMaxConcurrentRuns: 3     # agent runs at once per Loom pod
+    temporalRunTimeout: 2h           # one agent run
+    temporalHeartbeatTimeout: 5m     # a silent run is retried after this
     maxConcurrentAgents: 10
     personaBasePath: ./personas
     heartbeatInterval: 30s
@@ -133,92 +134,6 @@ connectorsService:
 
   podAnnotations:
     linkerd.io/inject: enabled
-
-# ── Agent pool ────────────────────────────────────────────
-# Standalone NATS-driven agent containers (not project-specific agents).
-# These are equivalent to the loom-agent-coder/reviewer/qa services in
-# docker-compose.yml and pull tasks from NATS by role.
-agents:
-  enabled: true
-
-  image:
-    repository: loom-project-agent
-    tag: latest
-    pullPolicy: ""
-
-  # Base environment variables added to all agent pods
-  env:
-    CONTROL_PLANE_URL: "http://loom:8081"
-    NATS_URL: "nats://nats:4222"
-    WORK_DIR: /workspace
-
-  roles:
-    coder:
-      enabled: true
-      replicaCount: 1
-      resources:
-        requests:
-          cpu: 200m
-          memory: 256Mi
-        limits:
-          cpu: "2"
-          memory: 1Gi
-      persistence:
-        enabled: true
-        size: 5Gi
-        storageClass: ""
-
-    reviewer:
-      enabled: true
-      replicaCount: 1
-      resources:
-        requests:
-          cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: "1"
-          memory: 512Mi
-      persistence:
-        enabled: false
-
-    qa:
-      enabled: true
-      replicaCount: 1
-      resources:
-        requests:
-          cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: "1"
-          memory: 512Mi
-      persistence:
-        enabled: false
-
-    pm:
-      enabled: false
-      replicaCount: 1
-      resources:
-        requests:
-          cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: "1"
-          memory: 256Mi
-      persistence:
-        enabled: false
-
-    architect:
-      enabled: false
-      replicaCount: 1
-      resources:
-        requests:
-          cpu: 100m
-          memory: 128Mi
-        limits:
-          cpu: "1"
-          memory: 256Mi
-      persistence:
-        enabled: false
 
 # ── pgBouncer (connection pooler) ────────────────────────
 pgbouncer:

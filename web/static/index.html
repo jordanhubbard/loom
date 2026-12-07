@@ -14,7 +14,6 @@
     <script src="/static/js/meetings.js"></script>
     <script src="/static/js/file-locks.js"></script>
     <script src="/static/js/pair.js?v=1"></script>
-    <script src="/static/js/workflows.js"></script>
     <script src="/static/js/connectors.js"></script>
     <script src="/static/js/persona-editor.js"></script>
 </head>
@@ -445,24 +444,6 @@
         </div>
     </div>
 </section>
-<!-- Workflows Section -->
-<section id="workflows" class="view-panel" role="tabpanel" aria-label="Workflows" hidden>
-    <h2><span aria-hidden="true">⚙️</span> Workflows</h2>
-    <p class="small" style="margin-bottom: 1rem;">Define, manage, and monitor automated workflows and automation rules.</p>
-    <div class="toolbar" role="region" aria-label="Workflow controls">
-        <div class="toolbar-row">
-            <button type="button" class="primary" onclick="showCreateWorkflowModal()" aria-haspopup="dialog">Create Workflow</button>
-            <div class="field" style="flex: 1; margin-left: 1rem;">
-                <label for="workflow-search">Search</label>
-                <input type="text" id="workflow-search" placeholder="Search workflows..." autocomplete="off">
-            </div>
-        </div>
-    </div>
-    <div id="workflows-list" class="workflows-container">
-        <!-- Workflows will be loaded here -->
-    </div>
-</section>
-
 <!-- Connectors Section -->
 <section id="connectors" class="view-panel" role="tabpanel" aria-label="Connectors" hidden>
     <h2><span aria-hidden="true">🔌</span> Connectors</h2>

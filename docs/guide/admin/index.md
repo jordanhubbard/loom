@@ -78,11 +78,16 @@ agents:
     - devops-engineer
 ```
 
-#### Dispatch
+#### Engine (Temporal)
 
 ```yaml
-dispatch:
-  max_hops: 20    # Max redispatches before P0 escalation
+temporal:
+  host: ${TEMPORAL_HOST}        # empty: I serve the API but run no tasks
+  namespace: loom               # registered on startup if missing
+  task_queue: loom
+  max_concurrent_runs: 3        # agent runs at once on this instance
+  run_timeout: 2h               # one agent run
+  heartbeat_timeout: 5m         # a run silent this long is retried
 ```
 
 #### Cache
@@ -596,12 +601,13 @@ SSH keys will be automatically restored from the database on first use.
 3. Drop my cached copy and re-read the tracker: `loomctl project reload-tasks <project-id>`. I cache open tasks for `tasks.cache_ttl` (30s by default), so edits made directly on GitHub show up within that window anyway.
 4. Check project readiness: `GET /api/v1/projects/{id}/state`
 
-### Dispatch Not Working
+### Tasks Not Starting
 
 **Symptoms:** Tasks stay in `open` status, no agents pick up work.
 
-1. Check agents are assigned to the project: `GET /api/v1/projects/{id}`
-2. Check for blocked tasks: dependencies may not be resolved
-3. Verify TokenHub is healthy and agents can reach it
-4. Check `dispatch.max_hops` — tasks dispatched more than this many times are escalated to P0
-5. Check logs: `make logs`
+1. Check the engine: `GET /api/v1/system/status` should report `"state": "running"`. If it says `stopped`, `reason` says why; usually `TEMPORAL_HOST` is empty or Temporal is down
+2. Check the project's workflow: `loomctl engine project <project-id>` shows running tasks, capacity and last scan
+3. Check agents are assigned to the project: `GET /api/v1/projects/{id}`
+4. Check for blocked tasks: dependencies may not be resolved
+5. Verify TokenHub is healthy and agents can reach it
+6. Check logs: `make logs`

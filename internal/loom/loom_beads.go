@@ -15,54 +15,6 @@ import (
 	"github.com/jordanhubbard/loom/pkg/models"
 )
 
-func (a *Loom) kickstartOpenBeads(ctx context.Context) {
-	projects := a.projectManager.ListProjects()
-	if len(projects) == 0 {
-		return
-	}
-
-	var totalKickstarted int
-	for _, p := range projects {
-		if p == nil || p.ID == "" {
-			continue
-		}
-
-		beadsList, err := a.taskService.GetReadyTasks(p.ID)
-		if err != nil {
-			continue
-		}
-
-		for _, b := range beadsList {
-			if b == nil {
-				continue
-			}
-			// Skip decision beads - they require human/CEO input
-			if b.Type == "decision" {
-				continue
-			}
-			// Skip beads that are already in progress with an assigned agent
-			if b.Status == models.TaskStatusInProgress && b.AssignedTo != "" {
-				continue
-			}
-
-			// Publish event to signal work is available
-			if a.eventBus != nil {
-				_ = a.eventBus.PublishBeadEvent(eventbus.EventTypeBeadCreated, b.ID, p.ID, map[string]interface{}{
-					"title":       b.Title,
-					"type":        b.Type,
-					"priority":    b.Priority,
-					"kickstarted": true,
-				})
-			}
-
-			totalKickstarted++
-		}
-	}
-
-	if totalKickstarted > 0 {
-		fmt.Printf("Kickstarted %d open bead(s) across %d project(s)\n", totalKickstarted, len(projects))
-	}
-}
 func (a *Loom) TaskService() *tasks.Service {
 	return a.taskService
 }
@@ -163,7 +115,7 @@ func (a *Loom) CreateBead(title, description string, priority models.TaskPriorit
 
 	// Auto-approve low-risk code fix proposals to enable full autonomy
 	if beadType == "decision" && strings.Contains(strings.ToLower(title), "code fix approval") {
-		go a.tryAutoApproveCodeFix(bead)
+		a.tryAutoApproveCodeFix(bead)
 	}
 
 	return bead, nil
@@ -644,6 +596,7 @@ func (a *Loom) attemptSelfHeal(ctx context.Context, project *models.Project, iss
 		if strings.Contains(issue, "no task tracker attached") {
 			if err := a.taskService.AttachProject(project); err == nil {
 				healed = true
+				a.engineAddProject(context.Background(), project)
 			}
 		}
 
