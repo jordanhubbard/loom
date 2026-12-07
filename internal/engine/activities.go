@@ -150,7 +150,7 @@ func (a *Activities) ReadyTasks(ctx context.Context, projectID string) ([]ReadyT
 func (a *Activities) StillRunning(ctx context.Context, taskIDs []string) ([]string, error) {
 	var out []string
 	for _, id := range taskIDs {
-		d, err := a.Temporal.DescribeWorkflowExecution(ctx, TaskWorkflowID(id), "")
+		d, err := a.Temporal.DescribeWorkflow(ctx, TaskWorkflowID(id), "")
 		if err != nil {
 			var nf *serviceerror.NotFound
 			if errors.As(err, &nf) {
@@ -158,7 +158,7 @@ func (a *Activities) StillRunning(ctx context.Context, taskIDs []string) ([]stri
 			}
 			return nil, err
 		}
-		if d.GetWorkflowExecutionInfo().GetStatus() == enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING {
+		if d.Status == enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING {
 			out = append(out, id)
 		}
 	}

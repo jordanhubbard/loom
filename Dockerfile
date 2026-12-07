@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.25-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 # Build dependencies. Everything Loom ships is pure Go (CGO off).
 RUN apt-get update && apt-get install -y --no-install-recommends \

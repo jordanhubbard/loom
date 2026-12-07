@@ -265,7 +265,7 @@ func envMinutes(name string, def int) int {
 	}
 	var n int
 	if _, err := fmt.Sscanf(v, "%d", &n); err != nil {
-		log.Printf("%s=%q is not a number of minutes; using %d", name, v, def)
+		log.Printf("%s is not a whole number of minutes; using %d", name, def)
 		return def
 	}
 	return n
