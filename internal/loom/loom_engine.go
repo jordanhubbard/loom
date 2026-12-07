@@ -38,10 +38,12 @@ func (a *Loom) StartEngine(ctx context.Context, extra []engine.JobSpec) error {
 	}
 
 	acts := &engine.Activities{
-		Tasks:   a.taskService,
-		Runner:  exec,
-		DueDate: exec.ProjectDueDate,
-		Order:   taskexecutor.SortByUrgency,
+		Tasks:     a.taskService,
+		Runner:    exec,
+		DueDate:   exec.ProjectDueDate,
+		Order:     taskexecutor.SortByUrgency,
+		Workspace: a.prepareWorkspace,
+		Requests:  a.requestHandlers(),
 	}
 	eng, err := engine.New(a.config.Temporal, acts)
 	if err != nil {
@@ -50,6 +52,17 @@ func (a *Loom) StartEngine(ctx context.Context, extra []engine.JobSpec) error {
 
 	jobs := []engine.JobSpec{
 		{Name: "maintenance", Every: time.Minute, Timeout: 5 * time.Minute, Run: a.RunMaintenance},
+		{Name: jobProviderHealth, Every: time.Minute, Timeout: 5 * time.Minute, Run: a.ProbeProviders, RunOnStart: true},
+	}
+	if a.connectorManager != nil {
+		jobs = append(jobs, engine.JobSpec{
+			Name: "connector-health", Every: 30 * time.Second, Timeout: time.Minute, Run: a.connectorManager.CheckHealth,
+		})
+	}
+	if a.consensusManager != nil {
+		jobs = append(jobs, engine.JobSpec{
+			Name: "decision-timeouts", Every: time.Minute, Timeout: time.Minute, Run: a.consensusManager.CheckTimeouts,
+		})
 	}
 	if rm := exec.NewReviewManager(); rm != nil {
 		jobs = append(jobs, engine.JobSpec{
@@ -76,6 +89,18 @@ func (a *Loom) StartEngine(ctx context.Context, extra []engine.JobSpec) error {
 	}
 	return nil
 }
+
+// prepareWorkspace brings up a project's container when it runs in one.
+func (a *Loom) prepareWorkspace(ctx context.Context, projectID string) error {
+	p, err := a.projectManager.GetProject(projectID)
+	if err != nil || p == nil || !p.UseContainer || a.containerOrchestrator == nil {
+		return nil
+	}
+	return a.containerOrchestrator.EnsureProjectContainer(ctx, p)
+}
+
+// jobProviderHealth probes providers that aren't active (ProbeProviders).
+const jobProviderHealth = "provider-health"
 
 // StopEngine stops this process's workers. Workflows keep their state in
 // Temporal and continue when a worker comes back.
@@ -141,6 +166,25 @@ func (a *Loom) signalDecision(taskID, decision, rationale, decidedBy string) {
 		// already updated; it will notice.
 		log.Printf("[Engine] signalling decision to %s: %v", taskID, err)
 	}
+}
+
+// AdvanceWorkflowWithCondition serves the approve_bead and reject_bead
+// actions: it delivers the decision to the task workflow waiting on one.
+func (a *Loom) AdvanceWorkflowWithCondition(taskID, agentID, condition string, data map[string]string) error {
+	outcome := map[string]string{"approved": "approved", "rejected": "denied"}[condition]
+	if outcome == "" {
+		return fmt.Errorf("I only take approved or rejected, not %q", condition)
+	}
+	if a == nil || a.engine == nil {
+		return errEngineOff
+	}
+	reason := data["approval_reason"]
+	if reason == "" {
+		reason = data["rejection_reason"]
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return a.engine.Decide(ctx, taskID, engine.Decision{Outcome: outcome, Rationale: reason, DecidedBy: agentID})
 }
 
 // UnblockTask releases a task the engine blocked for a person.

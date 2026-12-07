@@ -236,17 +236,6 @@ func TestLoom_GetEventBus(t *testing.T) {
 	}
 }
 
-func TestLoom_GetDispatcher(t *testing.T) {
-	loom, tmpDir := testLoom(t)
-	defer os.RemoveAll(tmpDir)
-
-	// GetDispatcher is deprecated; the dispatch loop was replaced by TaskExecutor.
-	// It intentionally returns nil and callers must nil-check before use.
-	if loom.GetDispatcher() != nil {
-		t.Error("GetDispatcher() should return nil (deprecated)")
-	}
-}
-
 func TestLoom_GetGitOpsManager(t *testing.T) {
 	loom, tmpDir := testLoom(t)
 	defer os.RemoveAll(tmpDir)
@@ -307,16 +296,6 @@ func TestLoom_GetMotivationEngine(t *testing.T) {
 
 	// MotivationEngine may be nil if no motivations are registered
 	_ = loom.GetMotivationEngine()
-}
-
-func TestLoom_GetWorkflowEngine(t *testing.T) {
-	loom, tmpDir := testLoom(t)
-	defer os.RemoveAll(tmpDir)
-	requireDatabase(t, loom)
-
-	if loom.GetWorkflowEngine() == nil {
-		t.Error("GetWorkflowEngine() returned nil")
-	}
 }
 
 func TestLoom_GetActivityManager(t *testing.T) {
@@ -517,7 +496,6 @@ func TestLoom_ConcurrentGetters(t *testing.T) {
 		func() { _ = loom.GetProjectManager(); done <- true },
 		func() { _ = loom.TaskService(); done <- true },
 		func() { _ = loom.GetEventBus(); done <- true },
-		func() { _ = loom.GetDispatcher(); done <- true },
 		func() { _ = loom.GetModelCatalog(); done <- true },
 		func() { _ = loom.GetMetrics(); done <- true },
 	}

@@ -7,6 +7,8 @@
 
 The current Loom architecture is a **monolithic application with partial containerization**, not a true microservices architecture. This document outlines critical gaps and provides a comprehensive redesign plan.
 
+Since this plan was written, I stopped sending tasks over the message bus. I run every task as a Temporal workflow ([The workflow engine](temporal.md)), and the per-project container is a workspace server that agent actions call over HTTP. Phase 3 below is dropped; NATS carries events only.
+
 ---
 
 ## Current State Analysis
@@ -14,7 +16,7 @@ The current Loom architecture is a **monolithic application with partial contain
 ### ✅ What's Working
 
 1. **Partial Containerization**
-   - Per-project agent containers (`loom-project-agent`)
+   - Per-project workspace containers (`loom-project-agent`)
    - Docker Compose orchestration
    - Container-based isolation
 
@@ -211,46 +213,25 @@ Tasks are not in this service. Since December 2026 they live in each project's c
 #### **3. Control Plane Service**
 
 **Responsibilities:**
-- Dispatch tasks to project agents
-- Coordinate workflows via the workflow engine
+- Run every task and background job on Temporal
 - Monitor health and metrics
 - Manage connectors
 - Serve web UI
 
 **Communication:**
-- Publishes tasks to `loom.tasks.{project_id}`
-- Subscribes to `loom.results.*`
 - Subscribes to `loom.events.*`
 - Calls Database Service via gRPC
 
 ---
 
-#### **4. Project Agent Service**
+#### **4. Project Workspace Service**
 
 **Responsibilities:**
-- Execute assigned tasks
-- Run tests, builds, lints
-- Commit and push code
-- Report results
+- Hold the project's checkout
+- Run commands, file reads and writes, and git operations for agent actions (`/exec`, `/files/*`, `/git/*`)
 
 **Communication:**
-- Subscribes to `loom.tasks.{project_id}`
-- Publishes to `loom.results.{project_id}`
-- Calls Database Service via gRPC
-- Calls Connectors Service via gRPC
-
-**Container Environment:**
-```yaml
-services:
-  project-agent-loom:
-    environment:
-      - MESSAGE_BUS_URL=amqp://rabbitmq:5672
-      - DATABASE_SERVICE=database-service:50051
-      - CONNECTOR_SERVICE=connectors-service:50052
-      - PROJECT_ID=loom
-      - SUBSCRIBE_TOPIC=loom.tasks.loom
-      - PUBLISH_TOPIC=loom.results.loom
-```
+- HTTP from the control plane's agent actions; no message bus
 
 ---
 
@@ -341,16 +322,9 @@ services:
 
 ---
 
-### Phase 3: Project Agent Communication (Week 3)
+### Phase 3: Project Agent Communication (dropped)
 
-**Tasks:**
-1. Add message bus client to project-agent containers
-2. Implement task subscription in project agents
-3. Implement result publishing from project agents
-4. Update dispatcher to publish tasks instead of direct calls
-5. Add correlation IDs for request tracking
-
-**Deliverable:** Project agents receive tasks and publish results via message bus
+Tasks don't travel over the message bus. Temporal schedules them; the project container only serves its workspace. See [The workflow engine](temporal.md).
 
 ---
 
@@ -381,23 +355,6 @@ services:
 ---
 
 ## Migration Strategy
-
-### Backwards Compatibility
-
-During migration, support both old and new communication methods:
-
-```go
-// Hybrid dispatcher
-func (d *Dispatcher) DispatchBead(bead *models.Task) error {
-    if d.useLegacyMode {
-        // Old direct execution
-        return d.legacyDispatch(bead)
-    } else {
-        // New message-based dispatch
-        return d.publishTaskMessage(bead)
-    }
-}
-```
 
 ### Feature Flags
 

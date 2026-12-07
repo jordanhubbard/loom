@@ -74,12 +74,4 @@ Same persona, new identity. Useful when you need more throughput on a particular
 
 ## Scaling
 
-For bulk scaling, I support Docker Compose replicas:
-
-```bash
-make scale-coders N=3    # Three coder agents
-make scale-reviewers N=2 # Two reviewers
-make scale-qa N=2        # Two QA agents
-```
-
-More agents means more parallel work. Just make sure you have enough provider capacity to keep them all thinking.
+Agents aren't containers; I run them inside my own process, on Temporal. `temporal.max_concurrent_runs` (default 3) caps how many run at once, and a project's `max_active_tasks` caps how many of its tasks run at once. More concurrent runs means more parallel work. Just make sure you have enough provider capacity to keep them all thinking. See [Scaling](../admin/scaling.md).

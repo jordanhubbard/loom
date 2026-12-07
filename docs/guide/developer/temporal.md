@@ -16,7 +16,8 @@ project or a task.
 |---|---|---|---|
 | `ProjectWorkflow` | `project/<project-id>` | project | Re-reads the tracker every minute, and immediately when signalled. Orders ready tasks (in flight, overdue, soonest due, priority, age) and starts a `TaskWorkflow` for each, up to the project's capacity. |
 | `TaskWorkflow` | `task/<task-id>` | task | Claims the task, routes it to an owner, runs the owner until the task closes, and applies the run policy. |
-| `JobWorkflow` | `job/<name>` | Schedule tick | Runs one background job: `maintenance` (1m), `motivations` (30s), `agent-reviews` (weekly), `ci-monitor` (30m), `auto-merge` and `self-audit` (off unless their interval is set). |
+| `JobWorkflow` | `job/<name>` | Schedule tick | Runs one background job: `maintenance` (1m), `motivations` (30s), `provider-health` (1m, and at once when a provider is added or changed), `connector-health` (30s), `decision-timeouts` (1m), `agent-reviews` (weekly), `ci-monitor` (30m), `auto-merge` and `self-audit` (off unless their interval is set). |
+| `RequestWorkflow` | `request/<kind>/<uuid>` | request | Runs one thing a person asked for directly: the actions a chat, pair or REPL reply proposes, or a `POST /api/v1/work` prompt. |
 
 Temporal allows one running workflow per ID. That is what enforces single
 ownership, across every Loom instance that shares the namespace.
@@ -31,6 +32,7 @@ ownership, across every Loom instance that shares the namespace.
 | unfinished, runs 1–3 | same owner runs again with the conversation kept; from run 2 the prompt says **SHIP NOW** |
 | unfinished, run 4, first owner | one fresh owner with a clean conversation |
 | unfinished, run 4, second owner | blocked for a person |
+| the project's container didn't come up | wait 10 minutes; the run isn't counted against the owner |
 | owner escalated a real-world limit | blocked, waiting on the `decision` signal |
 | provider down or rate-limited | wait 10 minutes; the run isn't counted against the owner |
 | provider rejected credentials | wait 2 hours; someone has to fix config |
@@ -43,9 +45,11 @@ works too.
 
 | Activity | Queue | Notes |
 |---|---|---|
+| `PrepareWorkspace` | `<queue>-ws-<project>` | Brings up the project's container (`use_container`) before every run and request. A health check when it's already up. |
 | `RunAgent` | `<queue>-ws-<project>` | One full agent run. The workspace queue has one slot, so a project's checkout is never shared. Heartbeats every iteration; a silent run is retried after `heartbeat_timeout` and resumes from the saved conversation. |
 | `Claim`, `Route`, `RecordOutcome`, `Reopen`, `Status`, `ReadyTasks`, `StillRunning` | `<queue>` | Tracker reads and writes. Short and idempotent. |
 | `RunJob` | `<queue>` | Background jobs. |
+| `HandleRequest` | `<queue>-ws-<project>` | One request, behind any agent run in the same checkout. It isn't retried. |
 
 `max_concurrent_runs` caps agent runs per Loom process across projects. LLM rate
 limits are the constraint, not CPU.
@@ -123,11 +127,27 @@ LOOM_TEMPORAL_ADDR=localhost:7233 \
   go test ./internal/engine/ -run EndToEnd -v    # against a real server
 ```
 
-## What's not on the engine yet
+## Requests
 
-- `internal/workflow` (the YAML DSL behind `/api/v1/workflows`) still exists. Its
-  default workflows are single "deliver" nodes, and it doesn't run tasks; the
-  engine does. It's due to be retired.
-- `POST /api/v1/work` runs an agent directly, outside the engine.
-- The consensus timeout monitor and connector health checks still run on their
-  own tickers. They don't touch tasks.
+Chat, pair mode and the CEO REPL stream the model's reply straight to the
+browser; that's a model call, and it touches nothing. The actions the reply
+proposes write files and run commands, so they run as a `RequestWorkflow` on
+the project's workspace queue, as does every `POST /api/v1/work` prompt. A
+request waits up to two minutes for an agent run to release the checkout,
+then fails with HTTP 409 and says why.
+
+## What runs outside the engine
+
+Nothing that does work. `TestWorkRunsOnlyInTheEngine`
+(`internal/engine/boundary_test.go`) fails on any goroutine or ticker outside
+`internal/engine`, except in the files it lists: the HTTP and gRPC servers,
+SSE keepalives, event and log delivery, cache eviction, development hot
+reload, and the container health poll inside `PrepareWorkspace`.
+
+The project container (`cmd/loom-project-agent`) is a workspace server: agent
+actions call its `/exec`, `/files/*` and `/git/*` endpoints. It doesn't take
+tasks or call a model.
+
+I assume one Loom process per namespace and task queue. Checkouts are on local
+disk and some jobs read in-memory state, so a second instance on the same
+queue would serve the wrong checkout.

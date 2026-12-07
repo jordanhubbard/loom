@@ -208,7 +208,7 @@ POST /api/v1/decisions/{id}/decide
 
 ### System Status ✅
 ```bash
-# Get overall system status
+# Engine status: {"state": "running"|"stopped", "reason", "namespace", "task_queue"}
 GET /api/v1/system/status
 
 # Health check

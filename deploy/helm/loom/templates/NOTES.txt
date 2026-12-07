@@ -42,7 +42,6 @@ Release "{{ .Release.Name }}" has been deployed to namespace "{{ .Release.Namesp
   pgBouncer     :  {{ if .Values.pgbouncer.enabled }}enabled{{ else }}disabled{{ end }}
   NATS          :  {{ if .Values.nats.enabled }}managed (nats/nats){{ else }}external{{ end }}
   Temporal      :  {{ if .Values.temporal.enabled }}managed (temporal/temporal){{ else }}external{{ end }}
-  Agents        :  {{ if .Values.agents.enabled }}enabled (coder/reviewer/qa pools){{ else }}disabled{{ end }}
 
 ━━━ Upgrading ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 

@@ -16,8 +16,6 @@ type Engine struct {
 	stateProvider StateProvider
 	actionHandler ActionHandler
 	mu            sync.RWMutex
-	running       bool
-	stopCh        chan struct{}
 }
 
 // StateProvider interface for querying system state
@@ -66,9 +64,6 @@ type ActionHandler interface {
 
 	// Publish motivation fired event
 	PublishMotivationFired(trigger *MotivationTrigger) error
-
-	// Start a Temporal workflow
-	StartWorkflow(workflowType string, input interface{}) (string, error)
 }
 
 // BeadDeadlineInfo contains deadline info for a bead
@@ -110,7 +105,6 @@ func NewEngine(registry *Registry, stateProvider StateProvider, actionHandler Ac
 		evaluators:    make(map[MotivationType]Evaluator),
 		stateProvider: stateProvider,
 		actionHandler: actionHandler,
-		stopCh:        make(chan struct{}),
 	}
 
 	// Register default evaluators
@@ -130,91 +124,7 @@ func (e *Engine) RegisterEvaluator(motivationType MotivationType, evaluator Eval
 	e.evaluators[motivationType] = evaluator
 }
 
-// Start begins the motivation evaluation loop
-func (e *Engine) Start(ctx context.Context) error {
-	e.mu.Lock()
-	if e.running {
-		e.mu.Unlock()
-		return fmt.Errorf("engine already running")
-	}
-	e.running = true
-	e.stopCh = make(chan struct{})
-	e.mu.Unlock()
-
-	log.Printf("Motivation engine started with interval %v", e.config.EvaluationInterval)
-
-	ticker := time.NewTicker(e.config.EvaluationInterval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			e.mu.Lock()
-			e.running = false
-			e.mu.Unlock()
-			return ctx.Err()
-		case <-e.stopCh:
-			e.mu.Lock()
-			e.running = false
-			e.mu.Unlock()
-			return nil
-		case <-ticker.C:
-			e.tick(ctx)
-		}
-	}
-}
-
-// Stop stops the motivation evaluation loop
-func (e *Engine) Stop() {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if e.running {
-		close(e.stopCh)
-	}
-}
-
-// IsRunning returns whether the engine is running
-func (e *Engine) IsRunning() bool {
-	e.mu.RLock()
-	defer e.mu.RUnlock()
-	return e.running
-}
-
-// tick performs one evaluation cycle
-func (e *Engine) tick(ctx context.Context) {
-	// Update cooldowns first
-	e.registry.CheckCooldowns()
-
-	// Get all active motivations
-	motivations := e.registry.GetActive()
-	if len(motivations) == 0 {
-		return
-	}
-
-	triggered := 0
-	for _, m := range motivations {
-		if triggered >= e.config.MaxTriggersPerTick {
-			log.Printf("Max triggers per tick (%d) reached, deferring remaining", e.config.MaxTriggersPerTick)
-			break
-		}
-
-		shouldFire, triggerData, err := e.evaluate(ctx, m)
-		if err != nil {
-			log.Printf("Error evaluating motivation %s: %v", m.ID, err)
-			continue
-		}
-
-		if shouldFire {
-			if err := e.fire(ctx, m, triggerData); err != nil {
-				log.Printf("Error firing motivation %s: %v", m.ID, err)
-			} else {
-				triggered++
-			}
-		}
-	}
-}
-
-// Tick performs a single evaluation cycle (for external callers like Temporal activities)
+// Tick performs one evaluation cycle. The engine's motivations Schedule calls it.
 func (e *Engine) Tick(ctx context.Context) (int, error) {
 	// Update cooldowns first
 	e.registry.CheckCooldowns()

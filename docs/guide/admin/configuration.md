@@ -40,12 +40,21 @@ agents:
   file_lock_timeout: 10m
 ```
 
-## Dispatch
+## Engine (Temporal)
+
+I run every task and background job on Temporal.
 
 ```yaml
-dispatch:
-  max_hops: 20           # Max redispatches before escalation
+temporal:
+  host: ${TEMPORAL_HOST}        # empty: I serve the API but run no tasks
+  namespace: loom               # registered on startup if missing
+  task_queue: loom
+  max_concurrent_runs: 3        # agent runs at once on this instance
+  run_timeout: 2h               # one agent run
+  heartbeat_timeout: 5m         # a run silent this long is retried
 ```
+
+See [The workflow engine](../developer/temporal.md).
 
 ## Tasks
 

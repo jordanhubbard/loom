@@ -115,7 +115,7 @@ func (a *Loom) CreateBead(title, description string, priority models.TaskPriorit
 
 	// Auto-approve low-risk code fix proposals to enable full autonomy
 	if beadType == "decision" && strings.Contains(strings.ToLower(title), "code fix approval") {
-		go a.tryAutoApproveCodeFix(bead)
+		a.tryAutoApproveCodeFix(bead)
 	}
 
 	return bead, nil

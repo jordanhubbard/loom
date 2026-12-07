@@ -609,7 +609,7 @@ Escalate a task to a CEO decision.
 
 #### approve_bead
 
-Approve a task in a workflow.
+Deliver an `approved` decision to the task workflow waiting on one.
 
 ```json
 {
@@ -628,7 +628,7 @@ Approve a task in a workflow.
 
 #### reject_bead
 
-Reject a task in a workflow.
+Deliver a `denied` decision to the task workflow waiting on one.
 
 ```json
 {

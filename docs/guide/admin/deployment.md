@@ -23,13 +23,12 @@ The stack includes:
 | Service | Port | Description |
 |---|---|---|
 | loom | 8080 | Control plane API + Web UI |
-| nats | 4222 | Message bus |
+| temporal | 7233 | Workflow engine: runs every task and background job |
+| temporal-ui | 8233 | Temporal UI |
+| nats | 4222 | Event transport |
 | loom-postgresql | 5432 | Application database |
 | pgbouncer | 5433 | Connection pooler |
 | connectors-service | 50051 | Connector management (gRPC) |
-| loom-agent-coder | -- | Coder agent |
-| loom-agent-reviewer | -- | Reviewer agent |
-| loom-agent-qa | -- | QA agent |
 | prometheus | 9090 | Metrics |
 | grafana | 3000 | Dashboards |
 | jaeger | 16686 | Distributed tracing |

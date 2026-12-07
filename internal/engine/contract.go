@@ -73,8 +73,10 @@ const (
 
 // Phases a TaskWorkflow moves through (SAPhase and TaskState.Phase).
 const (
-	PhaseRouting          = "routing"
-	PhaseRunning          = "running"
+	PhaseRouting = "routing"
+	PhaseRunning = "running"
+	// PhaseWaitingWorkspace: the project's container didn't come up.
+	PhaseWaitingWorkspace = "waiting_workspace"
 	PhaseAwaitingDecision = "awaiting_decision"
 	PhaseBlocked          = "blocked"
 	PhaseWaitingProvider  = "waiting_provider"

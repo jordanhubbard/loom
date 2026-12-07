@@ -32,6 +32,9 @@ type JobSpec struct {
 	Timeout  time.Duration
 	Run      Job
 	Disabled bool
+	// RunOnStart runs the job once when I start, instead of waiting a full
+	// interval for its first tick.
+	RunOnStart bool
 }
 
 // Engine is my connection to Temporal: workers, schedules, and the calls the
@@ -124,6 +127,7 @@ func (e *Engine) Start(ctx context.Context, jobs []JobSpec) error {
 	w.RegisterWorkflow(ProjectWorkflow)
 	w.RegisterWorkflow(TaskWorkflow)
 	w.RegisterWorkflow(JobWorkflow)
+	w.RegisterWorkflow(RequestWorkflow)
 	w.RegisterActivity(e.acts)
 	if err := w.Start(); err != nil {
 		return fmt.Errorf("start worker: %w", err)
@@ -132,7 +136,17 @@ func (e *Engine) Start(ctx context.Context, jobs []JobSpec) error {
 	e.base = w
 	e.mu.Unlock()
 
-	return e.ensureSchedules(ctx, jobs)
+	if err := e.ensureSchedules(ctx, jobs); err != nil {
+		return err
+	}
+	for _, j := range jobs {
+		if j.RunOnStart && !j.Disabled && j.Run != nil {
+			if err := e.TriggerJob(ctx, j.Name); err != nil {
+				log.Printf("[Engine] could not run %s on start: %v", j.Name, err)
+			}
+		}
+	}
+	return nil
 }
 
 // Stop stops every worker and closes the client. Running workflows keep
@@ -165,6 +179,8 @@ func (e *Engine) AddProject(ctx context.Context, projectID string, capacity int)
 			MaxConcurrentActivityExecutionSize: 1,
 		})
 		w.RegisterActivityWithOptions(e.acts.RunAgent, activityName("RunAgent"))
+		w.RegisterActivityWithOptions(e.acts.PrepareWorkspace, activityName("PrepareWorkspace"))
+		w.RegisterActivityWithOptions(e.acts.HandleRequest, activityName("HandleRequest"))
 		if err := w.Start(); err != nil {
 			return fmt.Errorf("workspace worker for %s: %w", projectID, err)
 		}
@@ -417,6 +433,14 @@ func (e *Engine) ensureSearchAttributes(ctx context.Context) error {
 
 // ScheduleID names a job's schedule.
 func ScheduleID(job string) string { return "loom-job-" + job }
+
+// TriggerJob runs a scheduled job now, outside its interval. If a run is in
+// progress, one more runs after it, so a trigger is never lost.
+func (e *Engine) TriggerJob(ctx context.Context, name string) error {
+	return e.client.ScheduleClient().GetHandle(ctx, ScheduleID(name)).Trigger(ctx, client.ScheduleTriggerOptions{
+		Overlap: enumspb.SCHEDULE_OVERLAP_POLICY_BUFFER_ONE,
+	})
+}
 
 func (e *Engine) ensureSchedules(ctx context.Context, jobs []JobSpec) error {
 	sc := e.client.ScheduleClient()

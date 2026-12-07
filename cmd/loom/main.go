@@ -139,7 +139,7 @@ func main() {
 	}
 	if n := envMinutes("CI_MON_INTERVAL_MINUTES", 30); n > 0 {
 		jobs = append(jobs, engine.JobSpec{Name: "ci-monitor", Every: time.Duration(n) * time.Minute, Timeout: 15 * time.Minute,
-			Run: cimon.NewRunner(arb, arb, time.Duration(n)*time.Minute).RunOnce})
+			Run: cimon.NewRunner(arb, arb, time.Duration(n)*time.Minute).RunOnce, RunOnStart: true})
 	} else {
 		jobs = append(jobs, engine.JobSpec{Name: "ci-monitor", Disabled: true})
 	}

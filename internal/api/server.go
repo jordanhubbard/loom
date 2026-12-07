@@ -489,14 +489,6 @@ func (s *Server) SetupRoutes() http.Handler {
 	mux.HandleFunc("/api/v1/motivations/roles", s.handleMotivationRoles)
 	mux.HandleFunc("/api/v1/motivations/defaults", s.handleMotivationDefaults)
 
-	// Workflows (Phase 4 & 5)
-	mux.HandleFunc("/api/v1/workflows", s.handleWorkflows)
-	mux.HandleFunc("/api/v1/workflows/start", s.handleWorkflowStart)
-	mux.HandleFunc("/api/v1/workflows/", s.handleWorkflow)
-	mux.HandleFunc("/api/v1/workflows/executions", s.handleWorkflowExecutions)
-	mux.HandleFunc("/api/v1/workflows/analytics", s.handleWorkflowAnalytics)
-	mux.HandleFunc("/api/v1/beads/workflow", s.handleBeadWorkflow)
-
 	// Webhooks (external event integration)
 	mux.HandleFunc("/api/v1/webhooks/github", s.handleGitHubWebhook)
 	mux.HandleFunc("/api/v1/webhooks/openclaw", s.handleOpenClawWebhook)
@@ -510,8 +502,6 @@ func (s *Server) SetupRoutes() http.Handler {
 	mux.HandleFunc("/api/v1/import", s.handleImport)
 
 	// Project agent registration (called by containers on startup)
-	mux.HandleFunc("/api/v1/project-agents/", s.handleContainerAgents)
-	mux.HandleFunc("/api/v1/project-agents/register", s.handleContainerAgents)
 
 	// Apply middleware
 	handler := s.loggingMiddleware(mux)
@@ -855,7 +845,6 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			r.URL.Path == "/api/v1/chat/completions" ||
 			r.URL.Path == "/api/v1/pair" ||
 			r.URL.Path == "/api/v1/webhooks/openclaw" ||
-			strings.HasPrefix(r.URL.Path, "/api/v1/project-agents/") ||
 			strings.HasPrefix(r.URL.Path, "/static/") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1/motivations/") {
 			next.ServeHTTP(w, r)

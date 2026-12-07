@@ -1,24 +1,15 @@
 # Scaling
 
-Loom scales horizontally through agent replicas and vertically through provider capacity.
+I scale through concurrent agent runs and provider capacity.
 
 ## Agent Scaling
 
-### Docker Compose
+I run agents inside the `loom` process, as Temporal activities; there are no separate agent containers to scale. Two settings decide how much runs at once:
 
-```bash
-make scale-coders N=3
-make scale-reviewers N=2
-make scale-qa N=2
-# Or all at once:
-make scale-agents CODERS=3 REVIEWERS=2 QA=2
-```
+- `temporal.max_concurrent_runs` (default 3): agent runs per Loom process, across projects.
+- `max_active_tasks` in a project's context (default 1): tasks running at once in that project. Its runs share one checkout, so raise it only if the tasks don't touch the same files.
 
-### Kubernetes
-
-```bash
-kubectl scale deployment loom-agent-coder -n loom --replicas=3
-```
+Every Loom instance that shares the Temporal namespace shares the work; Temporal keeps each task to one owner. See [The workflow engine](../developer/temporal.md).
 
 ## Provider Scaling
 
@@ -39,11 +30,10 @@ I keep no task store of my own, so every instance pointed at the same tracker se
 
 ## Message Bus
 
-NATS with JetStream handles inter-service messaging. For high-throughput:
+NATS with JetStream carries events. For high-throughput:
 
 - Enable NATS clustering for HA
 - Increase JetStream storage limits
-- Configure consumer concurrency per agent type
 
 ## Observability at Scale
 

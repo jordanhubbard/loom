@@ -90,6 +90,20 @@ type Activities struct {
 	// RunSlots caps concurrent agent runs on this process across projects:
 	// the providers' rate limits, not CPU, are the constraint.
 	RunSlots chan struct{}
+	// Workspace brings up whatever a project's runs need (its container),
+	// or is nil when nothing does. It must be cheap when already up.
+	Workspace func(ctx context.Context, projectID string) error
+	// Requests serve RequestWorkflow, by kind (RequestActions, RequestPrompt).
+	Requests map[string]Handler
+}
+
+// PrepareWorkspace runs on the project's workspace queue before every agent
+// run and every action batch.
+func (a *Activities) PrepareWorkspace(ctx context.Context, projectID string) error {
+	if a.Workspace == nil {
+		return nil
+	}
+	return a.Workspace(ctx, projectID)
 }
 
 func (a *Activities) now() time.Time {

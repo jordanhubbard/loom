@@ -3,7 +3,6 @@
        lint lint-go lint-js lint-yaml lint-docs lint-api \
        deps clean distclean install config help \
        release release-patch release-minor release-major _release-preflight \
-       agents scale-coders scale-reviewers scale-qa scale-agents logs-agents stop-agents \
        k8s-apply k8s-delete linkerd-setup linkerd-check linkerd-dashboard linkerd-tap \
        proto-gen docs docs-serve docs-deploy \
        helm-install helm-upgrade helm-uninstall helm-deps helm-lint helm-template helm-package helm-secrets \
@@ -326,35 +325,6 @@ _release-preflight: lint-go lint-yaml build-all docs
 	@echo "  Documentation built"
 	@echo ""
 
-# ──── Agent swarm ───────────────────────────────────────────────────────────
-
-agents: start
-	@echo "Scaling agent swarm..."
-	docker compose up -d loom-agent-coder loom-agent-reviewer loom-agent-qa
-	@echo "Agent swarm running."
-
-scale-coders:
-	docker compose up -d --scale loom-agent-coder=$(N) --no-recreate
-
-scale-reviewers:
-	docker compose up -d --scale loom-agent-reviewer=$(N) --no-recreate
-
-scale-qa:
-	docker compose up -d --scale loom-agent-qa=$(N) --no-recreate
-
-scale-agents:
-	docker compose up -d \
-		--scale loom-agent-coder=$(CODERS) \
-		--scale loom-agent-reviewer=$(REVIEWERS) \
-		--scale loom-agent-qa=$(QA) \
-		--no-recreate
-
-logs-agents:
-	docker compose logs -f loom-agent-coder loom-agent-reviewer loom-agent-qa
-
-stop-agents:
-	docker compose stop loom-agent-coder loom-agent-reviewer loom-agent-qa
-
 # ──── Kubernetes / Linkerd ──────────────────────────────────────────────────
 
 k8s-apply:
@@ -487,14 +457,6 @@ help:
 	@echo "Setup:"
 	@echo "  make deps         - Verify host prerequisites (Docker, Make)"
 	@echo "  make config       - Create config.yaml from example"
-	@echo ""
-	@echo "Agent Swarm:"
-	@echo "  make agents               - Start all agent containers"
-	@echo "  make scale-coders N=3     - Scale coder agents"
-	@echo "  make scale-reviewers N=2  - Scale reviewer agents"
-	@echo "  make scale-qa N=2         - Scale QA agents"
-	@echo "  make logs-agents          - Follow agent logs"
-	@echo "  make stop-agents          - Stop agent containers only"
 	@echo ""
 	@echo "Documentation:"
 	@echo "  make docs         - Build docs (mkdocs)"

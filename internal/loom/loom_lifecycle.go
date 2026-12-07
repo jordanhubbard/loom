@@ -23,7 +23,6 @@ import (
 	"github.com/jordanhubbard/loom/internal/decision"
 	"github.com/jordanhubbard/loom/internal/tasks"
 
-	"github.com/jordanhubbard/loom/internal/dispatch"
 	"github.com/jordanhubbard/loom/internal/eventbus"
 	"github.com/jordanhubbard/loom/internal/executor"
 	"github.com/jordanhubbard/loom/internal/files"
@@ -40,15 +39,12 @@ import (
 	"github.com/jordanhubbard/loom/internal/notifications"
 	"github.com/jordanhubbard/loom/internal/observability"
 	"github.com/jordanhubbard/loom/internal/openclaw"
-	"github.com/jordanhubbard/loom/internal/orchestrator"
 	"github.com/jordanhubbard/loom/internal/orgchart"
 	"github.com/jordanhubbard/loom/internal/patterns"
 	"github.com/jordanhubbard/loom/internal/persona"
 	"github.com/jordanhubbard/loom/internal/project"
 	"github.com/jordanhubbard/loom/internal/provider"
 	"github.com/jordanhubbard/loom/internal/statusboard"
-	"github.com/jordanhubbard/loom/internal/swarm"
-	"github.com/jordanhubbard/loom/internal/workflow"
 	"github.com/jordanhubbard/loom/pkg/config"
 	"github.com/jordanhubbard/loom/pkg/connectors"
 	"github.com/jordanhubbard/loom/pkg/models"
@@ -204,10 +200,6 @@ func New(cfg *config.Config) (*Loom, error) {
 	})
 
 	// Initialize workflow engine (if database is available)
-	var workflowEngine *workflow.Engine
-	if db != nil {
-		workflowEngine = workflow.NewEngine(db, taskSvc)
-	}
 
 	// Initialize activity, notification, and comments managers
 	var activityMgr *activity.Manager
@@ -259,8 +251,6 @@ func New(cfg *config.Config) (*Loom, error) {
 	if err := connectorMgr.LoadConfig(); err != nil {
 		log.Printf("Warning: Failed to load connectors config: %v", err)
 	}
-	// Start health monitoring for all connectors
-	connectorMgr.StartHealthMonitoring(30 * time.Second)
 
 	collaborationStore := collaboration.NewContextStore()
 	consensusManager := consensus.NewDecisionManager()
@@ -298,7 +288,6 @@ func New(cfg *config.Config) (*Loom, error) {
 		motivationRegistry:    motivationRegistry,
 		idleDetector:          idleDetector,
 		motivationEngine:      motivationEngine,
-		workflowEngine:        workflowEngine,
 		patternManager:        patternMgr,
 		metrics:               metrics.NewMetrics(),
 		openclawClient:        ocClient,
@@ -353,15 +342,6 @@ func New(cfg *config.Config) (*Loom, error) {
 
 	arb.readinessCache = make(map[string]projectReadinessState)
 	arb.readinessFailures = make(map[string]time.Time)
-
-	// Configure container orchestrator with message bus if available
-	if messageBus != nil {
-		if mb, ok := messageBus.(*messagebus.NatsMessageBus); ok {
-			if containerOrch != nil {
-				containerOrch.SetMessageBus(mb)
-			}
-		}
-	}
 
 	// Wire container orchestrator for per-project isolation
 	if containerOrch != nil {
@@ -664,29 +644,8 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			}
 		}
 
-		// Spawn isolated container for project if configured.
-		// Run asynchronously so a slow Docker build/pull does not block startup.
-		if p.UseContainer {
-			a.goroutineWg.Add(1)
-			projCopy := *p
-			go func() {
-				defer func() {
-					if r := recover(); r != nil {
-						fmt.Fprintf(os.Stderr, "[Loom] PANIC in EnsureProjectContainer for %s: %v\n", projCopy.ID, r)
-					}
-				}()
-				defer a.goroutineWg.Done()
-				fmt.Fprintf(os.Stderr, "[Loom] Spawning isolated container for project %s (async)\n", projCopy.ID)
-				bgCtx := context.Background()
-				if err := a.containerOrchestrator.EnsureProjectContainer(bgCtx, &projCopy); err != nil {
-					fmt.Fprintf(os.Stderr, "Warning: Failed to start container for project %s: %v\n", projCopy.ID, err)
-				} else {
-					fmt.Fprintf(os.Stderr, "[Loom] Project %s container started successfully\n", projCopy.ID)
-				}
-				// Add a mechanism to signal completion or error
-				// For example, using a channel to notify when done
-			}()
-		}
+		// A project with use_container gets its container from the engine
+		// (PrepareWorkspace) before its first run.
 
 	}
 
@@ -792,24 +751,15 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			}
 		}
 
-		// Count providers ready for dispatch; re-probe any that aren't healthy.
-		// checkProviderHealthAndActivate is normally called when a provider is first
-		// registered. On restart, providers are loaded from DB via Upsert (no probe),
-		// so we must re-probe them here to promote unhealthy/pending ones to active.
+		// The provider-health job probes every provider that isn't active,
+		// starting as soon as the engine is up.
 		healthyCount := 0
 		for _, p := range providers {
 			if p.Status == "healthy" || p.Status == "active" {
 				healthyCount++
-			} else {
-				pID := p.ID
-				go a.checkProviderHealthAndActivate(pID)
 			}
 		}
-		if healthyCount > 0 {
-			log.Printf("[Loom] %d providers already healthy, dispatch ready", healthyCount)
-		} else {
-			log.Printf("[Loom] No providers healthy yet — probing all providers now")
-		}
+		log.Printf("[Loom] %d of %d providers active; the provider-health job probes the rest", healthyCount, len(providers))
 
 		// Restore agents from database (best-effort).
 		storedAgents, err := a.database.ListAgents()
@@ -957,79 +907,11 @@ This is a simple verification task. Do NOT search for bugs or make changes. Just
 	}
 
 	// Load default workflows
-	if a.database != nil && a.workflowEngine != nil {
-		workflowsDir := "./workflows/defaults"
-		if _, err := os.Stat(workflowsDir); err == nil {
-			log.Printf("Loading default workflows from %s", workflowsDir)
-			if err := workflow.InstallDefaultWorkflows(a.database, workflowsDir); err != nil {
-				log.Printf("Warning: Failed to load default workflows: %v", err)
-			} else {
-				log.Printf("Successfully loaded default workflows")
-			}
-		} else {
-			log.Printf("Default workflows directory not found: %s", workflowsDir)
-		}
-	}
-
 	// ── Multi-service pub/sub wiring ───────────────────────────────────
 	// Start the NATS ↔ EventBus bridge so cross-container events flow.
 	if a.bridge != nil {
 		if err := a.bridge.Start(ctx); err != nil {
 			log.Printf("[Loom] Warning: Failed to start NATS bridge: %v", err)
-		}
-	}
-
-	// Apply UseNATSDispatch feature flag from config.
-	if a.config.Dispatch.UseNATSDispatch && a.messageBus != nil {
-		log.Printf("[Loom] NATS dispatch enabled – tasks will be routed to agent containers")
-	}
-
-	// Start PDA orchestrator if enabled.
-	if a.config.PDA.Enabled && a.messageBus != nil {
-		if mb, ok := a.messageBus.(*messagebus.NatsMessageBus); ok {
-			var planner orchestrator.Planner
-			if a.config.PDA.PlannerEndpoint != "" {
-				planner = orchestrator.NewLLMPlanner(
-					a.config.PDA.PlannerEndpoint,
-					a.config.PDA.PlannerAPIKey,
-					a.config.PDA.PlannerModel,
-				)
-			} else {
-				planner = &orchestrator.StaticPlanner{}
-			}
-			adapter := orchestrator.NewTaskServiceAdapter(a.taskService)
-			a.pdaOrchestrator = orchestrator.NewPDAOrchestrator(mb, planner, adapter, adapter)
-			if err := a.pdaOrchestrator.Start(ctx); err != nil {
-				log.Printf("[Loom] Warning: Failed to start PDA orchestrator: %v", err)
-			}
-		}
-	}
-
-	// Start swarm manager if enabled.
-	if a.config.Swarm.Enabled && a.messageBus != nil {
-		if mb, ok := a.messageBus.(*messagebus.NatsMessageBus); ok {
-			hostname, _ := os.Hostname()
-			a.swarmManager = swarm.NewManager(mb, "loom-control-plane", "control-plane")
-			var projectIDs []string
-			for _, p := range a.config.Projects {
-				projectIDs = append(projectIDs, p.ID)
-			}
-			port := a.config.Server.HTTPPort
-			endpoint := fmt.Sprintf("http://%s:%d", hostname, port)
-			if err := a.swarmManager.Start(ctx, []string{"control-plane"}, projectIDs, endpoint); err != nil {
-				log.Printf("[Loom] Warning: Failed to start swarm manager: %v", err)
-			}
-
-			// Federation with peer NATS instances
-			if len(a.config.Swarm.PeerNATSURLs) > 0 {
-				a.swarmFederation = swarm.NewFederation(mb, swarm.FederationConfig{
-					PeerNATSURLs: a.config.Swarm.PeerNATSURLs,
-					GatewayName:  a.config.Swarm.GatewayName,
-				})
-				if err := a.swarmFederation.Start(ctx); err != nil {
-					log.Printf("[Loom] Warning: Failed to start federation: %v", err)
-				}
-			}
 		}
 	}
 
@@ -1052,15 +934,6 @@ func (a *Loom) Shutdown() {
 			if err := a.connectorManager.Close(); err != nil {
 				log.Printf("[Loom] Warning: failed to close connector manager: %v", err)
 			}
-		}
-		if a.pdaOrchestrator != nil {
-			a.pdaOrchestrator.Close()
-		}
-		if a.swarmFederation != nil {
-			a.swarmFederation.Close()
-		}
-		if a.swarmManager != nil {
-			a.swarmManager.Close()
 		}
 		if a.bridge != nil {
 			a.bridge.Close()
@@ -1180,11 +1053,6 @@ func (a *Loom) GetKeyManager() *keymanager.KeyManager {
 	return a.keyManager
 }
 
-// GetDispatcher is deprecated; the dispatch loop was replaced by TaskExecutor.
-func (a *Loom) GetDispatcher() *dispatch.Dispatcher {
-	return nil
-}
-
 // GetPersonaManager returns the persona manager
 func (a *Loom) GetPersonaManager() *persona.Manager {
 	return a.personaManager
@@ -1205,10 +1073,6 @@ func (a *Loom) GetMotivationEngine() *motivation.Engine {
 
 func (a *Loom) GetIdleDetector() *motivation.IdleDetector {
 	return a.idleDetector
-}
-
-func (a *Loom) GetWorkflowEngine() *workflow.Engine {
-	return a.workflowEngine
 }
 
 func (a *Loom) GetMeetingsManager() *meetings.Manager {
@@ -1265,43 +1129,6 @@ func (a *Loom) GetOpenClawBridge() *openclaw.Bridge {
 
 func (a *Loom) GetContainerOrchestrator() *containers.Orchestrator {
 	return a.containerOrchestrator
-}
-
-func (a *Loom) AdvanceWorkflowWithCondition(beadID, agentID string, condition string, resultData map[string]string) error {
-	if a.workflowEngine == nil {
-		return fmt.Errorf("workflow engine not available")
-	}
-
-	// Get workflow execution for this bead
-	execution, err := a.workflowEngine.GetDatabase().GetWorkflowExecutionByBeadID(beadID)
-	if err != nil {
-		return fmt.Errorf("failed to get workflow execution: %w", err)
-	}
-	if execution == nil {
-		return fmt.Errorf("no workflow execution found for bead %s", beadID)
-	}
-
-	// Convert condition string to EdgeCondition
-	var edgeCondition workflow.EdgeCondition
-	switch condition {
-	case "approved":
-		edgeCondition = workflow.EdgeConditionApproved
-	case "rejected":
-		edgeCondition = workflow.EdgeConditionRejected
-	case "success":
-		edgeCondition = workflow.EdgeConditionSuccess
-	case "failure":
-		edgeCondition = workflow.EdgeConditionFailure
-	case "timeout":
-		edgeCondition = workflow.EdgeConditionTimeout
-	case "escalated":
-		edgeCondition = workflow.EdgeConditionEscalated
-	default:
-		return fmt.Errorf("unknown workflow condition: %s", condition)
-	}
-
-	// Advance the workflow
-	return a.workflowEngine.AdvanceWorkflow(execution.ID, edgeCondition, agentID, resultData)
 }
 
 func (a *Loom) StartDevelopment(ctx context.Context, workflow string, requireReviews bool, projectPath string) (map[string]interface{}, error) {
@@ -1571,11 +1398,6 @@ func (a *Loom) GetMemoryManager() *memory.MemoryManager {
 	return a.memoryManager
 }
 
-// GetSwarmManager returns the swarm manager (nil if NATS is not configured).
-func (a *Loom) GetSwarmManager() *swarm.Manager {
-	return a.swarmManager
-}
-
 // GetCollaborationStore returns the collaboration context store
 func (a *Loom) GetCollaborationStore() *collaboration.ContextStore {
 	return a.collaborationStore
@@ -1629,66 +1451,4 @@ func (a *Loom) PublishMotivationFired(trigger *motivation.MotivationTrigger) err
 		log.Printf("[Loom] Warning: failed to publish motivation event: %v", err)
 	}
 	return nil
-}
-
-// StartWorkflow starts a workflow of the given type. input is a map[string]interface{}
-// that may contain "project_id" and "bead_id" keys.
-func (a *Loom) StartWorkflow(workflowType string, input interface{}) (string, error) {
-	if a.workflowEngine == nil {
-		return "", fmt.Errorf("workflow engine not available")
-	}
-	if workflowType == "" {
-		return "", fmt.Errorf("workflow type required")
-	}
-
-	// Extract project and bead context from input.
-	var projectID, beadID string
-	if inputMap, ok := input.(map[string]interface{}); ok {
-		if pid, ok := inputMap["project_id"].(string); ok {
-			projectID = pid
-		}
-		if bid, ok := inputMap["bead_id"].(string); ok {
-			beadID = bid
-		}
-	}
-
-	// Validate the project exists when specified.
-	if projectID != "" {
-		if _, err := a.projectManager.GetProject(projectID); err != nil {
-			return "", fmt.Errorf("project not found: %w", err)
-		}
-	}
-
-	// Look up workflow definition by type.
-	workflows, err := a.workflowEngine.GetDatabase().ListWorkflows(workflowType, projectID)
-	if err != nil {
-		return "", fmt.Errorf("failed to list workflows: %w", err)
-	}
-	if len(workflows) == 0 {
-		return "", fmt.Errorf("no workflow found for type %s", workflowType)
-	}
-	wf := workflows[0]
-
-	// Start the execution (sets state to active and records start timestamp).
-	exec, err := a.workflowEngine.StartWorkflow(beadID, wf.ID, projectID)
-	if err != nil {
-		return "", fmt.Errorf("failed to start workflow: %w", err)
-	}
-
-	// Emit workflow.started event.
-	if a.eventBus != nil {
-		_ = a.eventBus.Publish(&eventbus.Event{
-			Type:      eventbus.EventTypeWorkflowStarted,
-			Source:    "workflow-engine",
-			ProjectID: projectID,
-			Data: map[string]interface{}{
-				"workflow_id":   wf.ID,
-				"workflow_name": wf.Name,
-				"execution_id":  exec.ID,
-				"bead_id":       beadID,
-			},
-		})
-	}
-
-	return exec.ID, nil
 }

@@ -33,7 +33,6 @@ type Runner struct {
 	projects ProjectResolver
 	beads    BeadWriter
 	interval time.Duration
-	stopCh   chan struct{}
 }
 
 // NewRunner creates a CI monitor runner. interval defaults to 30 minutes if <= 0.
@@ -45,37 +44,7 @@ func NewRunner(projects ProjectResolver, beads BeadWriter, interval time.Duratio
 		projects: projects,
 		beads:    beads,
 		interval: interval,
-		stopCh:   make(chan struct{}),
 	}
-}
-
-// Start runs the CI check sweep at the configured interval until the context
-// is cancelled or Stop is called. Also runs an immediate check on startup
-// so failures are caught right away rather than waiting for the first tick.
-func (r *Runner) Start(ctx context.Context) {
-	log.Printf("[CIMon] Starting CI/CD monitor with %s interval", r.interval)
-
-	// Immediate check on startup.
-	r.sweep(ctx)
-
-	ticker := time.NewTicker(r.interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-r.stopCh:
-			return
-		case <-ticker.C:
-			r.sweep(ctx)
-		}
-	}
-}
-
-// Stop signals the runner to exit its loop.
-func (r *Runner) Stop() {
-	close(r.stopCh)
 }
 
 // sweep checks every project that has a GitHub repo (explicit or derivable from git_repo URL).

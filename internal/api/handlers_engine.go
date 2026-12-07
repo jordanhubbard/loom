@@ -12,6 +12,7 @@ import (
 	"go.temporal.io/api/serviceerror"
 
 	"github.com/jordanhubbard/loom/internal/engine"
+	"github.com/jordanhubbard/loom/internal/loom"
 )
 
 // Engine endpoints: the live state of task and project workflows, and the
@@ -139,6 +140,8 @@ func (s *Server) respondEngineError(w http.ResponseWriter, err error, notFound s
 	switch {
 	case strings.Contains(err.Error(), "engine is not running"):
 		s.respondError(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, loom.ErrWorkspaceBusy):
+		s.respondError(w, http.StatusConflict, err.Error())
 	case notFound != "" && errors.As(err, &nf):
 		s.respondError(w, http.StatusNotFound, notFound)
 	default:

@@ -112,6 +112,13 @@ func TaskWorkflow(ctx workflow.Context, in TaskInput) (TaskState, error) {
 		},
 	})
 
+	// Bringing up the project's container can mean a docker build.
+	pctx := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		TaskQueue:           wsQueue,
+		StartToCloseTimeout: 30 * time.Minute,
+		RetryPolicy:         &temporal.RetryPolicy{InitialInterval: 30 * time.Second, MaximumAttempts: 3},
+	})
+
 	decisions := workflow.GetSignalChannel(ctx, SignalDecision)
 	unblocks := workflow.GetSignalChannel(ctx, SignalUnblock)
 
@@ -199,6 +206,15 @@ func TaskWorkflow(ctx workflow.Context, in TaskInput) (TaskState, error) {
 			setPhase(PhaseRunning)
 
 		case PhaseRunning:
+			if err := workflow.ExecuteActivity(pctx, a.PrepareWorkspace, in.ProjectID).Get(ctx, nil); err != nil {
+				// Not the owner's fault: no run counted.
+				log.Warn("workspace not ready", "project", in.ProjectID, "error", err)
+				setPhase(PhaseWaitingWorkspace)
+				st.LastOutcome = "workspace_unavailable"
+				_ = workflow.Sleep(ctx, ProviderRetry)
+				setPhase(PhaseRunning)
+				continue
+			}
 			var res RunResult
 			err := workflow.ExecuteActivity(rctx, a.RunAgent, RunRequest{
 				TaskID:    in.TaskID,

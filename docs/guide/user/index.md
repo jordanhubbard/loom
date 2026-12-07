@@ -34,7 +34,6 @@ Here's what you'll see across the top:
 - [Projects](projects.md) -- Adding repositories and bootstrapping from PRDs
 - [Tasks](beads.md) -- My work items: bugs, features, decisions, how they flow, and where they live
 - [Agents & Personas](agents.md) -- The specialists I orchestrate and what they do
-- [Workflows](workflows.md) -- Multi-step processes and how I drive them
 - [CEO Dashboard](ceo.md) -- Your command center and the REPL
 - [Decisions & Approvals](decisions.md) -- When I need your judgment
 - [Analytics](analytics.md) -- Velocity, cost, and performance tracking

@@ -9,9 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - The workflow engine runs on Temporal (`internal/engine`). Each task is a durable `TaskWorkflow` that owns it from claim to close and applies the run policy: SHIP NOW, one fresh owner, then block. Each project has a `ProjectWorkflow` that orders ready tasks by deadline. Background jobs run on Temporal Schedules. Configure it with `temporal:` in `config.yaml` (`TEMPORAL_HOST`); docker compose now starts `temporal` and `temporal-ui` (port 8233).
+- Work a person asks for directly runs through the engine as a `RequestWorkflow`: the actions a chat, pair or REPL reply proposes, and `POST /api/v1/work` prompts. Each runs in the project's checkout behind any agent run; one that waits over two minutes gets HTTP 409.
+- Schedules for `provider-health`, `connector-health` and `decision-timeouts`. Adding or changing a provider triggers `provider-health` at once.
+- `TestWorkRunsOnlyInTheEngine` fails on any goroutine or ticker outside `internal/engine` except the listed infrastructure files.
 - `loomctl task run|reassign`, `loomctl engine runs|project`, and the matching endpoints `GET /api/v1/tasks/{id}/run`, `POST /api/v1/tasks/{id}/unblock|reassign`, `GET /api/v1/engine/runs` and `GET /api/v1/engine/projects/{id}`.
 
 ### Changed
+- Project containers come up in `PrepareWorkspace` before a project's runs, not in a startup goroutine. The project agent (`cmd/loom-project-agent`) is a workspace server only: `/exec`, `/files/*`, `/git/*`, `/health`, `/status`.
+- `approve_bead` and `reject_bead` deliver an approved or denied decision to the task workflow waiting on one.
+- `GET /api/v1/system/status` reports the engine; `/api/v1/system/state` has `engine` in place of `dispatch_queue` and `swarm_members`.
 - `loomctl task unblock` signals the task's workflow; `--reset` keeps the old reopen-and-clear behaviour.
 - Agent conversations are saved after every iteration and on every early exit, so a retried run resumes where the last one stopped.
 - A running agent refreshes its `LastActive` every iteration, so maintenance no longer frees a busy agent after 5 minutes.
@@ -21,6 +27,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 - The goroutine task executor (worker and watcher loops, zombie reclaim, recovery sweep, string-matched error history), the Ralph loop, and the tickers for maintenance, motivations, agent reviews, CI monitor, auto-merge and self-audit. Temporal does all of it.
+- The YAML workflow engine (`internal/workflow`, `workflows/`, `/api/v1/workflows*`, `/api/v1/beads/workflow`, `loomctl workflow`, the web UI's Workflows panel). Its database tables stay, so existing data still exports.
+- Every second executor: the dispatcher (`internal/dispatch`, `internal/dispatcher`), the PDA orchestrator, the swarm manager and federation, the role agent containers (`loom-agent-coder|reviewer|qa|pr-manager`, the Helm `agents:` deployments, `make agents` and `make scale-*`), the project agent's own task loop and NATS consumer, and `/api/v1/project-agents/*`. The `pda:`, `swarm:` and `dispatch.use_nats_dispatch` settings are ignored.
+- Unused background code: `internal/health`, `internal/healthwatchdog`, `internal/rcc`, `internal/messaging`, the provider health watchdog and the database's distributed lock.
 - `internal/beads`, the `bd` CLI and Dolt from the image, the `beads-sync` branch and worktree, `.beads/` as a data source, federation (`/api/v1/federation/*`), and the `beads:`, `beads_path`, `beads_branch` and `bead_prefix` settings.
 
 ## [0.1.26] - 2026-03-03

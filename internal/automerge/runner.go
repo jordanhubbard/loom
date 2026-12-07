@@ -4,7 +4,6 @@ import (
 	"context"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/jordanhubbard/loom/internal/github"
 )
@@ -36,7 +35,6 @@ type Runner struct {
 	projects      ProjectResolver
 	clientFactory PRClientFactory
 	mergeMethod   string
-	stopCh        chan struct{}
 }
 
 // NewRunner creates an auto-merge runner with the default GitHub client factory.
@@ -45,32 +43,7 @@ func NewRunner(projects ProjectResolver) *Runner {
 		projects:      projects,
 		clientFactory: defaultClientFactory,
 		mergeMethod:   "squash",
-		stopCh:        make(chan struct{}),
 	}
-}
-
-// Start runs the auto-merge sweep loop at the given interval until the
-// context is cancelled or Stop is called.
-func (r *Runner) Start(ctx context.Context, interval time.Duration) {
-	log.Printf("[AutoMerge] Starting with %s interval", interval)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-r.stopCh:
-			return
-		case <-ticker.C:
-			r.sweep(ctx)
-		}
-	}
-}
-
-// Stop signals the runner to exit its loop.
-func (r *Runner) Stop() {
-	close(r.stopCh)
 }
 
 func (r *Runner) sweep(ctx context.Context) {
