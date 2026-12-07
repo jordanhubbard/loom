@@ -61,7 +61,7 @@ func main() {
 		Handler: otelhttp.NewHandler(mux, "loom-agent-http"),
 	}
 
-	log.Printf("Serving workspace %s for project %s on :%s", *workDir, *projectID, *port)
+	log.Printf("Serving workspace %s for project %s on :%s", *workDir, *projectID, *port) // #nosec G706 -- flags come from whoever started this process
 	go func() {
 		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("HTTP server error: %v", err)

@@ -575,7 +575,7 @@ func readSystemArchitecture() string {
 		filepath.Join(os.Getenv("HOME"), "docs/LOOM_ARCHITECTURE.md"),
 	}
 	for _, p := range candidates {
-		data, err := os.ReadFile(p)
+		data, err := os.ReadFile(p) // #nosec G304 G703 -- fixed doc locations
 		if err == nil {
 			content := string(data)
 			if len(content) > ArchitectureDocBudget {
@@ -590,7 +590,7 @@ func readSystemArchitecture() string {
 // readProjectFile reads a file from a project work directory, capped at maxLen bytes.
 func readProjectFile(workDir, filename string, maxLen int) string {
 	path := filepath.Join(workDir, filename)
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- callers pass fixed file names inside the project checkout
 	if err != nil {
 		return ""
 	}

@@ -1,7 +1,6 @@
 package loom
 
 import (
-	"context"
 	"sync"
 	"time"
 
@@ -94,6 +93,4 @@ type Loom struct {
 	readinessFailures map[string]time.Time
 	shutdownOnce      sync.Once
 	startedAt         time.Time
-	shutdownCtx       context.Context
-	shutdownCancel    context.CancelFunc
 }

@@ -89,7 +89,7 @@ func (a *Agent) handleExec(w http.ResponseWriter, r *http.Request) {
 		workDir = a.config.WorkDir
 	}
 
-	cmd := exec.CommandContext(ctx, "bash", "-c", req.Command)
+	cmd := exec.CommandContext(ctx, "bash", "-c", req.Command) // #nosec G204 -- running the agent's command in the checkout is what this endpoint is for
 	cmd.Dir = workDir
 
 	var stdout, stderr bytes.Buffer
@@ -112,7 +112,7 @@ func (a *Agent) handleExec(w http.ResponseWriter, r *http.Request) {
 	log.Printf("[exec] command=%q exit=%d dur=%dms", req.Command, exitCode, durationMs)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"stdout":      stdout.String(),
 		"stderr":      stderr.String(),
 		"exit_code":   exitCode,
@@ -124,7 +124,7 @@ func (a *Agent) handleExec(w http.ResponseWriter, r *http.Request) {
 // handleHealth returns agent health status
 func (a *Agent) handleHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":     "ok",
 		"project_id": a.config.ProjectID,
 		"work_dir":   a.config.WorkDir,
@@ -136,7 +136,7 @@ func (a *Agent) handleHealth(w http.ResponseWriter, r *http.Request) {
 func (a *Agent) handleStatus(w http.ResponseWriter, r *http.Request) {
 	_, err := os.Stat(filepath.Join(a.config.WorkDir, ".git"))
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"project_id": a.config.ProjectID,
 		"work_dir":   a.config.WorkDir,
 		"git_repo":   err == nil,

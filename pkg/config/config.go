@@ -269,7 +269,7 @@ type OpenClawConfig struct {
 // LoadConfigFromFile loads configuration from a YAML file at the specified path.
 // This is typically used for loading system-wide or project-specific configuration.
 func LoadConfigFromFile(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- the operator picks the config path
 	if err != nil {
 		return nil, err
 	}
@@ -294,7 +294,7 @@ func LoadConfig() (*Config, error) {
 		return nil, err
 	}
 
-	data, err := os.ReadFile(configPath)
+	data, err := os.ReadFile(configPath) // #nosec G304 -- the operator picks the config path
 	if err != nil {
 		return nil, err
 	}

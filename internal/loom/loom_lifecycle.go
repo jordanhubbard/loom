@@ -73,7 +73,7 @@ func New(cfg *config.Config) (*Loom, error) {
 			// Don't fail startup if NATS is unavailable - allow graceful degradation
 		} else {
 			messageBus = mb
-			log.Printf("Initialized NATS message bus at %s", natsURL)
+			log.Printf("Initialized NATS message bus at %s", natsURL) // #nosec G706 -- operator-set NATS_URL
 		}
 	}
 
@@ -256,9 +256,6 @@ func New(cfg *config.Config) (*Loom, error) {
 	consensusManager := consensus.NewDecisionManager()
 	statusBoard := statusboard.New()
 
-	// Create shutdown context for goroutine lifecycle management
-	shutdownCtx, shutdownCancel := context.WithCancel(context.Background())
-
 	// Create motivation engine (will be wired after arb is created)
 	var motivationEngine *motivation.Engine
 
@@ -297,8 +294,6 @@ func New(cfg *config.Config) (*Loom, error) {
 		messageBus:            messageBus,
 		bridge:                bridge,
 		statusBoard:           statusBoard,
-		shutdownCtx:           shutdownCtx,
-		shutdownCancel:        shutdownCancel,
 	}
 
 	buildEnv := actions.NewBuildEnvManager(providerRegistry)
@@ -594,7 +589,10 @@ func (a *Loom) Initialize(ctx context.Context) error {
 				if strings.Contains(outStr, "does not have any commits") || strings.Contains(outStr, "unknown revision") {
 					fmt.Printf("Project %s has empty repo (prior clone failed), re-cloning...\n", p.ID)
 					// Remove the broken repo so CloneProject can start fresh
-					os.RemoveAll(workDir)
+					if err := os.RemoveAll(workDir); err != nil {
+						log.Printf("[Loom] Could not remove project %s's broken checkout: %v", p.ID, err)
+						continue
+					}
 					needsClone = true
 				}
 			}
@@ -693,7 +691,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 		// workers don't keep hitting an unreachable address.
 		if envURL := os.Getenv("LOOM_PROVIDER_URL"); envURL != "" {
 			if len(providers) == 0 {
-				log.Printf("[Loom] No providers configured — bootstrapping from LOOM_PROVIDER_URL: %s", envURL)
+				log.Printf("[Loom] No providers configured — bootstrapping from LOOM_PROVIDER_URL: %s", envURL) // #nosec G706 -- operator-set LOOM_PROVIDER_URL
 				envAPIKey := os.Getenv("LOOM_PROVIDER_API_KEY")
 				seed := &internalmodels.Provider{
 					ID:          "tokenhub",
@@ -709,7 +707,7 @@ func (a *Loom) Initialize(ctx context.Context) error {
 			} else {
 				for _, p := range providers {
 					if p.ID == "tokenhub" && p.Endpoint != envURL {
-						log.Printf("[Loom] Reconciling tokenhub endpoint: %s → %s", p.Endpoint, envURL)
+						log.Printf("[Loom] Reconciling tokenhub endpoint: %s → %s", p.Endpoint, envURL) // #nosec G706 -- operator-set LOOM_PROVIDER_URL and a stored endpoint
 						p.Endpoint = envURL
 						if dbErr := a.database.UpsertProvider(p); dbErr != nil {
 							log.Printf("[Loom] Failed to reconcile tokenhub endpoint: %v", dbErr)
