@@ -39,6 +39,7 @@ All output is structured JSON by default (pipe through jq for human-readable for
 	rootCmd.AddCommand(newBeadCommand())
 	rootCmd.AddCommand(newContainerCommand())
 	rootCmd.AddCommand(newWorkflowCommand())
+	rootCmd.AddCommand(newEngineCommand())
 	rootCmd.AddCommand(newAgentCommand())
 	rootCmd.AddCommand(newProjectCommand())
 	rootCmd.AddCommand(newLogCommand())
@@ -366,6 +367,8 @@ func newBeadCommand() *cobra.Command {
 	cmd.AddCommand(newBeadDeleteCommand())
 	cmd.AddCommand(newBeadErrorsCommand())
 	cmd.AddCommand(newBeadUnblockCommand())
+	cmd.AddCommand(newTaskRunCommand())
+	cmd.AddCommand(newTaskReassignCommand())
 	cmd.AddCommand(newTaskImportBeadsCommand())
 	return cmd
 }
@@ -695,23 +698,33 @@ func newBeadErrorsCommand() *cobra.Command {
 }
 
 func newBeadUnblockCommand() *cobra.Command {
-	var reason string
+	var (
+		reason     string
+		freshOwner bool
+		reset      bool
+	)
 	cmd := &cobra.Command{
-		Use:   "unblock <bead-id>",
-		Short: "Unblock a blocked bead and reset its error state",
-		Long: `Clears ralph_blocked_reason, error_history, and dispatch_count, then
-re-opens the bead so the task executor will pick it up again.`,
-		Args:    cobra.ExactArgs(1),
-		Example: `  loomctl bead unblock loom-001 --reason="provider fixed"`,
+		Use:   "unblock <task-id>",
+		Short: "Release a task its workflow blocked for a person",
+		Long: `Signals the task's workflow to run again. By default the same owner
+continues with a fresh run count; --fresh-owner hands it to the best idle fit
+with a clean conversation. --reset also reopens the task in the tracker and
+clears its error history, for tasks blocked before the engine existed.`,
+		Args: cobra.ExactArgs(1),
+		Example: `  loomctl task unblock loom-123 --reason "added the API key"
+  loomctl task unblock loom-123 --fresh-owner`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			client := newClient()
-			body := map[string]interface{}{
-				"reason": reason,
-			}
 			if reason == "" {
-				body["reason"] = "manually unblocked via loomctl"
+				reason = "unblocked via loomctl"
 			}
-			data, err := client.post(fmt.Sprintf("/api/v1/tasks/%s/redispatch", args[0]), body)
+			path := fmt.Sprintf("/api/v1/tasks/%s/unblock", args[0])
+			body := map[string]interface{}{"reason": reason, "fresh_owner": freshOwner}
+			if reset {
+				path = fmt.Sprintf("/api/v1/tasks/%s/redispatch", args[0])
+				body = map[string]interface{}{"reason": reason}
+			}
+			data, err := client.post(path, body)
 			if err != nil {
 				return err
 			}
@@ -719,7 +732,9 @@ re-opens the bead so the task executor will pick it up again.`,
 			return nil
 		},
 	}
-	cmd.Flags().StringVarP(&reason, "reason", "r", "", "Reason for unblocking")
+	cmd.Flags().StringVarP(&reason, "reason", "r", "", "Why you're unblocking it")
+	cmd.Flags().BoolVar(&freshOwner, "fresh-owner", false, "Give it to a different agent with a clean conversation")
+	cmd.Flags().BoolVar(&reset, "reset", false, "Reopen in the tracker and clear error history")
 	return cmd
 }
 

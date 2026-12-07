@@ -20,6 +20,51 @@ services:
     ports:
       - "5432:5432"  # Expose for development/debugging
 
+  # Temporal runs my work: a durable workflow per task and per project, and
+  # Schedules for background jobs. It keeps its state in loom-postgresql
+  # (databases temporal and temporal_visibility, created on first start).
+  temporal:
+    image: temporalio/auto-setup:1.29.7
+    container_name: temporal
+    restart: unless-stopped
+    depends_on:
+      loom-postgresql:
+        condition: service_healthy
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_SEEDS=loom-postgresql
+      - POSTGRES_USER=loom
+      - POSTGRES_PWD=loom
+      - DBNAME=temporal
+      - VISIBILITY_DBNAME=temporal_visibility
+      - DEFAULT_NAMESPACE=loom
+    networks:
+      - loom-network
+    ports:
+      - "7233:7233"
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address temporal:7233 | grep -q SERVING"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Temporal's web UI: every task's history, its owner, runs and signals.
+  temporal-ui:
+    image: temporalio/ui:2.59.0
+    container_name: temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_DEFAULT_NAMESPACE=loom
+    networks:
+      - loom-network
+    ports:
+      - "8233:8080"
+
   # NATS message bus with JetStream for inter-service communication
   nats:
     image: nats:2.10-alpine
@@ -86,6 +131,8 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
+      temporal:
+        condition: service_healthy
       # NOTE: no LLM provider is listed here — Loom is provider-agnostic.
       # Set LOOM_PROVIDER_URL to any OpenAI-compatible endpoint. Loom's
       # heartbeat loop retries provider health until the endpoint is ready.
@@ -99,6 +146,7 @@ services:
       - TZ=UTC
       - NATS_URL=nats://nats:4222
       - CONFIG_PATH=/app/config.yaml
+      - TEMPORAL_HOST=temporal:7233                 # the workflow engine; empty = run no tasks
       - DOLT_PORT=3307
       - DB_TYPE=postgres
       - POSTGRES_HOST=pgbouncer

@@ -180,7 +180,7 @@ test: builder
 	@$(DOCKER_RUN) go test ./... -count=1 -timeout 600s
 
 test-docker:
-	docker compose up -d --build temporal-postgresql temporal temporal-ui
+	docker compose up -d --build loom-postgresql temporal temporal-ui
 	docker compose run --rm loom-test
 	docker compose down
 

@@ -46,10 +46,8 @@ import (
 	"github.com/jordanhubbard/loom/internal/persona"
 	"github.com/jordanhubbard/loom/internal/project"
 	"github.com/jordanhubbard/loom/internal/provider"
-	"github.com/jordanhubbard/loom/internal/ralph"
 	"github.com/jordanhubbard/loom/internal/statusboard"
 	"github.com/jordanhubbard/loom/internal/swarm"
-	"github.com/jordanhubbard/loom/internal/taskexecutor"
 	"github.com/jordanhubbard/loom/internal/workflow"
 	"github.com/jordanhubbard/loom/pkg/config"
 	"github.com/jordanhubbard/loom/pkg/connectors"
@@ -899,30 +897,8 @@ func (a *Loom) Initialize(ctx context.Context) error {
 		}
 	}
 
-	// Start the Ralph Loop — a plain goroutine ticker that runs maintenance
-	// every 10 seconds (resets stuck agents, auto-blocks looped beads, etc.).
-	ralphActs := ralph.New(a.database, a.taskService, a.agentManager)
-	a.goroutineWg.Add(1)
-	go func() {
-		defer a.goroutineWg.Done()
-		ticker := time.NewTicker(10 * time.Second)
-		defer ticker.Stop()
-		beatCount := 0
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-ticker.C:
-				beatCount++
-				if err := ralphActs.Beat(ctx, beatCount); err != nil {
-					log.Printf("[Ralph] Beat %d failed: %v", beatCount, err)
-				}
-			}
-		}
-	}()
-
-	// Kick-start work on all open beads across registered projects.
-	a.kickstartOpenBeads(ctx)
+	// Work starts when the engine starts (StartEngine): every project gets a
+	// ProjectWorkflow that picks up its open tasks.
 
 	// Register default motivations for all agent roles
 	if a.motivationRegistry != nil {
@@ -1057,22 +1033,14 @@ This is a simple verification task. Do NOT search for bugs or make changes. Just
 		}
 	}
 
-	// Start motivation engine (non-blocking)
-	if a.motivationEngine != nil {
-		a.goroutineWg.Add(1)
-		go func() {
-			defer a.goroutineWg.Done()
-			if err := a.motivationEngine.Start(ctx); err != nil && err != ctx.Err() {
-				log.Printf("[Loom] Warning: motivation engine exited: %v", err)
-			}
-		}()
-	}
+	// The motivation engine is evaluated by a Temporal Schedule (StartEngine),
+	// not by its own ticker.
 
 	log.Printf("[Loom] DEBUG: Initialize completed successfully")
 	return nil
 }
 
-// kickstartOpenBeads starts Temporal workflows for all open beads in registered projects.
+// Shutdown stops agents and subsystems.
 func (a *Loom) Shutdown() {
 	a.shutdownOnce.Do(func() {
 		// Stop all agents first - they may be using other subsystems
@@ -1557,56 +1525,36 @@ func (a *Loom) findDefaultAssignee(projectID string) string {
 	return ""
 }
 
-// StartMaintenanceLoop starts background maintenance tasks
-func (a *Loom) StartMaintenanceLoop(ctx context.Context) {
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
+// RunMaintenance does one maintenance pass. A Temporal Schedule runs it
+// every minute.
+func (a *Loom) RunMaintenance(ctx context.Context) error {
+	a.fileLockManager.CleanExpiredLocks()
 
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			// Clean expired file locks
-			cleaned := a.fileLockManager.CleanExpiredLocks()
-			if cleaned > 0 {
-				// Log: cleaned N expired locks
-				_ = cleaned
+	// Release file locks held by agents with no heartbeat in 2x the interval.
+	staleThreshold := time.Now().Add(-2 * a.config.Agents.HeartbeatInterval)
+	for _, agent := range a.agentManager.ListAgents() {
+		if agent.LastActive.Before(staleThreshold) {
+			if err := a.fileLockManager.ReleaseAgentLocks(agent.ID); err != nil {
+				log.Printf("[Maintenance] failed to release file locks for agent %s: %v", agent.ID, err)
 			}
-
-			// Check for stale agents (no heartbeat in 2x interval)
-			staleThreshold := time.Now().Add(-2 * a.config.Agents.HeartbeatInterval)
-			for _, agent := range a.agentManager.ListAgents() {
-				if agent.LastActive.Before(staleThreshold) {
-					// Log: agent stale, releasing locks
-					if err := a.fileLockManager.ReleaseAgentLocks(agent.ID); err != nil {
-						log.Printf("[Loom] Warning: failed to release file locks for agent %s: %v", agent.ID, err)
-					}
-				}
-			}
-
-			// FIX #5: Reset agents stuck in working state for > 5 minutes
-			resetCount := a.agentManager.ResetStuckAgents(5 * time.Minute)
-			if resetCount > 0 {
-				log.Printf("[Maintenance] Reset %d stuck agents", resetCount)
-			}
-
-			// NOTE: Stuck bead resolution is handled by the Ralph Loop
-			// (LoomHeartbeatActivity). CEO escalation is only available via
-			// explicit CLI/REPL commands.
-
-			// Drop cached task lists so tasks filed in the tracker by people
-			// or other Loom instances show up.
-			a.taskService.Refresh("")
-
-			// Self-removal for inactive agents: a persona agent that has had no
-			// work for 30 days removes itself from the org chart so the slot can
-			// be GC'd. The CEO or the project can always re-spawn the persona
-			// later. Required positions (e.g. ceo, engineering-manager) are
-			// intentionally excluded from this cleanup.
-			a.retireInactiveAgents(30 * 24 * time.Hour)
 		}
 	}
+
+	// Agents marked working with no progress for 5 minutes are stuck: their
+	// run died without releasing them. Live runs refresh LastActive every
+	// iteration.
+	if n := a.agentManager.ResetStuckAgents(5 * time.Minute); n > 0 {
+		log.Printf("[Maintenance] Reset %d stuck agents", n)
+	}
+
+	// Drop cached task lists so tasks filed in the tracker by people or other
+	// Loom instances show up.
+	a.taskService.Refresh("")
+
+	// A persona agent with no work for 30 days removes itself from the org
+	// chart. Required positions are excluded.
+	a.retireInactiveAgents(30 * 24 * time.Hour)
+	return nil
 }
 
 // loomCEOEscalator adapts Loom.EscalateBeadToCEO to the taskexecutor.CEOEscalator
@@ -1616,90 +1564,6 @@ type loomCEOEscalator struct{ app *Loom }
 func (e loomCEOEscalator) EscalateBeadToCEO(beadID, reason, returnedTo string) error {
 	_, err := e.app.EscalateBeadToCEO(beadID, reason, returnedTo)
 	return err
-}
-
-// StartTaskExecutor starts the direct bead execution engine for all registered projects.
-// It creates a taskexecutor.Executor and launches worker goroutines per project.
-// Call this instead of StartDispatchLoop to bypass Temporal/NATS/WorkerPool overhead.
-func (a *Loom) StartTaskExecutor(ctx context.Context) {
-	// Recover any workflow executions orphaned by a previous crash or restart.
-	// Must run before workers start so no bead is skipped due to stale 'active' status.
-	if a.workflowEngine != nil {
-		if n, err := a.workflowEngine.RecoverOrphanedExecutions(); err != nil {
-			log.Printf("[Loom] WARNING: workflow orphan recovery failed: %v", err)
-		} else if n > 0 {
-			log.Printf("[Loom] Startup: recovered %d orphaned workflow execution(s)", n)
-		}
-	}
-
-	exec := taskexecutor.New(
-		a.providerRegistry,
-		a.taskService,
-		a.actionRouter,
-		a.projectManager,
-		a.database,
-	)
-
-	// Wire in the persona manager so workers use rich persona definitions
-	// instead of the hardcoded fallback map.
-	if a.personaManager != nil {
-		exec.SetPersonaManager(a.personaManager)
-	}
-
-	// Wire in CEO escalation so irrecoverable beads get human attention.
-	exec.SetCEOEscalator(loomCEOEscalator{app: a})
-
-	// Wire in the WorkerManager so the executor uses named agents instead
-	// of anonymous goroutines. This makes agent status visible in the UI
-	// and enables role-based bead routing.
-	if a.agentManager != nil {
-		exec.SetAgentManager(a.agentManager)
-	}
-
-	// Wire in the org chart for role-based routing and manager escalation.
-	if a.orgChartManager != nil {
-		exec.SetOrgChart(taskexecutor.NewOrgChartAdapter(a.orgChartManager))
-	}
-
-	a.taskExecutor = exec
-
-	// Start watcher + initial workers + oversight loops for all currently registered projects
-	for _, proj := range a.projectManager.ListProjects() {
-		if proj == nil || proj.ID == "" {
-			continue
-		}
-		exec.Start(ctx, proj.ID)
-	}
-
-	// Start the weekly performance review system
-	exec.StartReviewSystem(ctx)
-
-	// Watch for newly registered projects
-	ticker := time.NewTicker(30 * time.Second)
-	defer ticker.Stop()
-	started := make(map[string]struct{})
-	for _, proj := range a.projectManager.ListProjects() {
-		if proj != nil && proj.ID != "" {
-			started[proj.ID] = struct{}{}
-		}
-	}
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			for _, proj := range a.projectManager.ListProjects() {
-				if proj == nil || proj.ID == "" {
-					continue
-				}
-				if _, ok := started[proj.ID]; !ok {
-					log.Printf("[TaskExecutor] Starting executor for new project %s", proj.ID)
-					exec.Start(ctx, proj.ID)
-					started[proj.ID] = struct{}{}
-				}
-			}
-		}
-	}
 }
 
 // GetMemoryManager returns the memory manager instance.

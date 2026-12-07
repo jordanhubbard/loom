@@ -1,4 +1,8 @@
-# Workflow System - Implementation Complete ✅
+# Workflow System (YAML DSL, legacy)
+
+> This DSL no longer runs tasks. Every task runs as a Temporal workflow: see
+> [The workflow engine](temporal.md). The DSL and `/api/v1/workflows` remain
+> until they are retired.
 
 **Date:** 2026-01-27
 **Status:** Phases 1-3 Complete, System Operational

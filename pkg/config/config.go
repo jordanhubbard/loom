@@ -194,15 +194,32 @@ type SecurityConfig struct {
 	WebhookSecret  string   `yaml:"webhook_secret" json:"webhook_secret,omitempty"` // GitHub webhook secret
 }
 
-// TemporalConfig configures Temporal workflow engine
+// TemporalConfig points me at the Temporal cluster that runs my work. Every
+// task is a durable Temporal workflow; with Host empty I start no engine and
+// execute nothing (unit tests construct me that way).
 type TemporalConfig struct {
-	Host                     string        `yaml:"host"`
-	Namespace                string        `yaml:"namespace"`
-	TaskQueue                string        `yaml:"task_queue"`
-	WorkflowExecutionTimeout time.Duration `yaml:"workflow_execution_timeout"`
-	WorkflowTaskTimeout      time.Duration `yaml:"workflow_task_timeout"`
-	EnableEventBus           bool          `yaml:"enable_event_bus"`
-	EventBufferSize          int           `yaml:"event_buffer_size"`
+	// Host is the frontend address, e.g. "temporal:7233".
+	Host string `yaml:"host" json:"host"`
+	// Namespace holds my workflows. I register it on startup if it's missing.
+	Namespace string `yaml:"namespace" json:"namespace"`
+	// TaskQueue is the shared queue for workflows and stateless activities.
+	// Workspace activities (git, edits, builds) run on "<task_queue>-ws-<project>"
+	// with one slot, so a project's checkout is never used by two runs at once.
+	TaskQueue string `yaml:"task_queue" json:"task_queue"`
+	// MaxConcurrentRuns caps agent runs across all projects on this worker:
+	// the LLM providers' rate limit, not CPU, is the constraint.
+	MaxConcurrentRuns int `yaml:"max_concurrent_runs" json:"max_concurrent_runs"`
+	// RunTimeout bounds one agent run (one activity); HeartbeatTimeout is how
+	// long a run may go without reporting progress before Temporal retries it
+	// elsewhere.
+	RunTimeout       time.Duration `yaml:"run_timeout" json:"run_timeout"`
+	HeartbeatTimeout time.Duration `yaml:"heartbeat_timeout" json:"heartbeat_timeout"`
+	// APIKeyEnv names an environment variable holding a Temporal Cloud API
+	// key. When set, I connect with TLS.
+	APIKeyEnv string `yaml:"api_key_env" json:"api_key_env,omitempty"`
+	// TLSCertFile and TLSKeyFile enable mTLS to a self-hosted cluster.
+	TLSCertFile string `yaml:"tls_cert_file" json:"tls_cert_file,omitempty"`
+	TLSKeyFile  string `yaml:"tls_key_file" json:"tls_key_file,omitempty"`
 }
 
 // CacheConfig configures response caching
@@ -358,13 +375,12 @@ func DefaultConfig() *Config {
 			JWTSecret:      "",
 		},
 		Temporal: TemporalConfig{
-			Host:                     "localhost:7233",
-			Namespace:                "loom-default",
-			TaskQueue:                "loom-tasks",
-			WorkflowExecutionTimeout: 24 * time.Hour,
-			WorkflowTaskTimeout:      10 * time.Second,
-			EnableEventBus:           true,
-			EventBufferSize:          1000,
+			Host:              "localhost:7233",
+			Namespace:         "loom",
+			TaskQueue:         "loom",
+			MaxConcurrentRuns: 3,
+			RunTimeout:        2 * time.Hour,
+			HeartbeatTimeout:  5 * time.Minute,
 		},
 		WebUI: WebUIConfig{
 			Enabled:         true,

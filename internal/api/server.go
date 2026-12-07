@@ -334,6 +334,7 @@ func (s *Server) SetupRoutes() http.Handler {
 	// stays as an alias for existing clients and the web UI.
 	mux.Handle("/api/v1/tasks", tasksAlias(mux))
 	mux.Handle("/api/v1/tasks/", tasksAlias(mux))
+	mux.HandleFunc("/api/v1/engine/", s.handleEngine)
 	mux.HandleFunc("/api/v1/beads", s.handleBeads)
 	mux.HandleFunc("/api/v1/beads/", s.handleBead)
 

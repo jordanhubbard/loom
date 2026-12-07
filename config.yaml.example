@@ -44,14 +44,15 @@ security:
   # api_keys:
   #   - "your-api-key-here"
 
+# Every task runs as a durable Temporal workflow, and background jobs run on
+# Temporal Schedules. With host empty I serve the API but run nothing.
 temporal:
-  host: localhost:7233
-  namespace: loom-default
-  task_queue: loom-tasks
-  workflow_execution_timeout: 24h
-  workflow_task_timeout: 10s
-  enable_event_bus: true
-  event_buffer_size: 1000
+  host: localhost:7233          # temporal server start-dev
+  namespace: loom               # registered on startup if missing
+  task_queue: loom
+  max_concurrent_runs: 3        # agent runs at once on this instance (provider rate limits)
+  run_timeout: 2h               # one agent run
+  heartbeat_timeout: 5m         # a run silent this long is retried
 
 cache:
   enabled: true               # Enable response caching

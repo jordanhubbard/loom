@@ -167,3 +167,10 @@ func ciPassed(checks []github.StatusCheck) bool {
 	}
 	return true
 }
+
+// RunOnce merges ready PRs once. A Temporal Schedule calls it; Start is for
+// standalone use.
+func (r *Runner) RunOnce(ctx context.Context) error {
+	r.sweep(ctx)
+	return nil
+}

@@ -771,6 +771,16 @@ func (w *Worker) ExecuteTaskWithLoop(ctx context.Context, task *Task, config *Lo
 	actionTypeCount := make(map[string]int) // for progress stagnation detection
 	treePaths := make(map[string]int)       // track repeated scope/tree calls per path
 
+	// Early returns (errors, parse failures, loops) persist too, so the next
+	// run sees what this one did.
+	defer func() {
+		if conversationCtx != nil && config.DB != nil {
+			if err := config.DB.UpdateConversationContext(conversationCtx); err != nil {
+				log.Printf("[ActionLoop] Warning: Failed to persist conversation: %v", err)
+			}
+		}
+	}()
+
 	for iteration := 0; iteration < maxIter; iteration++ {
 		select {
 		case <-ctx.Done():
@@ -1113,8 +1123,9 @@ func (w *Worker) ExecuteTaskWithLoop(ctx context.Context, task *Task, config *Lo
 			conversationCtx.AddMessage("user", feedback, len(feedback)/4)
 		}
 
-		// Persist conversation context periodically
-		if conversationCtx != nil && config.DB != nil && (iteration%3 == 2 || iteration == maxIter-1) {
+		// Persist after every iteration: if this run is retried (a Temporal
+		// heartbeat timeout, a restart), the retry resumes from here.
+		if conversationCtx != nil && config.DB != nil {
 			if err := config.DB.UpdateConversationContext(conversationCtx); err != nil {
 				log.Printf("[ActionLoop] Warning: Failed to persist conversation: %v", err)
 			}
@@ -1138,14 +1149,7 @@ func (w *Worker) ExecuteTaskWithLoop(ctx context.Context, task *Task, config *Lo
 		}
 	}
 
-	// Final persist
-	if conversationCtx != nil && config.DB != nil {
-		if err := config.DB.UpdateConversationContext(conversationCtx); err != nil {
-			log.Printf("[ActionLoop] Warning: Failed to persist final conversation: %v", err)
-		}
-	}
-
-	return loopResult, nil
+	return loopResult, nil // the deferred persist saves the final state
 }
 
 // buildEnhancedSystemPrompt builds the system prompt with ReAct operating model first,

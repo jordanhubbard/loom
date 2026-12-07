@@ -14,6 +14,7 @@ import (
 	"github.com/jordanhubbard/loom/internal/containers"
 	"github.com/jordanhubbard/loom/internal/database"
 	"github.com/jordanhubbard/loom/internal/decision"
+	"github.com/jordanhubbard/loom/internal/engine"
 	"github.com/jordanhubbard/loom/internal/eventbus"
 	"github.com/jordanhubbard/loom/internal/executor"
 	"github.com/jordanhubbard/loom/internal/gitops"
@@ -35,7 +36,6 @@ import (
 	"github.com/jordanhubbard/loom/internal/provider"
 	"github.com/jordanhubbard/loom/internal/statusboard"
 	"github.com/jordanhubbard/loom/internal/swarm"
-	"github.com/jordanhubbard/loom/internal/taskexecutor"
 	"github.com/jordanhubbard/loom/internal/tasks"
 	"github.com/jordanhubbard/loom/internal/workflow"
 	"github.com/jordanhubbard/loom/pkg/config"
@@ -90,7 +90,7 @@ type Loom struct {
 	pdaOrchestrator       *orchestrator.PDAOrchestrator
 	swarmManager          *swarm.Manager
 	swarmFederation       *swarm.Federation
-	taskExecutor          *taskexecutor.Executor
+	engine                *engine.Engine
 	statusBoard           *statusboard.Board
 	readinessMu           sync.Mutex
 	readinessCache        map[string]projectReadinessState

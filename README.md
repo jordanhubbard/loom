@@ -50,7 +50,7 @@ Once Loom is running, access the various interfaces:
 - **Grafana Dashboards**: http://localhost:3000 — Metrics visualization and monitoring (admin/admin)
 - **Prometheus**: http://localhost:9090 — Metrics queries and alerts
 - **Jaeger Tracing**: http://localhost:16686 — Distributed tracing and performance analysis
-- **Temporal UI**: http://localhost:8088 — Workflow monitoring and debugging
+- **Temporal UI**: http://localhost:8233 — every task's workflow: runs, owner, signals, timers
 
 ---
 

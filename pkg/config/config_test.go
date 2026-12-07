@@ -69,11 +69,11 @@ func TestDefaultConfig_Temporal(t *testing.T) {
 	if cfg.Temporal.Host != "localhost:7233" {
 		t.Errorf("got temporal host %q", cfg.Temporal.Host)
 	}
-	if cfg.Temporal.Namespace != "loom-default" {
-		t.Errorf("got namespace %q", cfg.Temporal.Namespace)
+	if cfg.Temporal.Namespace != "loom" || cfg.Temporal.TaskQueue != "loom" {
+		t.Errorf("got namespace %q, queue %q", cfg.Temporal.Namespace, cfg.Temporal.TaskQueue)
 	}
-	if !cfg.Temporal.EnableEventBus {
-		t.Error("event bus should be enabled")
+	if cfg.Temporal.MaxConcurrentRuns < 1 || cfg.Temporal.HeartbeatTimeout <= 0 || cfg.Temporal.RunTimeout <= cfg.Temporal.HeartbeatTimeout {
+		t.Errorf("bad run limits: %+v", cfg.Temporal)
 	}
 }
 
@@ -307,6 +307,9 @@ temporal:
   host: "temporal:7233"
   namespace: custom
   task_queue: custom-tasks
+  max_concurrent_runs: 7
+  run_timeout: 90m
+  heartbeat_timeout: 2m
 web_ui:
   enabled: true
   static_path: ./static
@@ -336,6 +339,9 @@ projects:
 	}
 	if cfg.Temporal.Host != "temporal:7233" {
 		t.Errorf("got temporal host %q", cfg.Temporal.Host)
+	}
+	if cfg.Temporal.MaxConcurrentRuns != 7 || cfg.Temporal.RunTimeout != 90*time.Minute || cfg.Temporal.HeartbeatTimeout != 2*time.Minute {
+		t.Errorf("temporal limits not parsed: %+v", cfg.Temporal)
 	}
 	if len(cfg.Projects) != 1 {
 		t.Fatalf("expected 1 project, got %d", len(cfg.Projects))

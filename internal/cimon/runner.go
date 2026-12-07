@@ -210,3 +210,10 @@ func buildDescription(repo, workflowName string, run github.WorkflowRun) string 
 	sb.WriteString("*Auto-filed by the CI/CD monitor. A new bead will be filed if the failure recurs after this one is closed.*\n")
 	return sb.String()
 }
+
+// RunOnce checks every project once. A Temporal Schedule calls it; Start is
+// for standalone use.
+func (r *Runner) RunOnce(ctx context.Context) error {
+	r.sweep(ctx)
+	return nil
+}

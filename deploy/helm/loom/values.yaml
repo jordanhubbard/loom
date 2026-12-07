@@ -31,10 +31,11 @@ loom:
     httpPort: 8081
     grpcPort: 9090
     temporalHost: temporal:7233
-    temporalNamespace: default
-    temporalTaskQueue: loom-tasks
-    workflowExecutionTimeout: 24h
-    workflowTaskTimeout: 10s
+    temporalNamespace: loom          # registered on startup if missing
+    temporalTaskQueue: loom
+    temporalMaxConcurrentRuns: 3     # agent runs at once per Loom pod
+    temporalRunTimeout: 2h           # one agent run
+    temporalHeartbeatTimeout: 5m     # a silent run is retried after this
     maxConcurrentAgents: 10
     personaBasePath: ./personas
     heartbeatInterval: 30s

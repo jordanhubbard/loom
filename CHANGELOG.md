@@ -7,12 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- The workflow engine runs on Temporal (`internal/engine`). Each task is a durable `TaskWorkflow` that owns it from claim to close and applies the run policy: SHIP NOW, one fresh owner, then block. Each project has a `ProjectWorkflow` that orders ready tasks by deadline. Background jobs run on Temporal Schedules. Configure it with `temporal:` in `config.yaml` (`TEMPORAL_HOST`); docker compose now starts `temporal` and `temporal-ui` (port 8233).
+- `loomctl task run|reassign`, `loomctl engine runs|project`, and the matching endpoints `GET /api/v1/tasks/{id}/run`, `POST /api/v1/tasks/{id}/unblock|reassign`, `GET /api/v1/engine/runs` and `GET /api/v1/engine/projects/{id}`.
+
 ### Changed
+- `loomctl task unblock` signals the task's workflow; `--reset` keeps the old reopen-and-clear behaviour.
+- Agent conversations are saved after every iteration and on every early exit, so a retried run resumes where the last one stopped.
+- A running agent refreshes its `LastActive` every iteration, so maintenance no longer frees a busy agent after 5 minutes.
 - Tasks are virtual: `models.Task` (was `models.Bead`) lives in a central tracker behind the `internal/tasks` backend interface. GitHub Issues is the default backend (`tasks:` in `config.yaml`; per project `github_repo`, `task_backend`, `task_backend_options`, `task_prefix`; token from `$GITHUB_TOKEN`).
 - `/api/v1/tasks` is the canonical API; `/api/v1/beads` remains as an alias. `loomctl task` replaces `loomctl bead` (still an alias); `loomctl project reload-tasks` replaces `reset-beads` (still an alias).
 - Project bootstrap files one kickoff task with one owner instead of a PM → EM → TPM relay.
 
 ### Removed
+- The goroutine task executor (worker and watcher loops, zombie reclaim, recovery sweep, string-matched error history), the Ralph loop, and the tickers for maintenance, motivations, agent reviews, CI monitor, auto-merge and self-audit. Temporal does all of it.
 - `internal/beads`, the `bd` CLI and Dolt from the image, the `beads-sync` branch and worktree, `.beads/` as a data source, federation (`/api/v1/federation/*`), and the `beads:`, `beads_path`, `beads_branch` and `bead_prefix` settings.
 
 ## [0.1.26] - 2026-03-03

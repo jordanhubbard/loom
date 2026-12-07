@@ -85,3 +85,10 @@ func (r *Runner) runAudit(ctx context.Context) {
 		log.Printf("[SelfAudit] Filed %d new beads for project %s", len(newIDs), r.projectID)
 	}
 }
+
+// RunOnce runs one audit. A Temporal Schedule calls it; Start is for
+// standalone use.
+func (r *Runner) RunOnce(ctx context.Context) error {
+	r.runAudit(ctx)
+	return nil
+}

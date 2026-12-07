@@ -21,6 +21,7 @@ import (
 	"github.com/jordanhubbard/loom/internal/automerge"
 	"github.com/jordanhubbard/loom/internal/cimon"
 	internalconnectors "github.com/jordanhubbard/loom/internal/connectors"
+	"github.com/jordanhubbard/loom/internal/engine"
 	"github.com/jordanhubbard/loom/internal/hotreload"
 	"github.com/jordanhubbard/loom/internal/keymanager"
 	"github.com/jordanhubbard/loom/internal/loom"
@@ -120,49 +121,34 @@ func main() {
 		}
 	}
 
-	go arb.StartMaintenanceLoop(runCtx)
-
-	// Task executor: direct bead-claim → ExecuteTaskWithLoop loop per project.
-	// Bypasses Temporal, NATS, and the WorkerPool for reliable execution.
-	log.Printf("Starting task executor")
-	go arb.StartTaskExecutor(runCtx)
-
-	// Self-audit loop: periodically run build/test/lint and file beads for failures.
-	// Disabled by default via env var. Set SELF_AUDIT_INTERVAL_MINUTES to enable.
-	selfAuditInterval := 0
-	if interval := os.Getenv("SELF_AUDIT_INTERVAL_MINUTES"); interval != "" {
-		if n, err := fmt.Sscanf(interval, "%d", &selfAuditInterval); err == nil && n == 1 {
-			log.Printf("Self-audit enabled with %d minute interval", selfAuditInterval)
+	// Everything that runs on a schedule or works on tasks runs on Temporal:
+	// a workflow per project and per task, and Schedules for background jobs.
+	// Interval env vars of 0 (or unset, where the default is off) disable a job.
+	var jobs []engine.JobSpec
+	if n := envMinutes("SELF_AUDIT_INTERVAL_MINUTES", 0); n > 0 {
+		jobs = append(jobs, engine.JobSpec{Name: "self-audit", Every: time.Duration(n) * time.Minute, Timeout: 30 * time.Minute,
+			Run: audit.NewRunner("loom", ".", n, arb).RunOnce})
+	} else {
+		jobs = append(jobs, engine.JobSpec{Name: "self-audit", Disabled: true})
+	}
+	if n := envMinutes("AUTO_MERGE_INTERVAL_MINUTES", 0); n > 0 {
+		jobs = append(jobs, engine.JobSpec{Name: "auto-merge", Every: time.Duration(n) * time.Minute, Timeout: 15 * time.Minute,
+			Run: automerge.NewRunner(arb).RunOnce})
+	} else {
+		jobs = append(jobs, engine.JobSpec{Name: "auto-merge", Disabled: true})
+	}
+	if n := envMinutes("CI_MON_INTERVAL_MINUTES", 30); n > 0 {
+		jobs = append(jobs, engine.JobSpec{Name: "ci-monitor", Every: time.Duration(n) * time.Minute, Timeout: 15 * time.Minute,
+			Run: cimon.NewRunner(arb, arb, time.Duration(n)*time.Minute).RunOnce})
+	} else {
+		jobs = append(jobs, engine.JobSpec{Name: "ci-monitor", Disabled: true})
+	}
+	go func() {
+		if err := arb.StartEngine(runCtx, jobs); err != nil {
+			log.Printf("[Engine] not running: %v. I serve the API, but no task will run until Temporal is reachable and I'm restarted.", err)
 		}
-	}
-	if selfAuditInterval > 0 {
-		selfAuditRunner := audit.NewRunner("loom", ".", selfAuditInterval, arb)
-		go selfAuditRunner.Start(runCtx)
-	}
-
-	autoMergeInterval := 0
-	if interval := os.Getenv("AUTO_MERGE_INTERVAL_MINUTES"); interval != "" {
-		if n, err := fmt.Sscanf(interval, "%d", &autoMergeInterval); err == nil && n == 1 {
-			log.Printf("Auto-merge enabled with %d minute interval", autoMergeInterval)
-		}
-	}
-	if autoMergeInterval > 0 {
-		autoMergeRunner := automerge.NewRunner(arb)
-		go autoMergeRunner.Start(runCtx, time.Duration(autoMergeInterval)*time.Minute)
-	}
-
-	// CI/CD monitor: check GitHub Actions for failures every 30 minutes by default.
-	// Set CI_MON_INTERVAL_MINUTES=0 to disable.
-	ciMonInterval := 30
-	if interval := os.Getenv("CI_MON_INTERVAL_MINUTES"); interval != "" {
-		if n, err := fmt.Sscanf(interval, "%d", &ciMonInterval); err == nil && n == 1 {
-			log.Printf("CI monitor interval set to %d minutes", ciMonInterval)
-		}
-	}
-	if ciMonInterval > 0 {
-		ciMonRunner := cimon.NewRunner(arb, arb, time.Duration(ciMonInterval)*time.Minute)
-		go ciMonRunner.Start(runCtx)
-	}
+	}()
+	defer arb.StopEngine()
 
 	// Initialize auth manager (JWT + API key support)
 	authManager := auth.NewManager(cfg.Security.JWTSecret)
@@ -269,4 +255,18 @@ func printHelp() {
 	fmt.Println()
 	fmt.Println("Environment:")
 	fmt.Println("  LOOM_PASSWORD  Master password for UI login and key encryption")
+}
+
+// envMinutes reads an interval in minutes from the environment.
+func envMinutes(name string, def int) int {
+	v := os.Getenv(name)
+	if v == "" {
+		return def
+	}
+	var n int
+	if _, err := fmt.Sscanf(v, "%d", &n); err != nil {
+		log.Printf("%s=%q is not a number of minutes; using %d", name, v, def)
+		return def
+	}
+	return n
 }

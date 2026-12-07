@@ -22,6 +22,16 @@ database:
   type: sqlite
   path: ./data/loom.db  # Resolves to /app/data/loom.db in container, ./data/loom.db natively
 
+# Every task runs as a durable Temporal workflow, and background jobs run on
+# Temporal Schedules. With host empty I serve the API but run nothing.
+temporal:
+  host: ${TEMPORAL_HOST}        # e.g. temporal:7233 (docker compose sets it)
+  namespace: loom               # registered on startup if missing
+  task_queue: loom
+  max_concurrent_runs: 3        # agent runs at once on this instance (provider rate limits)
+  run_timeout: 2h               # one agent run
+  heartbeat_timeout: 5m         # a run silent this long is retried
+
 # Tasks live in a central tracker that every Loom instance shares. GitHub
 # Issues is the default: a project's tasks are the issues in its github_repo.
 # Override per project with task_backend / task_backend_options.
