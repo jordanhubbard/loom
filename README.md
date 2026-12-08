@@ -146,5 +146,6 @@ Default personas are available under `./personas/`:
 - `personas/default/cfo` — Cost and efficiency: token spend, model-tier routing, retry storms
 - `personas/default/remediation-specialist` — Fixes the root cause of stuck work
 - `personas/default/public-relations-manager` — Release notes, announcements, issue responses
+- `personas/default/personal-assistant` — Works for the human: files their requests, clears what's blocked on them, drafts what they send
 - `personas/default/housekeeping-bot` — Small cleanups: lint, dead code, dependency bumps
 

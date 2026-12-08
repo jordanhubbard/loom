@@ -57,6 +57,7 @@ agents:
     - devops-engineer
     - remediation-specialist
     - public-relations-manager
+    - personal-assistant
   pre_commit_checks:
     build: true
     vet: true
