@@ -1,5 +1,5 @@
 # Build stage
-FROM golang:1.25-bookworm AS builder
+FROM golang:1.26-bookworm AS builder
 
 # Build dependencies. Everything Loom ships is pure Go (CGO off).
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -68,9 +68,6 @@ COPY --from=builder /build/config.yaml /app/config.yaml
 
 # Copy personas directory
 COPY --from=builder /build/personas /app/personas
-
-# Copy workflows directory
-COPY --from=builder /build/workflows /app/workflows
 
 # Copy web static files
 COPY --from=builder /build/web/static /app/web/static

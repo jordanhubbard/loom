@@ -11,6 +11,7 @@ deploy/k8s/
 │   ├── postgresql.yaml      # PostgreSQL StatefulSet
 │   ├── pgbouncer.yaml       # Connection pooler
 │   ├── nats.yaml            # NATS with JetStream
+│   ├── temporal.yaml        # Temporal server: runs every task and background job
 │   ├── loom.yaml            # Loom control plane
 │   ├── connectors-service.yaml  # Connectors microservice
 │   └── kustomization.yaml
@@ -88,7 +89,4 @@ kubectl create secret generic loom-github \
 
 ## Scaling
 
-```bash
-kubectl scale deployment loom-agent-coder -n loom --replicas=3
-kubectl scale deployment loom-agent-reviewer -n loom --replicas=2
-```
+I run every agent inside the `loom` deployment, as Temporal activities. To run more work at once, raise `temporal.max_concurrent_runs` (agent runs per Loom process) and a project's `max_active_tasks`. LLM rate limits are usually the ceiling, not pods. See [The workflow engine](../developer/temporal.md).

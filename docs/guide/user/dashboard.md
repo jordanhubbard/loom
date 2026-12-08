@@ -32,4 +32,4 @@ When you're viewing all projects, I label each card with its project name so you
 
 ## Real-Time Updates
 
-I keep the dashboard current. Active workflows auto-refresh every 5 seconds. Agent status changes and task transitions come through via Server-Sent Events, so you'll see things move without hitting refresh. If something just happened, you'll know.
+I keep the dashboard current. Agent status changes and task transitions come through via Server-Sent Events, so you'll see things move without hitting refresh. If something just happened, you'll know.

@@ -334,6 +334,7 @@ func (s *Server) SetupRoutes() http.Handler {
 	// stays as an alias for existing clients and the web UI.
 	mux.Handle("/api/v1/tasks", tasksAlias(mux))
 	mux.Handle("/api/v1/tasks/", tasksAlias(mux))
+	mux.HandleFunc("/api/v1/engine/", s.handleEngine)
 	mux.HandleFunc("/api/v1/beads", s.handleBeads)
 	mux.HandleFunc("/api/v1/beads/", s.handleBead)
 
@@ -488,14 +489,6 @@ func (s *Server) SetupRoutes() http.Handler {
 	mux.HandleFunc("/api/v1/motivations/roles", s.handleMotivationRoles)
 	mux.HandleFunc("/api/v1/motivations/defaults", s.handleMotivationDefaults)
 
-	// Workflows (Phase 4 & 5)
-	mux.HandleFunc("/api/v1/workflows", s.handleWorkflows)
-	mux.HandleFunc("/api/v1/workflows/start", s.handleWorkflowStart)
-	mux.HandleFunc("/api/v1/workflows/", s.handleWorkflow)
-	mux.HandleFunc("/api/v1/workflows/executions", s.handleWorkflowExecutions)
-	mux.HandleFunc("/api/v1/workflows/analytics", s.handleWorkflowAnalytics)
-	mux.HandleFunc("/api/v1/beads/workflow", s.handleBeadWorkflow)
-
 	// Webhooks (external event integration)
 	mux.HandleFunc("/api/v1/webhooks/github", s.handleGitHubWebhook)
 	mux.HandleFunc("/api/v1/webhooks/openclaw", s.handleOpenClawWebhook)
@@ -509,8 +502,6 @@ func (s *Server) SetupRoutes() http.Handler {
 	mux.HandleFunc("/api/v1/import", s.handleImport)
 
 	// Project agent registration (called by containers on startup)
-	mux.HandleFunc("/api/v1/project-agents/", s.handleContainerAgents)
-	mux.HandleFunc("/api/v1/project-agents/register", s.handleContainerAgents)
 
 	// Apply middleware
 	handler := s.loggingMiddleware(mux)
@@ -718,7 +709,7 @@ func (s *Server) recordAPIFailure(r *http.Request, statusCode int) {
 	if err != nil {
 		return
 	}
-	// Tag it like every other auto-filed bug so AutoBugRouter routes it.
+	// Tag it like every other auto-filed bug.
 	if _, err := s.app.UpdateBead(bead.ID, map[string]interface{}{"tags": t.Tags}); err != nil {
 		log.Printf("[WARN] Failed to tag API-failure task %s: %v", bead.ID, err)
 	}
@@ -870,7 +861,6 @@ func (s *Server) authMiddleware(next http.Handler) http.Handler {
 			r.URL.Path == "/api/v1/chat/completions" ||
 			r.URL.Path == "/api/v1/pair" ||
 			r.URL.Path == "/api/v1/webhooks/openclaw" ||
-			strings.HasPrefix(r.URL.Path, "/api/v1/project-agents/") ||
 			strings.HasPrefix(r.URL.Path, "/static/") ||
 			strings.HasPrefix(r.URL.Path, "/api/v1/motivations/") {
 			next.ServeHTTP(w, r)

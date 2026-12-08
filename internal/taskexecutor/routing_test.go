@@ -119,6 +119,9 @@ func TestBuildBeadContextShipNow(t *testing.T) {
 }
 
 func TestRoleHintHasNoManagerDefault(t *testing.T) {
+	if got := roleHintForBead(&models.Task{Tags: []string{"errand"}}); got != "personal-assistant" {
+		t.Errorf("errand tag should hint personal-assistant, got %q", got)
+	}
 	if got := roleHintForBead(&models.Task{Title: "plain task"}); got != "" {
 		t.Errorf("untagged bead should have no role hint, got %q", got)
 	}

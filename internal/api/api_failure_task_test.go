@@ -4,21 +4,24 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
-	"github.com/jordanhubbard/loom/internal/dispatch"
 )
 
-// A failed API request is an auto-filed bug like any other, so the auto-bug
-// router has to pick it up and send it to a backend engineer.
-func TestAPIFailureTaskIsRoutedAsAutoFiledBug(t *testing.T) {
+// A failed API request is an auto-filed bug like any other: it carries the
+// same tags, so it's counted, filtered and routed with the rest.
+func TestAPIFailureTaskIsTaggedAsAutoFiledBug(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects", nil)
 	task := apiFailureTask(req, http.StatusInternalServerError, "GET /api/v1/projects 500")
 
-	info := dispatch.NewAutoBugRouter().AnalyzeBugForRouting(task)
-	if !info.ShouldRoute {
-		t.Fatalf("API-failure task was not routed: %s (tags %v)", info.RoutingReason, task.Tags)
+	tags := map[string]bool{}
+	for _, tag := range task.Tags {
+		tags[tag] = true
 	}
-	if info.PersonaHint != "backend-engineer" {
-		t.Errorf("PersonaHint = %q, want backend-engineer", info.PersonaHint)
+	for _, want := range []string{"auto-filed", "api-failure"} {
+		if !tags[want] {
+			t.Errorf("API-failure task tags %v lack %q", task.Tags, want)
+		}
+	}
+	if task.Priority != 0 {
+		t.Errorf("Priority = %d, want 0", task.Priority)
 	}
 }

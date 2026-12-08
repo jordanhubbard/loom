@@ -31,8 +31,13 @@ agents:
   heartbeat_interval: 30s
   file_lock_timeout: 10m
 
-dispatch:
-  max_hops: 20
+temporal:
+  host: ${TEMPORAL_HOST}        # empty: I serve the API but run no tasks
+  namespace: loom               # registered on startup if missing
+  task_queue: loom
+  max_concurrent_runs: 3        # agent runs at once on this instance
+  run_timeout: 2h               # one agent run
+  heartbeat_timeout: 5m         # a run silent this long is retried
 
 tasks:
   backend: github              # central tracker for every project; github is the default

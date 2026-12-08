@@ -20,6 +20,51 @@ services:
     ports:
       - "5432:5432"  # Expose for development/debugging
 
+  # Temporal runs my work: a durable workflow per task and per project, and
+  # Schedules for background jobs. It keeps its state in loom-postgresql
+  # (databases temporal and temporal_visibility, created on first start).
+  temporal:
+    image: temporalio/auto-setup:1.29.7
+    container_name: temporal
+    restart: unless-stopped
+    depends_on:
+      loom-postgresql:
+        condition: service_healthy
+    environment:
+      - DB=postgres12
+      - DB_PORT=5432
+      - POSTGRES_SEEDS=loom-postgresql
+      - POSTGRES_USER=loom
+      - POSTGRES_PWD=loom
+      - DBNAME=temporal
+      - VISIBILITY_DBNAME=temporal_visibility
+      - DEFAULT_NAMESPACE=loom
+    networks:
+      - loom-network
+    ports:
+      - "7233:7233"
+    healthcheck:
+      test: ["CMD-SHELL", "temporal operator cluster health --address temporal:7233 | grep -q SERVING"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Temporal's web UI: every task's history, its owner, runs and signals.
+  temporal-ui:
+    image: temporalio/ui:2.59.0
+    container_name: temporal-ui
+    restart: unless-stopped
+    depends_on:
+      - temporal
+    environment:
+      - TEMPORAL_ADDRESS=temporal:7233
+      - TEMPORAL_DEFAULT_NAMESPACE=loom
+    networks:
+      - loom-network
+    ports:
+      - "8233:8080"
+
   # NATS message bus with JetStream for inter-service communication
   nats:
     image: nats:2.10-alpine
@@ -86,6 +131,8 @@ services:
         condition: service_healthy
       pgbouncer:
         condition: service_healthy
+      temporal:
+        condition: service_healthy
       # NOTE: no LLM provider is listed here — Loom is provider-agnostic.
       # Set LOOM_PROVIDER_URL to any OpenAI-compatible endpoint. Loom's
       # heartbeat loop retries provider health until the endpoint is ready.
@@ -99,6 +146,7 @@ services:
       - TZ=UTC
       - NATS_URL=nats://nats:4222
       - CONFIG_PATH=/app/config.yaml
+      - TEMPORAL_HOST=temporal:7233                 # the workflow engine; empty = run no tasks
       - DOLT_PORT=3307
       - DB_TYPE=postgres
       - POSTGRES_HOST=pgbouncer
@@ -136,108 +184,6 @@ services:
     labels:
       linkerd.io/inject: enabled
 
-  # Agent Service: Coder -- subscribes to loom.tasks.*.coder
-  loom-agent-coder:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: loom:latest
-    restart: unless-stopped
-    depends_on:
-      nats:
-        condition: service_healthy
-      loom:
-        condition: service_healthy
-    environment:
-      - PROJECT_ID=${PROJECT_ID:-loom}
-      - CONTROL_PLANE_URL=http://loom:8080
-      - NATS_URL=nats://nats:4222
-      - AGENT_ROLE=coder
-      - PROVIDER_ENDPOINT=${PROVIDER_ENDPOINT:-}    # required for agents: OpenAI-compatible URL (e.g. http://host.docker.internal:8080/v1)
-      - PROVIDER_MODEL=${PROVIDER_MODEL:-qwen3-235b-a22b}
-      - PROVIDER_API_KEY=${PROVIDER_API_KEY:-}      # required for agents: API key for PROVIDER_ENDPOINT
-      - ACTION_LOOP_ENABLED=true
-      - MAX_LOOP_ITERATIONS=25
-      - WORK_DIR=/workspace
-      - OTEL_ENDPOINT=otel-collector:4317
-    networks:
-      - loom-network
-    volumes:
-      - agent-coder-workspace:/workspace
-    entrypoint: ["/app/loom-project-agent"]
-    labels:
-      linkerd.io/inject: enabled
-    deploy:
-      replicas: ${CODER_REPLICAS:-1}
-
-  # Agent Service: Reviewer -- subscribes to loom.reviews.*
-  loom-agent-reviewer:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: loom:latest
-    restart: unless-stopped
-    depends_on:
-      nats:
-        condition: service_healthy
-      loom:
-        condition: service_healthy
-    environment:
-      - PROJECT_ID=${PROJECT_ID:-loom}
-      - CONTROL_PLANE_URL=http://loom:8080
-      - NATS_URL=nats://nats:4222
-      - AGENT_ROLE=reviewer
-      - PROVIDER_ENDPOINT=${PROVIDER_ENDPOINT:-}    # required for agents: OpenAI-compatible URL
-      - PROVIDER_MODEL=${PROVIDER_MODEL:-qwen3-235b-a22b}
-      - PROVIDER_API_KEY=${PROVIDER_API_KEY:-}      # required for agents: API key for PROVIDER_ENDPOINT
-      - ACTION_LOOP_ENABLED=true
-      - MAX_LOOP_ITERATIONS=15
-      - WORK_DIR=/workspace
-      - OTEL_ENDPOINT=otel-collector:4317
-    networks:
-      - loom-network
-    volumes:
-      - agent-reviewer-workspace:/workspace
-    entrypoint: ["/app/loom-project-agent"]
-    labels:
-      linkerd.io/inject: enabled
-    deploy:
-      replicas: ${REVIEWER_REPLICAS:-1}
-
-  # Agent Service: QA -- subscribes to loom.tasks.*.qa
-  loom-agent-qa:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: loom:latest
-    restart: unless-stopped
-    depends_on:
-      nats:
-        condition: service_healthy
-      loom:
-        condition: service_healthy
-    environment:
-      - PROJECT_ID=${PROJECT_ID:-loom}
-      - CONTROL_PLANE_URL=http://loom:8080
-      - NATS_URL=nats://nats:4222
-      - AGENT_ROLE=qa
-      - PROVIDER_ENDPOINT=${PROVIDER_ENDPOINT:-}    # required for agents: OpenAI-compatible URL
-      - PROVIDER_MODEL=${PROVIDER_MODEL:-qwen3-235b-a22b}
-      - PROVIDER_API_KEY=${PROVIDER_API_KEY:-}      # required for agents: API key for PROVIDER_ENDPOINT
-      - ACTION_LOOP_ENABLED=true
-      - MAX_LOOP_ITERATIONS=10
-      - WORK_DIR=/workspace
-      - OTEL_ENDPOINT=otel-collector:4317
-    networks:
-      - loom-network
-    volumes:
-      - agent-qa-workspace:/workspace
-    entrypoint: ["/app/loom-project-agent"]
-    labels:
-      linkerd.io/inject: enabled
-    deploy:
-      replicas: ${QA_REPLICAS:-1}
-
   # Connectors microservice — manages external service integrations via gRPC
   connectors-service:
     build:
@@ -271,41 +217,6 @@ services:
       retries: 3
     labels:
       linkerd.io/inject: enabled
-
-  # Agent Service: Public Relations Manager -- monitors GitHub issues and PRs
-  loom-agent-pr-manager:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: loom:latest
-    restart: unless-stopped
-    depends_on:
-      nats:
-        condition: service_healthy
-      loom:
-        condition: service_healthy
-    environment:
-      - PROJECT_ID=${PROJECT_ID:-loom}
-      - CONTROL_PLANE_URL=http://loom:8080
-      - NATS_URL=nats://nats:4222
-      - AGENT_ROLE=public-relations-manager
-      - PROVIDER_ENDPOINT=${PROVIDER_ENDPOINT:-}    # required for agents: OpenAI-compatible URL
-      - PROVIDER_MODEL=${PROVIDER_MODEL:-qwen3-235b-a22b}
-      - PROVIDER_API_KEY=${PROVIDER_API_KEY:-}      # required for agents: API key for PROVIDER_ENDPOINT
-      - ACTION_LOOP_ENABLED=true
-      - MAX_LOOP_ITERATIONS=20
-      - WORK_DIR=/workspace
-      - OTEL_ENDPOINT=otel-collector:4317
-      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
-    networks:
-      - loom-network
-    volumes:
-      - agent-pr-manager-workspace:/workspace
-    entrypoint: ["/app/loom-project-agent"]
-    labels:
-      linkerd.io/inject: enabled
-    deploy:
-      replicas: ${PR_MANAGER_REPLICAS:-1}
 
   loom-test:
     build:
@@ -425,7 +336,3 @@ volumes:
   prometheus-data:
   grafana-data:
   loki-data:
-  agent-coder-workspace:
-  agent-reviewer-workspace:
-  agent-qa-workspace:
-  agent-pr-manager-workspace:

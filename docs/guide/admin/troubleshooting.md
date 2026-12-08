@@ -45,22 +45,13 @@ docker compose exec loom ssh -T git@github.com
 
 If a task stays in `in_progress` indefinitely:
 
-1. Check the agent working on it in the Agents tab
+1. Check its run: `loomctl task run <id>` shows phase, owner, runs and deadline; the Temporal UI (http://localhost:8233) shows its full history
 2. Use the **Redispatch** button in the task modal
-3. If repeated redispatches fail, the max_hops limit (20) triggers CEO escalation
+3. An owner gets 4 unfinished runs, then one fresh owner gets 4 more; after that I block the task for a person. `loomctl task unblock <id>` restarts it
 
 ### Out of memory
 
-Agent containers may need more memory for large codebases:
-
-```yaml
-# docker-compose.yml
-loom-agent-coder:
-  deploy:
-    resources:
-      limits:
-        memory: 4G
-```
+Builds and tests run in the project's workspace container (`loom-project-<id>`), which I start without a memory limit. If the host runs out, give Docker more memory or lower `temporal.max_concurrent_runs` so fewer agent runs overlap.
 
 ## Diagnostic Commands
 

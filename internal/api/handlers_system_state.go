@@ -64,16 +64,8 @@ func (s *Server) handleSystemState(w http.ResponseWriter, r *http.Request) {
 		"providers":      providers,
 	}
 
-	// ── Dispatch queue ─────────────────────────────────────────────────────
-	var dispatchQueue map[string]interface{}
-	if d := app.GetDispatcher(); d != nil {
-		status := d.GetSystemStatus()
-		dispatchQueue = map[string]interface{}{
-			"state":      string(status.State),
-			"reason":     status.Reason,
-			"updated_at": status.UpdatedAt,
-		}
-	}
+	// ── Engine ─────────────────────────────────────────────────────────────
+	engineState := s.engineStatus()
 
 	// ── Projects ───────────────────────────────────────────────────────────
 	type projectInfo struct {
@@ -110,31 +102,6 @@ func (s *Server) handleSystemState(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// ── Swarm members ──────────────────────────────────────────────────────
-	type memberInfo struct {
-		ServiceID   string   `json:"service_id"`
-		ServiceType string   `json:"service_type"`
-		InstanceID  string   `json:"instance_id"`
-		Roles       []string `json:"roles"`
-		ProjectIDs  []string `json:"project_ids"`
-		Status      string   `json:"status"`
-		LastSeen    string   `json:"last_seen"`
-	}
-	var members []memberInfo
-	if sm := app.GetSwarmManager(); sm != nil {
-		for _, m := range sm.GetMembers() {
-			members = append(members, memberInfo{
-				ServiceID:   m.ServiceID,
-				ServiceType: m.ServiceType,
-				InstanceID:  m.InstanceID,
-				Roles:       m.Roles,
-				ProjectIDs:  m.ProjectIDs,
-				Status:      m.Status,
-				LastSeen:    m.LastSeen.UTC().Format(time.RFC3339),
-			})
-		}
-	}
-
 	// ── Recent errors ──────────────────────────────────────────────────────
 	type errorEntry struct {
 		Timestamp string `json:"timestamp"`
@@ -155,12 +122,11 @@ func (s *Server) handleSystemState(w http.ResponseWriter, r *http.Request) {
 
 	// ── Assemble response ──────────────────────────────────────────────────
 	state := map[string]interface{}{
-		"timestamp":      now.Format(time.RFC3339),
-		"control_plane":  controlPlane,
-		"dispatch_queue": dispatchQueue,
-		"projects":       projectInfos,
-		"swarm_members":  members,
-		"recent_errors":  recentErrors,
+		"timestamp":     now.Format(time.RFC3339),
+		"control_plane": controlPlane,
+		"engine":        engineState,
+		"projects":      projectInfos,
+		"recent_errors": recentErrors,
 	}
 
 	s.respondJSON(w, http.StatusOK, state)

@@ -30,7 +30,7 @@ cp .env.example .env
 make start
 ```
 
-This builds the containers and starts the full stack (Loom, PostgreSQL, NATS).
+This builds the containers and starts the full stack (Loom, PostgreSQL, Temporal, NATS).
 Wait about 30 seconds for everything to initialize, then open:
 
 - **Loom UI**: http://localhost:8080
@@ -97,7 +97,7 @@ Add this key as a **deploy key with write access** in your git hosting service:
 - **GitHub**: Repository Settings > Deploy keys > Add deploy key
 - **GitLab**: Settings > Repository > Deploy keys
 
-Loom will clone the repository on the next dispatch cycle.
+Loom will clone the repository before it runs the project's next task.
 
 ## 5. Use the CEO Dashboard
 

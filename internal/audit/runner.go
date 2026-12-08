@@ -3,7 +3,6 @@ package audit
 import (
 	"context"
 	"log"
-	"time"
 )
 
 type Runner struct {
@@ -12,7 +11,6 @@ type Runner struct {
 	intervalMinutes int
 	activity        *SelfAuditActivity
 	beadCreator     BeadCreator
-	stopCh          chan struct{}
 }
 
 func NewRunner(projectID, projectPath string, intervalMinutes int, beadCreator BeadCreator) *Runner {
@@ -25,30 +23,7 @@ func NewRunner(projectID, projectPath string, intervalMinutes int, beadCreator B
 		intervalMinutes: intervalMinutes,
 		activity:        NewSelfAuditActivity(projectPath),
 		beadCreator:     beadCreator,
-		stopCh:          make(chan struct{}),
 	}
-}
-
-func (r *Runner) Start(ctx context.Context) {
-	log.Printf("[SelfAudit] Starting for project %s, interval %dm", r.projectID, r.intervalMinutes)
-
-	ticker := time.NewTicker(time.Duration(r.intervalMinutes) * time.Minute)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-r.stopCh:
-			return
-		case <-ticker.C:
-			r.runAudit(ctx)
-		}
-	}
-}
-
-func (r *Runner) Stop() {
-	close(r.stopCh)
 }
 
 func (r *Runner) runAudit(ctx context.Context) {
@@ -84,4 +59,11 @@ func (r *Runner) runAudit(ctx context.Context) {
 	if len(newIDs) > 0 {
 		log.Printf("[SelfAudit] Filed %d new beads for project %s", len(newIDs), r.projectID)
 	}
+}
+
+// RunOnce runs one audit. A Temporal Schedule calls it; Start is for
+// standalone use.
+func (r *Runner) RunOnce(ctx context.Context) error {
+	r.runAudit(ctx)
+	return nil
 }

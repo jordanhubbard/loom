@@ -16,8 +16,9 @@ data:
       host: {{ include "loom.temporalHost" . }}
       namespace: {{ .Values.loom.config.temporalNamespace }}
       task_queue: {{ .Values.loom.config.temporalTaskQueue }}
-      workflow_execution_timeout: {{ .Values.loom.config.workflowExecutionTimeout }}
-      workflow_task_timeout: {{ .Values.loom.config.workflowTaskTimeout }}
+      max_concurrent_runs: {{ .Values.loom.config.temporalMaxConcurrentRuns }}
+      run_timeout: {{ .Values.loom.config.temporalRunTimeout }}
+      heartbeat_timeout: {{ .Values.loom.config.temporalHeartbeatTimeout }}
     agents:
       max_concurrent: {{ .Values.loom.config.maxConcurrentAgents }}
       default_persona_path: {{ .Values.loom.config.personaBasePath }}

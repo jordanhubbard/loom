@@ -345,38 +345,7 @@ func TestHandleCacheRecommendations_MethodNotAllowed(t *testing.T) {
 }
 
 // ============================================================
-// Workflow handler method tests
 // ============================================================
-
-func TestHandleWorkflows_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows", nil)
-	w := httptest.NewRecorder()
-	s.handleWorkflows(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestHandleWorkflowExecutions_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/executions", nil)
-	w := httptest.NewRecorder()
-	s.handleWorkflowExecutions(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestHandleWorkflowAnalytics_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/workflows/analytics", nil)
-	w := httptest.NewRecorder()
-	s.handleWorkflowAnalytics(w, req)
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
 
 // ============================================================
 // Motivation handler method tests
@@ -1051,48 +1020,6 @@ func TestHandleProjectComments_PostMissingFields(t *testing.T) {
 	}
 }
 
-func TestHandleProjectAgents_MethodNotAllowed(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/p1/agents", nil)
-	w := httptest.NewRecorder()
-	s.handleProjectAgents(w, req, "p1")
-	if w.Code != http.StatusMethodNotAllowed {
-		t.Fatalf("expected 405, got %d", w.Code)
-	}
-}
-
-func TestHandleProjectAgents_InvalidBody(t *testing.T) {
-	s := newTestServer()
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader("bad"))
-	w := httptest.NewRecorder()
-	s.handleProjectAgents(w, req, "p1")
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestHandleProjectAgents_MissingAgentID(t *testing.T) {
-	s := newTestServer()
-	body := `{"action":"assign"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	s.handleProjectAgents(w, req, "p1")
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", w.Code)
-	}
-}
-
-func TestHandleProjectAgents_BadAction(t *testing.T) {
-	s := newTestServer()
-	body := `{"agent_id":"a1","action":"invalid"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader(body))
-	w := httptest.NewRecorder()
-	s.handleProjectAgents(w, req, "p1")
-	if w.Code != http.StatusBadRequest {
-		t.Fatalf("expected 400, got %d", w.Code)
-	}
-}
-
 func TestHandleProjectState_MethodNotAllowed(t *testing.T) {
 	s := newTestServer()
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/state", nil)
@@ -1476,5 +1403,47 @@ func TestRespondJSON_WithNestedStruct(t *testing.T) {
 	var result map[string]interface{}
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestHandleProjectAgents_MethodNotAllowed(t *testing.T) {
+	s := newTestServer()
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/projects/p1/agents", nil)
+	w := httptest.NewRecorder()
+	s.handleProjectAgents(w, req, "p1")
+	if w.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405, got %d", w.Code)
+	}
+}
+
+func TestHandleProjectAgents_InvalidBody(t *testing.T) {
+	s := newTestServer()
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader("bad"))
+	w := httptest.NewRecorder()
+	s.handleProjectAgents(w, req, "p1")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+}
+
+func TestHandleProjectAgents_MissingAgentID(t *testing.T) {
+	s := newTestServer()
+	body := `{"action":"assign"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	s.handleProjectAgents(w, req, "p1")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+}
+
+func TestHandleProjectAgents_BadAction(t *testing.T) {
+	s := newTestServer()
+	body := `{"agent_id":"a1","action":"invalid"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/v1/projects/p1/agents", strings.NewReader(body))
+	w := httptest.NewRecorder()
+	s.handleProjectAgents(w, req, "p1")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
 	}
 }

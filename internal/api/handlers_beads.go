@@ -154,6 +154,12 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(path, "/")
 	id := parts[0]
 
+	// Engine: live run state, unblock, reassign.
+	if len(parts) > 1 && (parts[1] == "run" || parts[1] == "unblock" || parts[1] == "reassign") {
+		s.handleTaskEngine(w, r, id, parts[1])
+		return
+	}
+
 	// Handle /conversation endpoint
 	if len(parts) > 1 && parts[1] == "conversation" {
 		s.handleBeadConversation(w, r)
@@ -250,6 +256,10 @@ func (s *Server) handleBead(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
+		// If its workflow is parked, release it with a fresh owner now
+		// instead of waiting for its next tracker check.
+		_ = s.app.UnblockTask(r.Context(), id, "api", "redispatch: "+req.Reason, true)
+		s.app.WakeProject(bead.ProjectID)
 		s.respondJSON(w, http.StatusOK, bead)
 		return
 	}

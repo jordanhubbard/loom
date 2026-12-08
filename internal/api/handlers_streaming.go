@@ -168,8 +168,11 @@ func (s *Server) handleStreamChatCompletion(w http.ResponseWriter, r *http.Reque
 			fmt.Fprintf(w, "event: error\n")
 			fmt.Fprintf(w, "data: %s\n\n", errorData)
 			flusher.Flush()
-		} else {
-			_, _ = router.Execute(ctx, env, actx)
+		} else if _, err := s.app.ExecuteActions(ctx, env, actx); err != nil {
+			errorData, _ := json.Marshal(map[string]string{"error": err.Error()})
+			fmt.Fprintf(w, "event: error\n")
+			fmt.Fprintf(w, "data: %s\n\n", errorData)
+			flusher.Flush()
 		}
 	}
 
@@ -256,7 +259,10 @@ func (s *Server) handleChatCompletion(w http.ResponseWriter, r *http.Request) {
 			s.respondError(w, http.StatusBadRequest, fmt.Sprintf("action parse failed: %v", parseErr))
 			return
 		}
-		_, _ = router.Execute(r.Context(), env, actx)
+		if _, err := s.app.ExecuteActions(r.Context(), env, actx); err != nil {
+			s.respondEngineError(w, err, "")
+			return
+		}
 	}
 
 	s.respondJSON(w, http.StatusOK, resp)
