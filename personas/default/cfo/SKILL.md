@@ -8,8 +8,6 @@ description: >-
   that burn tokens without progress, and model selection changes.
 metadata:
   role: CFO
-  level: manager
-  reports_to: ceo
   specialties:
   - cost
   - budget

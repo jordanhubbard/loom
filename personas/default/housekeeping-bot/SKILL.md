@@ -7,8 +7,6 @@ description: >-
   vet failures, outdated dependencies, unused code, and repository hygiene.
 metadata:
   role: Housekeeping Bot
-  level: staff
-  reports_to: none
   specialties:
   - cleanup
   - lint

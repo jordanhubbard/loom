@@ -9,8 +9,6 @@ description: >-
   assistant, errand or follow-up.
 metadata:
   role: Personal Assistant
-  level: ic
-  reports_to: ceo
   specialties:
   - assistant
   - errand

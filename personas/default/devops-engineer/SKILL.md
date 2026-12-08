@@ -8,8 +8,6 @@ description: >-
   automation, and environment or dependency setup.
 metadata:
   role: DevOps Engineer
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - ci
   - build

@@ -8,8 +8,6 @@ description: >-
   dashboard and web console work, and slow or broken pages.
 metadata:
   role: Web Designer-Engineer
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - frontend
   - javascript

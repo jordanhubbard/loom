@@ -9,8 +9,6 @@ description: >-
   integration failures.
 metadata:
   role: QA Engineer
-  level: ic
-  reports_to: engineering-manager
   specialties:
   - testing
   - tests
