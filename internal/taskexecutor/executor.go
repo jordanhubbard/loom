@@ -387,6 +387,8 @@ func roleHintForBead(bead *models.Task) string {
 			return "project-manager"
 		case "remediation", "stuck", "meta":
 			return "remediation-specialist"
+		case "assistant", "errand", "follow-up", "followup":
+			return "personal-assistant"
 		}
 	}
 

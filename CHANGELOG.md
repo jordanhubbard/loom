@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A `personal-assistant` role (Lee Marlowe) that works for the person running Loom: it turns their requests into tasks, clears tasks blocked for a person that don't need one, chases overdue work they asked for, and drafts messages for them to send. Tags `assistant`, `errand` and `follow-up` route to it.
 - The workflow engine runs on Temporal (`internal/engine`). Each task is a durable `TaskWorkflow` that owns it from claim to close and applies the run policy: SHIP NOW, one fresh owner, then block. Each project has a `ProjectWorkflow` that orders ready tasks by deadline. Background jobs run on Temporal Schedules. Configure it with `temporal:` in `config.yaml` (`TEMPORAL_HOST`); docker compose now starts `temporal` and `temporal-ui` (port 8233).
 - Work a person asks for directly runs through the engine as a `RequestWorkflow`: the actions a chat, pair or REPL reply proposes, and `POST /api/v1/work` prompts. Each runs in the project's checkout behind any agent run; one that waits over two minutes gets HTTP 409.
 - Schedules for `provider-health`, `connector-health` and `decision-timeouts`. Adding or changing a provider triggers `provider-health` at once.
