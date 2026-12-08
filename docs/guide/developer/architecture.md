@@ -21,7 +21,7 @@ Loom is a comprehensive agent orchestration platform that:
 - **NEW (v1.5)**: Multi-turn action loop engine with iterative LLM feedback
 - **NEW (v1.5)**: Pair-programming mode for interactive human-agent chat
 - **NEW (v2.0)**: TokenHub-only architecture
-- **NEW (v2.1)**: Temporal removed — Ralph Loop runs as plain Go goroutine ticker
+- **NEW (v2.2)**: Every task and background job runs on Temporal; the dispatcher, Ralph Loop and YAML workflow DSL are gone
 
 ## Core Components
 
@@ -60,31 +60,28 @@ Loom is a comprehensive agent orchestration platform that:
 
 See [Task backends](task-backends.md).
 
-### 3. Task Executor
+### 3. Engine (Temporal)
 
-**Purpose**: Claim tasks and execute agent work loops
+**Purpose**: Decide who runs what, when, and what happens after each run
+
+**Key Files**:
+- `internal/engine/project_workflow.go`: one `ProjectWorkflow` per project; starts a `TaskWorkflow` for each ready task up to the project's capacity
+- `internal/engine/task_workflow.go`: one `TaskWorkflow` per task; claims, routes, runs the owner and applies the run policy (`internal/engine/policy.go`)
+- `internal/engine/requests.go`: `RequestWorkflow` runs actions proposed by chat, pair, REPL and `POST /api/v1/work` in the project's checkout, one at a time with agent runs
+- `internal/engine/jobs.go` and `internal/loom/loom_engine.go`: `JobWorkflow` and the Schedules that run the background jobs (maintenance, motivations, agent reviews, provider and connector health, decision timeouts, CI monitor, auto-merge, self-audit)
+
+See [The workflow engine](temporal.md).
+
+### 4. Task Executor
+
+**Purpose**: Run one agent on one task
 
 **Key Files**:
 - `internal/taskexecutor/executor.go`
 
 **Concepts**:
-- Direct executor, no external workflow engine
-- One goroutine per project, claims open tasks and runs the agent loop
-- Tracks error history for loop detection and auto-blocking
-
-### 4. Ralph Loop (Maintenance)
-
-**Purpose**: Periodic system health maintenance
-
-**Key Files**:
-- `internal/ralph/ralph.go`
-
-**Implementation**: Plain `time.NewTicker` goroutine, runs every 10 seconds.
-
-**Phases**:
-1. Reset stuck/zombie agents
-2. Auto-block tasks stuck in error loops
-3. Auto-recover provider-blocked tasks
+- Builds the prompt, picks the provider and drives the worker's action loop to a terminal reason
+- Runs inside the engine's `RunAgent` activity; scheduling is the engine's job
 
 ### 5. EventBus
 
@@ -110,14 +107,7 @@ See [Task backends](task-backends.md).
 - **Health**: Checked every 30 seconds
 - **Model**: The specific model to use for completions
 
-### 7. Dispatcher
-
-**Purpose**: Match ready tasks to available agents
-
-**Key Files**:
-- `internal/dispatch/dispatcher.go`
-
-### 8. API Layer
+### 7. API Layer
 
 **Purpose**: HTTP REST API for all UI and CLI interactions
 
@@ -135,6 +125,8 @@ HTTP API (internal/api/)
     ↓
 Loom Core (internal/loom/)
     ↓
+Temporal: ProjectWorkflow → TaskWorkflow (internal/engine/)
+    ↓
 TaskExecutor (internal/taskexecutor/)
     ↓
 Agent Worker (internal/agent/)
@@ -149,21 +141,21 @@ Git commit or PR / task close in the tracker
 ```mermaid
 flowchart LR
     UI[Web UI] --> API[Control Plane API]
-    API --> TE[Task Executor]
+    API --> TS[Temporal]
     API --> PG[(PostgreSQL)]
     API --> TR[(Task tracker<br/>GitHub Issues)]
-    TE --> A1[Agent Worker 1]
-    TE --> A2[Agent Worker 2]
-    A1 --> TH[TokenHub]
-    A2 --> TH
+    TS --> W[Engine worker<br/>in loom]
+    W --> TH[TokenHub]
+    W --> WS[Project workspace<br/>loom-project-id]
 ```
 
 The Docker Compose stack includes:
-- `loom` — Control plane (API + Task Executor + Ralph Loop)
+- `loom` — Control plane (API + Temporal worker)
+- `temporal`, `temporal-ui` — Workflow engine and its UI (port 8233)
 - `loom-postgresql` — Application database
 - `pgbouncer` — Connection pooler
-- `nats` — Message bus (NATS JetStream)
-- `loom-project-{id}` — Per-project agent containers
+- `nats` — Event transport (NATS JetStream)
+- `loom-project-{id}` — Per-project workspace server holding the checkout (`/exec`, `/files/*`, `/git/*`)
 
 ## State Persistence
 

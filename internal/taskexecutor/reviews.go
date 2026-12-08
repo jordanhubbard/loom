@@ -14,7 +14,9 @@ import (
 )
 
 const (
-	reviewInterval    = 7 * 24 * time.Hour
+	reviewInterval = 7 * 24 * time.Hour
+	// ReviewInterval is how often agents are reviewed (a Temporal Schedule).
+	ReviewInterval    = reviewInterval
 	fireThreshold     = 2 // Consecutive D/F cycles before termination
 	minBeadsForReview = 3
 )
@@ -79,30 +81,6 @@ func (rm *ReviewManager) SetCEOEscalator(esc CEOEscalator) {
 	rm.mu.Lock()
 	defer rm.mu.Unlock()
 	rm.ceoEscalator = esc
-}
-
-// StartReviewLoop runs the weekly performance review cycle.
-func (rm *ReviewManager) StartReviewLoop(ctx context.Context) {
-	log.Printf("[Reviews] Performance review system started (interval: %v)", reviewInterval)
-
-	select {
-	case <-ctx.Done():
-		return
-	case <-time.After(24 * time.Hour):
-	}
-
-	rm.RunReviewCycle(ctx)
-
-	ticker := time.NewTicker(reviewInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			rm.RunReviewCycle(ctx)
-		}
-	}
 }
 
 // RunReviewCycle reviews all agents and takes action on poor performers.

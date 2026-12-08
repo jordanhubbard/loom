@@ -44,30 +44,3 @@ spec:
   storageClassName: {{ $sc }}
   {{- end }}
 {{- end }}
-
----
-{{- range $role, $cfg := .Values.agents.roles }}
-{{- if and $.Values.agents.enabled $cfg.enabled $cfg.persistence.enabled }}
-apiVersion: v1
-kind: PersistentVolumeClaim
-metadata:
-  name: {{ include "loom.fullname" $ }}-agent-{{ $role }}-workspace
-  namespace: {{ $.Release.Namespace }}
-  labels:
-    {{- include "loom.labels" $ | nindent 4 }}
-    app.kubernetes.io/component: agent-{{ $role }}
-  annotations:
-    helm.sh/resource-policy: keep
-spec:
-  accessModes:
-    - ReadWriteOnce
-  resources:
-    requests:
-      storage: {{ $cfg.persistence.size }}
-  {{- $sc := $cfg.persistence.storageClass | default $.Values.global.storageClass }}
-  {{- if $sc }}
-  storageClassName: {{ $sc }}
-  {{- end }}
----
-{{- end }}
-{{- end }}

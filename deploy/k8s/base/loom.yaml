@@ -22,10 +22,11 @@ data:
       type: postgres
     temporal:
       host: temporal:7233
-      namespace: default
-      task_queue: loom-tasks
-      workflow_execution_timeout: 24h
-      workflow_task_timeout: 10s
+      namespace: loom
+      task_queue: loom
+      max_concurrent_runs: 3
+      run_timeout: 2h
+      heartbeat_timeout: 5m
     agents:
       max_concurrent: 10
       default_persona_path: ./personas
@@ -127,7 +128,7 @@ spec:
             - name: TEMPORAL_HOST
               value: temporal:7233
             - name: TEMPORAL_NAMESPACE
-              value: default
+              value: loom
             - name: NATS_URL
               value: nats://nats:4222
             - name: DB_TYPE

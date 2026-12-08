@@ -16,7 +16,6 @@ import (
 type Manager struct {
 	registry      *Registry
 	configPath    string
-	healthTicker  *time.Ticker
 	healthResults map[string]ConnectorStatus
 	mu            sync.RWMutex
 	ctx           context.Context
@@ -128,7 +127,7 @@ func (m *Manager) CreateDefaultConfig() error {
 
 	// Ensure directory exists
 	dir := filepath.Dir(m.configPath)
-	if err := os.MkdirAll(dir, 0755); err != nil {
+	if err := os.MkdirAll(dir, 0750); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
 
@@ -138,7 +137,7 @@ func (m *Manager) CreateDefaultConfig() error {
 		return fmt.Errorf("failed to marshal default config: %w", err)
 	}
 
-	if err := os.WriteFile(m.configPath, data, 0644); err != nil {
+	if err := os.WriteFile(m.configPath, data, 0600); err != nil {
 		return fmt.Errorf("failed to write default config: %w", err)
 	}
 
@@ -171,7 +170,7 @@ func (m *Manager) SaveConfig() error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	if err := os.WriteFile(m.configPath, data, 0644); err != nil {
+	if err := os.WriteFile(m.configPath, data, 0600); err != nil {
 		return fmt.Errorf("failed to write config: %w", err)
 	}
 
@@ -244,25 +243,11 @@ func (m *Manager) ListConnectorsByType(connectorType ConnectorType) []Connector 
 	return m.registry.ListByType(connectorType)
 }
 
-// StartHealthMonitoring begins periodic health checks for all connectors
-func (m *Manager) StartHealthMonitoring(interval time.Duration) {
-	m.healthTicker = time.NewTicker(interval)
-
-	go func() {
-		// Do initial health check
-		m.checkAllHealth()
-
-		for {
-			select {
-			case <-m.healthTicker.C:
-				m.checkAllHealth()
-			case <-m.ctx.Done():
-				return
-			}
-		}
-	}()
-
-	log.Printf("Started connector health monitoring (interval: %v)", interval)
+// CheckHealth probes every connector and records the results. The engine's
+// connector-health Schedule calls it.
+func (m *Manager) CheckHealth(ctx context.Context) error {
+	m.checkAllHealth()
+	return nil
 }
 
 func (m *Manager) checkAllHealth() {
@@ -326,10 +311,6 @@ func (m *Manager) UpdateConnector(id string, cfg Config) error {
 // Close shuts down the connector manager
 func (m *Manager) Close() error {
 	m.cancel()
-
-	if m.healthTicker != nil {
-		m.healthTicker.Stop()
-	}
 
 	// Close all connectors
 	connectors := m.registry.List()

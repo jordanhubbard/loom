@@ -117,7 +117,10 @@ func (a *Loom) RunReplQuery(ctx context.Context, message string) (*ReplResult, e
 			actionResult := a.actionRouter.AutoFileParseFailure(ctx, actx, parseErr, responseText)
 			actionResults = []actions.Result{actionResult}
 		} else {
-			actionResults, _ = a.actionRouter.Execute(ctx, env, actx)
+			var err error
+			if actionResults, err = a.ExecuteActions(ctx, env, actx); err != nil {
+				actionResults = []actions.Result{{ActionType: "execute", Status: "error", Message: err.Error()}}
+			}
 		}
 	}
 

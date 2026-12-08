@@ -134,9 +134,8 @@ func (a *Loom) RegisterProvider(ctx context.Context, p *internalmodels.Provider,
 		})
 	}
 
-	// Immediately attempt to get models from the provider to validate and update status
-	log.Printf("Launching health check goroutine for provider: %s", p.ID)
-	go a.checkProviderHealthAndActivate(p.ID)
+	// The provider-health job probes it and activates it if it answers.
+	a.requestProviderProbe(p.ID)
 
 	return p, nil
 }
@@ -201,9 +200,9 @@ func (a *Loom) UpdateProvider(ctx context.Context, p *internalmodels.Provider) (
 		LastHeartbeatAt:        p.LastHeartbeatAt,
 		LastHeartbeatLatencyMs: p.LastHeartbeatLatencyMs,
 	})
-	// Re-probe health whenever a provider is updated so status refreshes
-	// immediately rather than waiting for the next restart.
-	go a.checkProviderHealthAndActivate(p.ID)
+	// Re-probe whenever a provider is updated, so its status reflects the
+	// new config without waiting for a restart.
+	a.requestProviderProbe(p.ID)
 
 	if a.eventBus != nil {
 		_ = a.eventBus.Publish(&eventbus.Event{
@@ -251,15 +250,64 @@ func normalizeProviderEndpoint(endpoint string) string {
 	}
 	return fmt.Sprintf("%s/v1", strings.TrimSuffix(endpoint, "/"))
 }
-func (a *Loom) checkProviderHealthAndActivate(providerID string) {
-	time.Sleep(300 * time.Millisecond)
+
+// requestProviderProbe queues a provider for the next provider-health run and
+// runs that job now.
+func (a *Loom) requestProviderProbe(providerID string) {
+	a.probeMu.Lock()
+	if a.probePending == nil {
+		a.probePending = map[string]bool{}
+	}
+	a.probePending[providerID] = true
+	a.probeMu.Unlock()
+	if a.engine != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := a.engine.TriggerJob(ctx, jobProviderHealth); err != nil {
+			log.Printf("[Engine] could not trigger %s: %v", jobProviderHealth, err)
+		}
+	}
+}
+
+// ProbeProviders is the provider-health job: it probes every provider that
+// isn't active, plus any that were registered or changed since the last run,
+// and activates the ones that answer.
+func (a *Loom) ProbeProviders(ctx context.Context) error {
+	a.probeMu.Lock()
+	ids := a.probePending
+	a.probePending = nil
+	a.probeMu.Unlock()
+	if ids == nil {
+		ids = map[string]bool{}
+	}
+	if a.database != nil {
+		providers, err := a.database.ListProviders()
+		if err != nil {
+			return err
+		}
+		for _, p := range providers {
+			if p.Status != "healthy" && p.Status != "active" {
+				ids[p.ID] = true
+			}
+		}
+	}
+	for id := range ids {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		a.checkProviderHealthAndActivate(ctx, id)
+	}
+	return nil
+}
+
+func (a *Loom) checkProviderHealthAndActivate(ctx context.Context, providerID string) {
 	log.Printf("Checking health for provider: %s", providerID)
 
 	// Use a lightweight chat completion as the health probe. This verifies
 	// end-to-end connectivity, authentication, and model availability — all
 	// better signals than the /v1/models endpoint, which some proxies
 	// (e.g. TokenHub) restrict behind a different scope.
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
 	registered, err := a.providerRegistry.Get(providerID)
@@ -297,7 +345,7 @@ func (a *Loom) checkProviderHealthAndActivate(providerID string) {
 		log.Printf("Provider %s activated successfully", providerID)
 	}
 
-	a.attachProviderToPausedAgents(context.Background(), providerID)
+	a.attachProviderToPausedAgents(ctx, providerID)
 }
 
 // attachProviderToPausedAgents assigns a newly active provider to any paused agents that lack one.

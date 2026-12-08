@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"log"
 	"strings"
-	"time"
 
 	"github.com/jordanhubbard/loom/pkg/models"
 )
@@ -121,9 +120,6 @@ func (a *Loom) tryAutoApproveCodeFix(bead *models.Task) {
 		log.Printf("[AutoApproval] Bead %s requires manual CEO review (risk=%s)", bead.ID, risk)
 		return
 	}
-
-	// Wait briefly so the bead is fully persisted before we close it
-	time.Sleep(2 * time.Second)
 
 	reason := fmt.Sprintf("Auto-approved (risk=%s): %s", risk, strings.Join(reasons, "; "))
 	if err := a.CloseBead(bead.ID, reason); err != nil {

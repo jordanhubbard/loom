@@ -85,9 +85,6 @@ func NewDecisionManager() *DecisionManager {
 		timeoutCh: make(chan string, 100),
 	}
 
-	// Start timeout monitor
-	go dm.monitorTimeouts()
-
 	return dm
 }
 
@@ -378,23 +375,19 @@ func (dm *DecisionManager) ListDecisions(ctx context.Context, status DecisionSta
 	return decisions
 }
 
-// monitorTimeouts periodically checks for timed out decisions
-func (dm *DecisionManager) monitorTimeouts() {
-	ticker := time.NewTicker(1 * time.Minute)
-	defer ticker.Stop()
-
-	for range ticker.C {
-		dm.mu.RLock()
-		decisionIDs := []string{}
-		for id := range dm.decisions {
-			decisionIDs = append(decisionIDs, id)
-		}
-		dm.mu.RUnlock()
-
-		for _, id := range decisionIDs {
-			_ = dm.CheckTimeout(context.Background(), id)
-		}
+// CheckTimeouts closes every decision past its deadline. The engine's
+// decision-timeouts Schedule calls it.
+func (dm *DecisionManager) CheckTimeouts(ctx context.Context) error {
+	dm.mu.RLock()
+	ids := make([]string, 0, len(dm.decisions))
+	for id := range dm.decisions {
+		ids = append(ids, id)
 	}
+	dm.mu.RUnlock()
+	for _, id := range ids {
+		_ = dm.CheckTimeout(ctx, id)
+	}
+	return nil
 }
 
 // Close shuts down the decision manager

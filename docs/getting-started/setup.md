@@ -129,7 +129,7 @@ Loom generates a unique SSH keypair for each project. After adding a project, re
 curl -s http://localhost:8080/api/v1/projects/<project-id>/git-key | jq -r '.public_key'
 ```
 
-Add this as a **deploy key with write access** in your git hosting service (GitHub: Settings > Deploy keys). Loom will clone the repository on the next dispatch cycle.
+Add this as a **deploy key with write access** in your git hosting service (GitHub: Settings > Deploy keys). Loom will clone the repository before it runs the project's next task.
 
 ## Development
 
@@ -177,5 +177,6 @@ Common causes: unreachable endpoint, wrong type (use `"openai"` for vLLM), missi
 ### Agents Stay Idle
 
 - Check providers are `"healthy"`: `curl -s http://localhost:8080/api/v1/providers | jq '.[].status'`
-- Check tasks exist: the dispatcher needs open tasks to assign work (`loomctl task list --project <id>`)
+- Check the engine is running: `curl -s http://localhost:8080/api/v1/system/status | jq .state` should say `"running"`. If it says `"stopped"`, `reason` tells you why; usually `TEMPORAL_HOST` is empty or Temporal is down
+- Check tasks exist: I need open tasks to assign work (`loomctl task list --project <id>`)
 - Check logs: `make logs`

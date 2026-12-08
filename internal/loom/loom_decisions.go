@@ -100,7 +100,7 @@ func (a *Loom) applyCEODecisionToParent(decisionID string) error {
 	case "needs_more_info":
 		reopen(map[string]string{"ceo_needs_more_info_at": now})
 	}
-
+	a.signalDecision(parentID, decision, d.Rationale, d.DeciderID)
 	return nil
 }
 func (a *Loom) GetPendingDecisions() ([]string, error) {

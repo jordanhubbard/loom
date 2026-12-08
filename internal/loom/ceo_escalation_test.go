@@ -1,7 +1,6 @@
 package loom
 
 import (
-	"context"
 	"os"
 	"testing"
 	"time"
@@ -145,14 +144,4 @@ func TestCEODecisionNeedsMoreInfoReturnsToPriorOwner(t *testing.T) {
 	if updated.Context == nil || updated.Context["owner_agent"] != "agent-42" {
 		t.Fatalf("expected bead owned by agent-42, got %v", updated.Context)
 	}
-}
-
-func TestGlobalDispatcherDoesNotPanicWithNoProjects(t *testing.T) {
-	a, tmp := newTestLoom(t)
-	defer os.RemoveAll(tmp)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
-	defer cancel()
-
-	_, _ = a.GetDispatcher().DispatchOnce(ctx, "")
 }

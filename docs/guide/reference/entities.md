@@ -432,13 +432,13 @@ Responsible for financial oversight, budget approval, and cost management.
 
 ## Workflow
 
-A multi-step process definition used by the workflow engine.
+A Temporal workflow. I run one `ProjectWorkflow` per project, one `TaskWorkflow` per task, a `JobWorkflow` per background job tick, and a `RequestWorkflow` per action proposed from chat, pair, the REPL or `POST /api/v1/work`. They live in Temporal, not in my database. See [The workflow engine](../developer/temporal.md).
 
 ### Key Characteristics
 
 - **Durable**: Survives process crashes/restarts
-- **Observable**: Full execution history
-- **Composable**: Steps can chain and branch
+- **Observable**: Full execution history in the Temporal UI
+- **Single owner**: Temporal allows one running workflow per ID, so a task has one owner across every Loom instance
 
 ---
 
@@ -639,7 +639,10 @@ Users can configure:
 All entities are persisted to:
 
 1. **PostgreSQL**
-   - Agents, providers, projects, decisions, workflows, activity
+   - Agents, providers, projects, decisions, activity
+
+3. **Temporal**
+   - Workflow state and history for every task, project and background job
 
 2. **The project's task tracker** (GitHub Issues by default)
    - The only store for tasks, shared by every Loom instance
@@ -655,6 +658,6 @@ All entities are persisted to:
 | Project | config.yaml/UI | Config changes | UI | Database |
 | Decision | Agent escalation | Response | Auto-cleanup | Database |
 | Persona | File creation | Content edit | File delete | File + Database |
-| Workflow | Workflow engine | Step completion | Timeout | Database |
+| Workflow | Engine (task ready, Schedule tick, request) | Each activity | Workflow ends | Temporal |
 | Activity | On important events | Aggregation updates | Retention policy | Database |
 | Notification | Rule evaluation | Read status | User archive | Database |

@@ -2,6 +2,7 @@ package loom
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -1128,55 +1129,6 @@ func TestLoom_PersistProject_NoDatabase(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// Loom method tests: AdvanceWorkflowWithCondition (condition mapping)
-// ---------------------------------------------------------------------------
-
-func TestLoom_AdvanceWorkflowWithCondition_Conditions(t *testing.T) {
-	l, tmpDir := testLoom(t)
-	defer os.RemoveAll(tmpDir)
-
-	// All calls should fail because no workflow execution exists,
-	// but they test the condition mapping code paths
-	conditions := []string{"approved", "rejected", "success", "failure", "timeout", "escalated"}
-	for _, cond := range conditions {
-		t.Run(cond, func(t *testing.T) {
-			err := l.AdvanceWorkflowWithCondition("bead-1", "agent-1", cond, nil)
-			if err == nil {
-				t.Errorf("AdvanceWorkflowWithCondition(%q) should fail for non-existent bead", cond)
-			}
-		})
-	}
-
-	// Unknown condition — function looks up the workflow execution first,
-	// so with a non-existent bead the error is about the missing execution
-	t.Run("unknown condition", func(t *testing.T) {
-		err := l.AdvanceWorkflowWithCondition("bead-1", "agent-1", "unknown-cond", nil)
-		if err == nil {
-			t.Error("AdvanceWorkflowWithCondition with unknown condition should fail")
-		}
-	})
-}
-
-// ---------------------------------------------------------------------------
-// Loom method tests: AdvanceWorkflowWithCondition (nil engine)
-// ---------------------------------------------------------------------------
-
-func TestLoom_AdvanceWorkflowWithCondition_NilEngine(t *testing.T) {
-	l, tmpDir := testLoom(t, func(c *config.Config) {
-		c.Database = config.DatabaseConfig{} // no database = no workflow engine
-	})
-	defer os.RemoveAll(tmpDir)
-
-	err := l.AdvanceWorkflowWithCondition("bead-1", "agent-1", "success", nil)
-	if err == nil {
-		t.Error("Should fail when workflow engine is nil")
-	}
-	if !strings.Contains(err.Error(), "workflow engine not available") {
-		t.Errorf("unexpected error: %v", err)
-	}
-}
-
-// ---------------------------------------------------------------------------
 // Loom method tests: CloseBead with empty reason
 // ---------------------------------------------------------------------------
 
@@ -2005,5 +1957,22 @@ func TestProjectReadinessState(t *testing.T) {
 	}
 	if state.checkedAt.IsZero() {
 		t.Error("state.checkedAt should not be zero")
+	}
+}
+
+func TestLoom_ApproveAndRejectGoToTheEngine(t *testing.T) {
+	l, tmpDir := testLoom(t)
+	defer os.RemoveAll(tmpDir)
+
+	for _, cond := range []string{"approved", "rejected"} {
+		if err := l.AdvanceWorkflowWithCondition("bead-1", "agent-1", cond, nil); !errors.Is(err, errEngineOff) {
+			t.Errorf("%s with the engine off: %v, want errEngineOff", cond, err)
+		}
+	}
+	for _, cond := range []string{"success", "failure", "timeout", "escalated", "bogus"} {
+		err := l.AdvanceWorkflowWithCondition("bead-1", "agent-1", cond, nil)
+		if err == nil || errors.Is(err, errEngineOff) {
+			t.Errorf("%s: %v, want a rejected condition", cond, err)
+		}
 	}
 }

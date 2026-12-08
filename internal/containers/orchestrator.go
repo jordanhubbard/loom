@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math/rand"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,9 +23,8 @@ type ExecResult struct {
 	DurationMs int64
 }
 
-// AgentClient interface for executing tasks in project containers
+// AgentClient is the workspace server in a project container.
 type AgentClient interface {
-	ExecuteTask(ctx context.Context, req interface{}) error
 	ExecSync(ctx context.Context, command, workingDir string, timeout int) (*ExecResult, error)
 	Health(ctx context.Context) error
 	Status(ctx context.Context) (*AgentStatus, error)
@@ -34,50 +32,22 @@ type AgentClient interface {
 
 // Orchestrator manages project container lifecycle
 type Orchestrator struct {
-	projectsRoot    string
-	composeFile     string
-	projectAgents   map[string]*ProjectAgentClient
-	mu              sync.RWMutex
-	controlPlaneURL string
-	natsURL         string     // NATS URL injected into project containers
-	messageBus      MessageBus // NATS message bus for async task publishing
+	projectsRoot  string
+	composeFile   string
+	projectAgents map[string]*ProjectAgentClient
+	mu            sync.RWMutex
 }
 
-// shortID returns a 6-character random alphanumeric string for container instance IDs.
-func shortID() string {
-	const chars = "abcdefghijklmnopqrstuvwxyz0123456789"
-	b := make([]byte, 6)
-	for i := range b {
-		b[i] = chars[rand.Intn(len(chars))]
-	}
-	return string(b)
-}
-
-// NewOrchestrator creates a new container orchestrator
-func NewOrchestrator(projectsRoot, controlPlaneURL string) (*Orchestrator, error) {
+// NewOrchestrator creates a new container orchestrator. The second argument
+// is the control-plane URL, which project containers no longer need.
+func NewOrchestrator(projectsRoot, _ string) (*Orchestrator, error) {
 	composeFile := filepath.Join(projectsRoot, "docker-compose-projects.yml")
 
 	return &Orchestrator{
-		projectsRoot:    projectsRoot,
-		composeFile:     composeFile,
-		projectAgents:   make(map[string]*ProjectAgentClient),
-		controlPlaneURL: controlPlaneURL,
+		projectsRoot:  projectsRoot,
+		composeFile:   composeFile,
+		projectAgents: make(map[string]*ProjectAgentClient),
 	}, nil
-}
-
-// SetMessageBus sets the NATS message bus for async task publishing
-func (o *Orchestrator) SetMessageBus(mb MessageBus) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.messageBus = mb
-	log.Printf("[Orchestrator] Message bus configured for container orchestration")
-}
-
-// SetNatsURL sets the NATS URL injected into project container environments.
-func (o *Orchestrator) SetNatsURL(url string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-	o.natsURL = url
 }
 
 // EnsureProjectContainer ensures a project container is running
@@ -115,13 +85,6 @@ func (o *Orchestrator) EnsureProjectContainer(ctx context.Context, project *mode
 	// Create agent client
 	agentURL := fmt.Sprintf("http://loom-project-%s:8090", project.ID)
 	agent := NewProjectAgentClient(agentURL, project.ID)
-
-	// Inject message bus if available
-	if o.messageBus != nil {
-		agent.SetMessageBus(o.messageBus)
-		log.Printf("[Containers] Project %s agent configured with NATS message bus", project.ID)
-	}
-
 	o.projectAgents[project.ID] = agent
 
 	log.Printf("[Containers] Project %s container started and healthy", project.ID)
@@ -177,14 +140,10 @@ services:
         PROJECT_ID: "{{.ProjectID}}"
     environment:
       - PROJECT_ID={{.ProjectID}}
-      - CONTROL_PLANE_URL={{.ControlPlaneURL}}
       - WORK_DIR=/workspace
       - GITLAB_TOKEN=${GITLAB_TOKEN}
       - GITHUB_TOKEN=${GITHUB_TOKEN}
       - REPO_URL={{.RepoURL}}
-      - NATS_URL={{.NatsURL}}
-      - SERVICE_ID={{.ServiceID}}
-      - INSTANCE_ID={{.InstanceID}}
     volumes:
       - loom-project-{{.ProjectID}}-workspace:/workspace
       - loom-project-{{.ProjectID}}-history:/root/.loom-history
@@ -257,22 +216,11 @@ volumes:
 		repoURL = project.Context["repo_url"]
 	}
 
-	natsURL := o.natsURL
-	if natsURL == "" {
-		natsURL = "nats://nats:4222"
-	}
-	serviceID := fmt.Sprintf("agent-%s", project.ID)
-	instanceID := fmt.Sprintf("%s-%s", serviceID, shortID())
-
 	data := map[string]string{
-		"ProjectID":       project.ID,
-		"ControlPlaneURL": o.controlPlaneURL,
-		"Dockerfile":      dockerfilePath,
-		"ProjectsRoot":    o.projectsRoot,
-		"RepoURL":         repoURL,
-		"NatsURL":         natsURL,
-		"ServiceID":       serviceID,
-		"InstanceID":      instanceID,
+		"ProjectID":    project.ID,
+		"Dockerfile":   dockerfilePath,
+		"ProjectsRoot": o.projectsRoot,
+		"RepoURL":      repoURL,
 	}
 
 	f, err := os.Create(o.composeFile)
@@ -426,22 +374,6 @@ func (o *Orchestrator) ListRunningContainers(ctx context.Context) ([]string, err
 	}
 
 	return containers, nil
-}
-
-// RegisterAgent registers a project agent that has announced itself.
-// Called by the API handler when a container agent POSTs to /api/v1/project-agents/register.
-// roles is the list of agent roles running inside the container (e.g. ["coder","reviewer","qa","pm","architect"]).
-func (o *Orchestrator) RegisterAgent(projectID, agentURL string, roles []string) {
-	o.mu.Lock()
-	defer o.mu.Unlock()
-
-	agent := NewProjectAgentClient(agentURL, projectID)
-	agent.SetRoles(roles)
-	if o.messageBus != nil {
-		agent.SetMessageBus(o.messageBus)
-	}
-	o.projectAgents[projectID] = agent
-	log.Printf("[Orchestrator] Agent registered for project %s at %s (roles=%v)", projectID, agentURL, roles)
 }
 
 // SnapshotContainer commits the running container state as a new image layer

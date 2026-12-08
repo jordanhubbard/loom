@@ -22,16 +22,6 @@ const (
 	ctxDeliveredLate = "delivered_late" // "true" when closed after its due date
 )
 
-// shipNowAfterRuns is how many non-closing runs an owner gets before I tell it
-// to stop polishing: commit what works, close, and file a follow-up for the rest.
-const shipNowAfterRuns = 2
-
-// maxRunsPerOwner caps how long one owner holds a bead that isn't landing.
-// Past it, the bead goes to a fresh agent once (that's the "send back for
-// refinement" exception); if that owner stalls too, I block it for a human
-// rather than let it hog the front of the queue.
-const maxRunsPerOwner = 4
-
 // effectiveDueDate returns the deadline that applies to a bead: its own due
 // date if set, otherwise the project's. Nil means no deadline.
 func effectiveDueDate(b *models.Task, projectDue *time.Time) *time.Time {

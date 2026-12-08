@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Loom is a Go 1.25 orchestrator: AI agents pick up tasks and ship them.
+Loom is a Go 1.26 orchestrator: AI agents pick up tasks and ship them.
 Tests and lints carry the rules; this file holds only what they can't check.
 
 - **Verify what you touched.** `go build ./...`, then `go test` the packages
