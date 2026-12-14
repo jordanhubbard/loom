@@ -1,0 +1,36 @@
+entitymetadata:
+    schemaversion: ""
+    attributes: {}
+    migratedat: null
+    migratedfrom: ""
+id: loom-ext-001
+type: task
+title: "Test: external contributor issue"
+description: |
+  This is a test issue to verify the two-way sync pipeline. An external contributor opened this.
+
+  Source: GitHub issue (external contributor)
+  Purpose: Verify that issues opened externally are correctly synced into Loom's bead tracking system and that the two-way sync pipeline is operational.
+status: open
+priority: 3
+projectid: loom
+assignedto: ""
+blockedby: []
+blocks: []
+relatedto: []
+parent: ""
+children: []
+tags:
+  - sync-test
+  - external-contributor
+  - two-way-sync
+context:
+    source: github-issue
+    contributor_type: external
+    sync_pipeline_test: "true"
+duedate: null
+milestoneid: ""
+estimatedtime: 0
+createdat: 2026-04-28T19:31:06.545225Z
+updatedat: 2026-04-28T19:31:06.545225Z
+closedat: null

@@ -625,6 +625,7 @@ func (e *Engine) GetWorkflowForBead(beadType, beadTitle, projectID string) (*Wor
 	return workflows[0], nil
 }
 
+<<<<<<< HEAD
 // detectWorkflowType maps a bead's type field and title to a workflow type string.
 // Rules (in order of precedence):
 //  1. Explicit beadType if it's a known type
@@ -657,4 +658,39 @@ func detectWorkflowType(beadType, beadTitle string) string {
 	}
 
 	return "bug"
+=======
+// detectWorkflowType infers the workflow type from a bead's type and title.
+func detectWorkflowType(beadType, beadTitle string) string {
+	combined := strings.ToLower(beadType + " " + beadTitle)
+
+	// QA / testing workflow
+	for _, kw := range []string{"test", "spec", "qa", "quality"} {
+		if strings.Contains(combined, kw) {
+			return "qa"
+		}
+	}
+
+	// Design / frontend workflow
+	for _, kw := range []string{"design", "ui", "ux", "frontend", "front-end"} {
+		if strings.Contains(combined, kw) {
+			return "design"
+		}
+	}
+
+	// Ops / deployment workflow
+	for _, kw := range []string{"deploy", "release", "infrastructure", "infra"} {
+		if strings.Contains(combined, kw) {
+			return "ops"
+		}
+	}
+
+	// Review workflow
+	for _, kw := range []string{"review", "pr", "pull-request", "pull_request", "code review"} {
+		if strings.Contains(combined, kw) {
+			return "review"
+		}
+	}
+
+	return "development"
+>>>>>>> 380e91ef7c (feat(loom): GitHub webhook handling, workflow type detection, gRPC migration)
 }
